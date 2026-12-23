@@ -12,7 +12,7 @@ import { PILLAR_INFO, pillarOf } from "@/lib/pillars";
 
 const THROW = 90;
 
-function Face({ quest }: { quest: any }) {
+export function QuestFace({ quest, lang = "mn" }: { quest: any; lang?: "mn" | "en" }) {
   const pillar = pillarOf(quest);
   const { emoji, rest } = splitLeadingEmoji(quest.title);
   return (
@@ -23,7 +23,7 @@ function Face({ quest }: { quest: any }) {
       <PillarIcon pillar={pillar} size={210} strokeWidth={1.4} className="absolute -bottom-10 -right-10 opacity-[0.13]" />
       <div className="flex items-center justify-between text-[13px] font-bold">
         <span className="inline-flex items-center gap-1.5">
-          <PillarIcon pillar={pillar} size={17} /> {quest.pillar ? PILLAR_INFO[pillar].mn : "Чөлөөт"}
+          <PillarIcon pillar={pillar} size={17} /> {quest.pillar ? PILLAR_INFO[pillar][lang] : "Чөлөөт"}
         </span>
         <Difficulty level={quest.difficulty} size={15} />
       </div>
@@ -38,7 +38,7 @@ function Face({ quest }: { quest: any }) {
           <Coins size={16} aria-hidden="true" /> {quest.coinReward}
         </span>
         <span className="inline-flex items-center gap-1">
-          <Timer size={16} aria-hidden="true" /> {quest.minutes ?? 20} мин
+          <Timer size={16} aria-hidden="true" /> {quest.minutes ?? 20} {lang === "en" ? "min" : "мин"}
         </span>
       </div>
     </div>
@@ -76,7 +76,7 @@ function TopCard({ quest, onThrow, onPick }: { quest: any; onThrow: () => void; 
       exit={{ x: -420, rotate: -22, opacity: 0, transition: { duration: 0.24, ease: "easeIn" } }}
       transition={{ type: "spring", stiffness: 420, damping: 30 }}
     >
-      <Face quest={quest} />
+      <QuestFace quest={quest} />
       <motion.span style={{ opacity: take }} className="absolute left-5 top-14 -rotate-12 rounded-xl border-4 border-[#14170A] px-3 py-1 font-display text-xl font-black text-[#14170A]">
         АВЛАА
       </motion.span>
@@ -101,17 +101,17 @@ export default function QuestDeck({ quests }: { quests: any[] }) {
       <div className="relative h-[19rem]">
         {third && (
           <div aria-hidden="true" className="absolute inset-0 origin-bottom translate-y-[1.35rem] scale-[0.88] opacity-45">
-            <Face quest={third} />
+            <QuestFace quest={third} />
           </div>
         )}
         {behind && (
           <div aria-hidden="true" className="absolute inset-0 origin-bottom translate-y-[0.7rem] scale-[0.94] opacity-75">
-            <Face quest={behind} />
+            <QuestFace quest={behind} />
           </div>
         )}
         {reduced ? (
           <div className="absolute inset-0">
-            <Face quest={top} />
+            <QuestFace quest={top} />
           </div>
         ) : (
           <AnimatePresence initial={false}>

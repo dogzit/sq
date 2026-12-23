@@ -11,6 +11,7 @@ const publicPaths = [
   "/forgot-password",
   "/offline",
   "/help",
+  "/impact",
   "/api/auth/login",
   "/api/auth/register",
   "/api/auth/otp",
@@ -19,7 +20,7 @@ const publicPaths = [
 ];
 
 // Static file extensions that should never go through proxy
-const staticExtensions = /\.(png|jpg|jpeg|gif|svg|ico|webp|js|css|woff|woff2|ttf|json|xml|txt|webmanifest)$/i;
+const staticExtensions = /\.(html|png|jpg|jpeg|gif|svg|ico|webp|js|css|woff|woff2|ttf|json|xml|txt|webmanifest)$/i;
 
 export default async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -36,6 +37,13 @@ export default async function proxy(request: NextRequest) {
     pathname.startsWith("/_next")
   ) {
     return NextResponse.next();
+  }
+
+  // The front page is for visitors. A signed-in person goes straight to the game.
+  if (pathname === "/") {
+    return request.cookies.has("token") && !request.nextUrl.searchParams.has("lang")
+      ? NextResponse.redirect(new URL("/dashboard", request.url))
+      : NextResponse.next();
   }
 
   if (publicPaths.some((p) => pathname.startsWith(p))) {

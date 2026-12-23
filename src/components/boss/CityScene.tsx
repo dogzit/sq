@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useSyncExternalStore } from "react";
+import { useId, useRef, useSyncExternalStore } from "react";
 import { useInView } from "framer-motion";
 import type { Sky } from "@/lib/weather";
 
@@ -49,15 +49,18 @@ const TOWERS = [
 export default function CityScene({
   sky,
   className = "",
+  moon = true,
   children,
 }: {
   sky?: Sky | null;
   className?: string;
+  moon?: boolean;
   children?: React.ReactNode;
 }) {
   const phase = useSyncExternalStore(everyMinute, phaseNow, () => "night" as Phase);
   const ref = useRef<HTMLDivElement>(null);
   const visible = useInView(ref);
+  const id = useId().replace(/:/g, "");
   const c = PALETTE[phase];
   const dark = phase === "night" || phase === "dusk";
   const falling = sky === "snow" || sky === "rain";
@@ -68,9 +71,15 @@ export default function CityScene({
       className={`relative overflow-hidden isolate text-white ${visible ? "" : "scene-paused"} ${className}`}
       style={{ background: `linear-gradient(180deg, ${c.sky[0]} 0%, ${c.sky[1]} 52%, ${c.sky[2]} 100%)` }}
     >
-      <svg viewBox="0 0 400 420" preserveAspectRatio="xMidYMax slice" className="absolute inset-0 -z-10 h-full w-full" aria-hidden="true">
-        {dark && STARS.map((s, i) => <circle key={i} cx={s.x} cy={s.y} r={s.r} fill="#fff" className={i % 3 ? "" : "star"} opacity={0.75} />)}
-        {phase === "night" ? (
+      {/* Sky and city are separate layers, so a tall page keeps the roofs at the bottom. Both repeat to the sides on wide screens. */}
+      <svg viewBox="-600 0 1600 340" preserveAspectRatio="xMidYMin slice" className="absolute inset-x-0 top-0 -z-10 h-[340px] w-full" aria-hidden="true">
+        {dark &&
+          [-800, -400, 0, 400, 800].map((dx) => (
+            <g key={dx} transform={`translate(${dx} 0)`}>
+              {STARS.map((s, i) => <circle key={i} cx={s.x} cy={s.y * 1.6} r={s.r} fill="#fff" className={i % 3 || dx ? "" : "star"} opacity={0.75} />)}
+            </g>
+          ))}
+        {!moon ? null : phase === "night" ? (
           <path d="M66 150 A22 22 0 1 0 85 183 A18 18 0 1 1 66 150 Z" fill="#F4EFD8" />
         ) : (
           <circle cx="66" cy={phase === "day" ? 168 : 214} r="26" fill={phase === "day" ? "#FFF3B8" : "#FFD08A"} />
@@ -82,35 +91,47 @@ export default function CityScene({
             <ellipse cx="318" cy="132" rx="80" ry="15" />
           </g>
         )}
-        {/* Mountains */}
-        <path d="M0 300 L44 262 L86 284 L140 226 L186 262 L232 236 L290 274 L334 244 L400 288 V420 H0 Z" fill={c.far} />
-        <path d="M120 246 L140 226 L160 242 L148 248 L138 240 Z M222 243 L232 236 L246 246 L234 250 Z" fill="#fff" opacity="0.55" />
-        <path d="M0 330 Q70 300 150 322 T300 316 T400 328 V420 H0 Z" fill={c.mid} />
-        {/* Towers */}
-        <g fill={c.near}>
-          {TOWERS.map(([x, h, w], i) => (
-            <rect key={i} x={x} y={380 - h} width={w} height={h + 40} rx="2" />
-          ))}
-          {/* The sail-shaped tower */}
-          <path d="M146 380 V292 Q182 300 192 380 Z" />
-          <path d="M146 292 V280" stroke={c.near} strokeWidth="2.5" />
-          {/* Gers */}
-          <path d="M196 388 Q198 372 214 370 Q230 372 232 388 Z" />
-          <path d="M20 392 Q22 377 37 375 Q52 377 54 392 Z" />
-          <rect x="0" y="384" width="400" height="40" />
-        </g>
-        <g fill={c.window} opacity={phase === "day" ? 0.35 : 0.9}>
-          {TOWERS.flatMap(([x, h, w], i) =>
-            Array.from({ length: Math.floor(h / 13) * 3 }, (_, k) => {
-              if (spot(i * 31 + k, 9) < 0.5) return null;
-              const col = k % 3;
-              const row = Math.floor(k / 3);
-              return <rect key={`${i}-${k}`} x={x + 4 + col * ((w - 8) / 3)} y={386 - h + row * 13} width="3" height="4.5" rx="0.6" />;
-            }),
-          )}
-          <circle cx="214" cy="382" r="2.4" />
-          <circle cx="37" cy="386" r="2.2" />
-        </g>
+      </svg>
+      <svg viewBox="-600 0 1600 420" preserveAspectRatio="xMidYMax slice" className="absolute inset-x-0 bottom-0 -z-10 h-[420px] w-full" aria-hidden="true">
+        <defs>
+          <g id={`city-${id}`}>
+            {/* Mountains */}
+            <path d="M0 288 L44 262 L86 284 L140 226 L186 262 L232 236 L290 274 L334 244 L400 288 V420 H0 Z" fill={c.far} />
+            <path d="M120 246 L140 226 L160 242 L148 248 L138 240 Z M222 243 L232 236 L246 246 L234 250 Z" fill="#fff" opacity="0.55" />
+            <path d="M0 328 Q70 300 150 322 T300 316 T400 328 V420 H0 Z" fill={c.mid} />
+            {/* Towers */}
+            <g fill={c.near}>
+              {TOWERS.map(([x, h, w], i) => (
+                <rect key={i} x={x} y={380 - h} width={w} height={h + 40} rx="2" />
+              ))}
+              {/* The sail-shaped tower */}
+              <path d="M146 384 V292 Q182 300 192 384 Z" />
+              <path d="M146 292 V280" stroke={c.near} strokeWidth="2.5" />
+              {/* Gers */}
+              <path d="M196 388 Q198 372 214 370 Q230 372 232 388 Z" />
+              <path d="M20 392 Q22 377 37 375 Q52 377 54 392 Z" />
+              <rect x="0" y="384" width="400" height="40" />
+            </g>
+            <g fill={c.window} opacity={phase === "day" ? 0.35 : 0.9}>
+              {TOWERS.flatMap(([x, h, w], i) =>
+                Array.from({ length: Math.floor(h / 13) * 3 }, (_, k) => {
+                  if (spot(i * 31 + k, 9) < 0.5) return null;
+                  const col = k % 3;
+                  const row = Math.floor(k / 3);
+                  return <rect key={`${i}-${k}`} x={x + 4 + col * ((w - 8) / 3)} y={386 - h + row * 13} width="3" height="4.5" rx="0.6" />;
+                }),
+              )}
+              <circle cx="214" cy="382" r="2.4" />
+              <circle cx="37" cy="386" r="2.2" />
+            </g>
+          </g>
+        </defs>
+        {/* Every other copy is mirrored, so the hills meet */}
+        <use href={`#city-${id}`} />
+        <use href={`#city-${id}`} transform="translate(800 0) scale(-1 1)" />
+        <use href={`#city-${id}`} transform="scale(-1 1)" />
+        <use href={`#city-${id}`} transform="translate(800 0)" />
+        <use href={`#city-${id}`} transform="translate(-800 0)" />
       </svg>
 
       {falling && (

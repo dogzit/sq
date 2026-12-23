@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { mongoliaWeekKey, weekBounds } from "@/lib/mongolia-time";
+import { mongoliaDateKey, mongoliaWeekKey, weekBounds } from "@/lib/mongolia-time";
 import { PILLARS, type Pillar } from "@/lib/pillars";
 
 /** Averages are published only when at least this many people answered. */
@@ -17,7 +17,7 @@ export async function getImpact(now = new Date()) {
   const [approved, people, groups, votes, pulses] = await Promise.all([
     prisma.questSubmission.findMany({
       where: { vetoStatus: "APPROVED" },
-      select: { userId: true, createdAt: true, quest: { select: { pillar: true, minutes: true, lobbyId: true } } },
+      select: { userId: true, createdAt: true, approveCount: true, quest: { select: { pillar: true, minutes: true, lobbyId: true } } },
     }),
     prisma.user.count({ where: { emailVerified: true } }),
     prisma.lobby.count({ where: { isActive: true, members: { some: {} } } }),
@@ -40,7 +40,8 @@ export async function getImpact(now = new Date()) {
   for (const s of approved) {
     minutes += s.quest.minutes;
     if (s.quest.pillar) pillars[s.quest.pillar]++;
-    if (s.quest.lobbyId) friendVerified++;
+    // A lobby quest nobody voted on is approved when the time runs out. That is not a vote.
+    if (s.quest.lobbyId && s.approveCount > 0) friendVerified++;
     const week = mongoliaWeekKey(s.createdAt);
     if (weekly.has(week)) weekly.set(week, weekly.get(week)! + 1);
   }
@@ -63,7 +64,7 @@ export async function getImpact(now = new Date()) {
         connected: Math.round((p._avg.connected ?? 0) * 10) / 10,
         outsideDays: Math.round((p._avg.outsideDays ?? 0) * 10) / 10,
       })),
-    updatedAt: now.toISOString(),
+    updatedAt: mongoliaDateKey(now),
   };
 }
 
