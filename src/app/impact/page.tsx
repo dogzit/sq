@@ -8,7 +8,7 @@ import { readLang, type Lang } from "@/lib/landing-copy";
 
 type Props = { searchParams: Promise<{ lang?: string | string[] }> };
 
-const cachedImpact = unstable_cache(() => getImpact(), ["impact"], { revalidate: 3600 });
+const cachedImpact = unstable_cache(() => getImpact(), ["impact-2"], { revalidate: 3600 });
 
 const TEXT = {
   mn: {
@@ -21,7 +21,7 @@ const TEXT = {
       ["Бие биедээ өгсөн санал", d.votes, "Хүн бүр найзынхаа зургийг нүдээр харж шийдсэн"],
     ],
     weekly: "Долоо хоног бүр",
-    weeklyNote: "Батлагдсан quest, сүүлийн 12 долоо хоног. Огноо нь Даваа гараг.",
+    weeklyNote: "Эхнээс нь хойш долоо хоног бүр батлагдсан quest. Огноо нь Даваа гараг.",
     pillars: "Юу хийдэг вэ?",
     pillarsNote: (n: number) => (n > 0 ? `Чиглэлийг 2026 оны 12-р сараас тэмдэглэж эхэлсэн. Өмнөх ${n} quest энд ороогүй.` : "Батлагдсан quest, таван чиглэлээр."),
     pulse: "Мэдрэмж",
@@ -53,7 +53,7 @@ const TEXT = {
       ["Votes friends gave each other", d.votes, "Each one is a person looking at a friend's photo and deciding"],
     ],
     weekly: "Week by week",
-    weeklyNote: "Approved quests, last 12 weeks. Dates are Mondays.",
+    weeklyNote: "Approved quests in every week since the start. Dates are Mondays.",
     pillars: "What do people do?",
     pillarsNote: (n: number) => (n > 0 ? `Directions are recorded since December 2026. The ${n} quests before that are not included.` : "Approved quests in five directions."),
     pulse: "How it feels",

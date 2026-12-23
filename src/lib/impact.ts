@@ -4,19 +4,27 @@ import { PILLARS, type Pillar } from "@/lib/pillars";
 
 /** Averages are published only when at least this many people answered. */
 export const MIN_GROUP = 5;
-const WEEKS_SHOWN = 12;
+const WEEK_MS = 7 * 24 * 3600 * 1000;
+const MIN_WEEKS = 12;
+const MAX_WEEKS = 52;
+
+/** Weeks to show: from the first approved quest until now, at least 12 and at most a year. */
+export function weeksToShow(first: Date | null, now: Date): string[] {
+  const last = weekBounds(mongoliaWeekKey(now)).start.getTime();
+  const start = first ? weekBounds(mongoliaWeekKey(first)).start.getTime() : last;
+  const count = Math.min(MAX_WEEKS, Math.max(MIN_WEEKS, Math.round((last - start) / WEEK_MS) + 1));
+  return Array.from({ length: count }, (_, i) => mongoliaWeekKey(new Date(last - (count - 1 - i) * WEEK_MS)));
+}
 
 /**
  * Public totals. Every figure is counted from the database, holds no personal data,
  * and `hours` is an estimate: the planned minutes of each approved quest added up.
  */
 export async function getImpact(now = new Date()) {
-  const thisWeek = mongoliaWeekKey(now);
-  const firstWeekStart = new Date(weekBounds(thisWeek).start.getTime() - (WEEKS_SHOWN - 1) * 7 * 24 * 3600 * 1000);
-
   const [approved, people, groups, votes, pulses] = await Promise.all([
     prisma.questSubmission.findMany({
       where: { vetoStatus: "APPROVED" },
+      orderBy: { createdAt: "asc" },
       select: { userId: true, createdAt: true, approveCount: true, quest: { select: { pillar: true, minutes: true, lobbyId: true } } },
     }),
     prisma.user.count({ where: { emailVerified: true } }),
@@ -31,10 +39,7 @@ export async function getImpact(now = new Date()) {
   ]);
 
   const pillars = Object.fromEntries(PILLARS.map((p) => [p, 0])) as Record<Pillar, number>;
-  const weekly = new Map<string, number>();
-  for (let i = 0; i < WEEKS_SHOWN; i++) {
-    weekly.set(mongoliaWeekKey(new Date(firstWeekStart.getTime() + i * 7 * 24 * 3600 * 1000)), 0);
-  }
+  const weekly = new Map(weeksToShow(approved[0]?.createdAt ?? null, now).map((week) => [week, 0]));
   let minutes = 0;
   let friendVerified = 0;
   for (const s of approved) {

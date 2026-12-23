@@ -27,7 +27,9 @@ export function WeeklyColumns({ data, lang }: { data: { week: string; count: num
   const W = 640, H = 240, left = 34, bottom = 26, top = 22;
   const max = niceMax(Math.max(...data.map((d) => d.count)));
   const slot = (W - left) / data.length;
-  const bar = Math.min(24, slot - 6);
+  const bar = Math.min(24, slot - Math.min(6, slot * 0.35));
+  // About five dates fit under the columns on a phone
+  const every = Math.ceil(data.length / 5);
   const y = (v: number) => top + (H - top - bottom) * (1 - v / max);
   const peak = data.reduce((best, d, i) => (d.count > data[best].count ? i : best), 0);
   const labelled = new Set([peak, data.length - 1]);
@@ -36,7 +38,7 @@ export function WeeklyColumns({ data, lang }: { data: { week: string; count: num
   return (
     <figure>
       <div className="relative">
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible" role="img" aria-label={lang === "en" ? "Approved quests per week, last 12 weeks" : "Сүүлийн 12 долоо хоногт батлагдсан quest"}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible" role="img" aria-label={lang === "en" ? "Approved quests per week" : "Долоо хоног бүр батлагдсан quest"}>
           {[0, max / 2, max].map((v) => (
             <g key={v}>
               <line x1={left} x2={W} y1={y(v)} y2={y(v)} stroke="#2A263C" strokeWidth="1" />
@@ -59,8 +61,8 @@ export function WeeklyColumns({ data, lang }: { data: { week: string; count: num
                 {labelled.has(i) && at === null && d.count > 0 && (
                   <text x={x + bar / 2} y={y(d.count) - 7} textAnchor="middle" fontSize="15" fontWeight="700" fill="#F1EFF9" className="tnum">{d.count}</text>
                 )}
-                {(i % 3 === 0 || i === data.length - 1) && i !== data.length - 2 && (
-                  <text x={x + bar / 2} y={H - 6} textAnchor="middle" fontSize="14" fill="#A09AB8" className="tnum">{day(d.week)}</text>
+                {(i === data.length - 1 || (i % every === 0 && data.length - 1 - i >= every * 0.7)) && (
+                  <text x={i === data.length - 1 ? W : x + bar / 2} y={H - 6} textAnchor={i === data.length - 1 ? "end" : "middle"} fontSize="14" fill="#A09AB8" className="tnum">{day(d.week)}</text>
                 )}
                 <rect
                   x={left + slot * i}

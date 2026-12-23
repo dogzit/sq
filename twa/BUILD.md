@@ -9,7 +9,7 @@
 ```bash
 npx vercel --prod
 ```
-Note your domain (e.g., `sidequest.vercel.app`)
+Note your domain (e.g., `zugazuni.vercel.app`)
 
 ## Step 2: Update twa-manifest.json
 Replace all `YOUR_DOMAIN.vercel.app` with your actual domain.

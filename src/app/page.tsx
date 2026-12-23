@@ -6,7 +6,7 @@ import { COPY, readLang } from "@/lib/landing-copy";
 
 type Props = { searchParams: Promise<{ lang?: string | string[] }> };
 
-const cachedImpact = unstable_cache(() => getImpact(), ["impact"], { revalidate: 3600 });
+const cachedImpact = unstable_cache(() => getImpact(), ["impact-2"], { revalidate: 3600 });
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const t = COPY[readLang((await searchParams).lang)];

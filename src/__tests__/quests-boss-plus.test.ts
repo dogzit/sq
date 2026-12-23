@@ -3,6 +3,7 @@ import { keepGood, rewardFor } from "@/lib/ai-quest";
 import { bossMaxHp } from "@/lib/boss";
 import { bossOfWeek, BOSSES } from "@/lib/bosses";
 import { MIN_GROUP } from "@/lib/impact";
+import { weeksToShow } from "@/lib/impact";
 import { toCsv, weeklyRows } from "@/lib/impact-export";
 import { mongoliaWeekKey, weekBounds } from "@/lib/mongolia-time";
 import { quotaWindow } from "@/lib/personal-quest";
@@ -180,5 +181,18 @@ describe("deleting files", () => {
     for (const url of [`${base}/image/upload/v12/other/a.jpg`, "https://res.cloudinary.com/theirs/image/upload/sidequest/a.jpg", "not a url"]) {
       expect(mediaOf(url)).toBeNull();
     }
+  });
+});
+
+describe("weeks on the public impact chart", () => {
+  const now = new Date("2026-12-24T04:00:00Z");
+  it("starts at the first approved quest", () => {
+    const weeks = weeksToShow(new Date("2026-06-03T04:00:00Z"), now);
+    expect([weeks.length, weeks[0], weeks.at(-1)]).toEqual([30, "2026-06-01", "2026-12-21"]);
+  });
+  it("shows at least 12 weeks and at most a year", () => {
+    expect(weeksToShow(null, now)).toHaveLength(12);
+    const long = weeksToShow(new Date("2024-01-01T04:00:00Z"), now);
+    expect([long.length, long.at(-1)]).toEqual([52, "2026-12-21"]);
   });
 });
