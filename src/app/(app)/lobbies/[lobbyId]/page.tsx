@@ -162,9 +162,13 @@ export default function LobbyDetailPage() {
     }
   }
 
-  function copyCode() {
-    navigator.clipboard.writeText(lobby?.code || "");
-    toast.success("Код хуулагдлаа!");
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(lobby?.code || "");
+      toast.success("Код хуулагдлаа!");
+    } catch {
+      toast.error("Хуулж чадсангүй. Кодоо гараар бичээрэй");
+    }
   }
 
   /** The phone's own share sheet, or the clipboard where there is none. */
