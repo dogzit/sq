@@ -85,7 +85,7 @@ export function PillarMix({ counts }: { counts: Record<Pillar, number> }) {
       </ul>
       <p className="mt-4 text-[15px] leading-snug text-muted-foreground">
         {total === 0
-          ? "Эхний quest-ээ хийхэд энд чиний дүр зураг гарч эхэлнэ."
+          ? "Дараагийн quest-ээс чинь эхлээд чиний дүр зураг энд гарна."
           : `Хамгийн бага нь «${PILLAR_INFO[weakest].mn}». Дараагийн удаа үүнээс сонгоод үз.`}
       </p>
     </div>
