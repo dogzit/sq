@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { isLobbyMember } from "@/lib/access";
 
 export async function GET(request: Request) {
   const user = await getCurrentUser();
@@ -8,15 +9,31 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const lobbyId = searchParams.get("lobbyId");
+  const now = new Date();
+
+  if (lobbyId && !user.isAdmin && !(await isLobbyMember(user.id, lobbyId))) {
+    return NextResponse.json({ error: "Гишүүн биш байна" }, { status: 403 });
+  }
 
   const quests = await prisma.quest.findMany({
     where: {
-      status: "ACTIVE",
-      ...(lobbyId
-        ? { lobbyId }
-        : {
-            lobby: { members: { some: { userId: user.id } } },
-          }),
+      AND: [
+        lobbyId
+          ? { lobbyId }
+          : {
+              OR: [
+                { lobby: { members: { some: { userId: user.id } } } },
+                { lobbyId: null },
+              ],
+            },
+        {
+          OR: [
+            { status: "ACTIVE", expiresAt: { gt: now } },
+            // Closed quests stay listed while a submission still waits for votes.
+            { submissions: { some: { vetoStatus: "PENDING", vetoDeadline: { gt: now } } } },
+          ],
+        },
+      ],
     },
     include: {
       lobby: {

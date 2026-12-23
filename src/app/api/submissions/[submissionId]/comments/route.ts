@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { canAccessQuest } from "@/lib/access";
 import { createNotification } from "@/lib/notifications";
 
 const MAX_LEN = 300;
@@ -13,6 +14,14 @@ export async function GET(
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
   const { submissionId } = await params;
+
+  const submission = await prisma.questSubmission.findUnique({
+    where: { id: submissionId },
+    select: { quest: { select: { lobbyId: true } } },
+  });
+  if (!submission || !(await canAccessQuest(user, submission.quest))) {
+    return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
+  }
 
   const comments = await prisma.submissionComment.findMany({
     where: { submissionId },
@@ -44,9 +53,11 @@ export async function POST(
 
   const submission = await prisma.questSubmission.findUnique({
     where: { id: submissionId },
-    select: { id: true, userId: true, quest: { select: { id: true, title: true } } },
+    select: { id: true, userId: true, quest: { select: { id: true, title: true, lobbyId: true } } },
   });
-  if (!submission) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
+  if (!submission || !(await canAccessQuest(user, submission.quest))) {
+    return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
+  }
 
   const comment = await prisma.submissionComment.create({
     data: { submissionId, userId: user.id, body },

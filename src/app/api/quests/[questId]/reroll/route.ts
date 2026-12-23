@@ -16,7 +16,7 @@ export async function POST(
 
   const quest = await prisma.quest.findUnique({ where: { id: questId } });
   if (!quest) return NextResponse.json({ error: "Quest олдсонгүй" }, { status: 404 });
-  if (quest.status !== "ACTIVE") {
+  if (quest.status !== "ACTIVE" || quest.expiresAt <= new Date()) {
     return NextResponse.json({ error: "Зөвхөн идэвхтэй quest reroll хийнэ" }, { status: 400 });
   }
   if (!quest.lobbyId) {

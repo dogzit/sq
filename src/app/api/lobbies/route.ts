@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { checkAchievements } from "@/lib/achievements";
+import { keepAlive } from "@/lib/keep-alive";
 import { generateLobbyCode } from "@/lib/utils";
 import { lobbyCreateSchema } from "@/lib/validations";
 
@@ -31,10 +33,10 @@ export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
   const parsed = lobbyCreateSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
-  const { name } = parsed.data;
+  const { name, maxMembers } = parsed.data;
 
   let code = generateLobbyCode();
   while (await prisma.lobby.findUnique({ where: { code } })) {
@@ -46,6 +48,7 @@ export async function POST(request: Request) {
       name,
       code,
       ownerId: user.id,
+      ...(maxMembers ? { maxMembers } : {}),
       members: {
         create: { userId: user.id, role: "OWNER" },
       },
@@ -59,6 +62,8 @@ export async function POST(request: Request) {
       },
     },
   });
+
+  keepAlive(checkAchievements(user.id, { lobbiesJoined: 1 }));
 
   return NextResponse.json({ lobby }, { status: 201 });
 }

@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import useSWRInfinite from "swr/infinite";
 import Link from "next/link";
 import TopBar from "@/components/TopBar";
+import { fetchJson } from "@/lib/swr";
 import UserAvatar from "@/components/UserAvatar";
 import { AnimatedItem } from "@/components/AnimatedList";
 import { formatTimeAgo } from "@/lib/utils";
 
-const fetcher = (url: string) => fetch(url).then((r) => r.json());
+const fetcher = (url: string) => fetchJson(url);
 
 type UserLite = {
   id: string;
@@ -55,7 +56,7 @@ function getKey(pageIndex: number, previous: FeedPage | null) {
 }
 
 export default function FeedPage() {
-  const { data, size, setSize, isLoading, isValidating, mutate } =
+  const { data, error, size, setSize, isLoading, isValidating, mutate } =
     useSWRInfinite<FeedPage>(getKey, fetcher, {
       revalidateFirstPage: false,
       revalidateOnFocus: false,
@@ -111,6 +112,10 @@ export default function FeedPage() {
       <div className="px-4 py-4 space-y-3 max-w-2xl mx-auto pb-24">
         {isLoading && events.length === 0 ? (
           <FeedSkeleton />
+        ) : error && events.length === 0 ? (
+          <div className="game-card p-10 text-center text-sm text-muted-foreground">
+            Уншиж чадсангүй. ↻ дарж дахин оролдоно уу.
+          </div>
         ) : events.length === 0 ? (
           <div className="game-card p-10 text-center space-y-2">
             <div className="text-3xl">📭</div>

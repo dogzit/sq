@@ -1,0 +1,61 @@
+/** Page a notification opens. Shared by the notifications page, web push and email. */
+export function notificationHref(
+  type: string,
+  metadata: Record<string, unknown> | null | undefined,
+): string | null {
+  const m = metadata ?? {};
+  const str = (key: string) => (typeof m[key] === "string" ? (m[key] as string) : null);
+  const questId = str("questId");
+  const lobbyId = str("lobbyId");
+  const username = str("username");
+  const matchId = str("matchId");
+
+  switch (type) {
+    case "game_challenge":
+      return "/games";
+    case "game_accepted":
+    case "game_declined":
+    case "game_ended":
+      return matchId ? `/games/${matchId}` : "/games";
+    case "vote_needed":
+    case "vote_approve":
+    case "vote_reject":
+    case "submission_approved":
+    case "submission_rejected":
+    case "submission_comment":
+    case "quest_assigned":
+      return questId ? `/quests/${questId}` : null;
+    case "lobby_invite":
+    case "lobby_kicked":
+      return "/lobbies";
+    case "chat_mention":
+    case "chat_reply":
+    case "lobby_message":
+    case "lobby_owner":
+      return lobbyId ? `/lobbies/${lobbyId}` : "/lobbies";
+    case "friend_request":
+    case "friend_accepted":
+      return username ? `/users/${username}` : "/profile";
+    case "buff_received":
+    case "debuff_received":
+      return "/profile";
+    case "achievement_unlocked":
+      return "/achievements";
+    case "TRIVIA_APPROVED":
+    case "TRIVIA_REJECTED":
+      return "/trivia/mine";
+    case "TRIVIA_PENDING":
+      return "/admin/trivia";
+    case "QUEST_TEMPLATE_APPROVED":
+      return questId ? `/quests/${questId}` : "/quests/mine";
+    case "QUEST_TEMPLATE_REJECTED":
+      return "/quests/mine";
+    case "QUEST_TEMPLATE_PENDING":
+      return "/admin/quest-templates";
+    case "SAFE_MODE_DAILY_XP":
+    case "SAFE_MODE_ACTIVATED":
+      return "/safe-mode";
+    default:
+      return null;
+  }
+}

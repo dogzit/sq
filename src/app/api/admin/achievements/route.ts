@@ -24,10 +24,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Хандах эрхгүй байна" }, { status: 403 });
   }
 
-  const body = await req.json();
+  const body = (await req.json().catch(() => null)) ?? {};
   const { key, name, description, iconEmoji, xpReward, coinReward, rarity } = body;
   if (!key || !name || !description) {
     return NextResponse.json({ error: "key, name, description шаардлагатай" }, { status: 400 });
+  }
+
+  if (await prisma.achievement.findUnique({ where: { key: String(key) } })) {
+    return NextResponse.json({ error: "Ийм key-тэй achievement байна" }, { status: 409 });
   }
 
   const achievement = await prisma.achievement.create({
@@ -36,8 +40,8 @@ export async function POST(req: NextRequest) {
       name,
       description,
       iconEmoji: iconEmoji || "🏆",
-      xpReward: Number(xpReward) || 0,
-      coinReward: Number(coinReward) || 0,
+      xpReward: Math.max(0, Math.round(Number(xpReward)) || 0),
+      coinReward: Math.max(0, Math.round(Number(coinReward)) || 0),
       rarity: rarity || "COMMON",
     },
   });
@@ -51,7 +55,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: "Хандах эрхгүй байна" }, { status: 403 });
   }
 
-  const body = await req.json();
+  const body = (await req.json().catch(() => null)) ?? {};
   const { id, name, description, iconEmoji, xpReward, coinReward, rarity } = body;
   if (!id) return NextResponse.json({ error: "id шаардлагатай" }, { status: 400 });
 
@@ -61,8 +65,8 @@ export async function PUT(req: NextRequest) {
       name,
       description,
       iconEmoji,
-      xpReward: Number(xpReward) || 0,
-      coinReward: Number(coinReward) || 0,
+      xpReward: Math.max(0, Math.round(Number(xpReward)) || 0),
+      coinReward: Math.max(0, Math.round(Number(coinReward)) || 0),
       rarity,
     },
   });
@@ -76,8 +80,8 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Хандах эрхгүй байна" }, { status: 403 });
   }
 
-  const { id } = await req.json();
+  const { id } = await req.json().catch(() => ({}));
   if (!id) return NextResponse.json({ error: "id шаардлагатай" }, { status: 400 });
-  await prisma.achievement.delete({ where: { id } });
+  await prisma.achievement.deleteMany({ where: { id } });
   return NextResponse.json({ deleted: true });
 }

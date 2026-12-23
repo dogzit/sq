@@ -22,9 +22,9 @@ export async function POST(req: Request) {
   if (!gameType || !["RPS", "TTT", "COIN_FLIP"].includes(gameType)) {
     return NextResponse.json({ error: "Тоглоом сонгоно уу" }, { status: 400 });
   }
-  if (!Number.isFinite(betAmount) || betAmount < MIN_BET || betAmount > MAX_BET) {
+  if (!Number.isInteger(betAmount) || betAmount < MIN_BET || betAmount > MAX_BET) {
     return NextResponse.json(
-      { error: `Bet ${MIN_BET}-${MAX_BET} coin байх ёстой` },
+      { error: `Bet ${MIN_BET}-${MAX_BET} хооронд бүхэл тоо байх ёстой` },
       { status: 400 }
     );
   }

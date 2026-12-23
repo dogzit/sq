@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/admin";
+import {
+  VOTE_WINDOW_MS,
+  announceVerdict,
+  applyVerdict,
+  lockSubmission,
+  revertReward,
+} from "@/lib/submissions";
 
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
@@ -14,7 +21,10 @@ export async function GET(req: NextRequest) {
   const status = searchParams.get("status");
 
   const submissions = await prisma.questSubmission.findMany({
-    where: status ? { vetoStatus: status as "PENDING" | "APPROVED" | "REJECTED" } : undefined,
+    where:
+      status === "PENDING" || status === "APPROVED" || status === "REJECTED"
+        ? { vetoStatus: status }
+        : undefined,
     orderBy: { createdAt: "desc" },
     take: 50,
     select: {
@@ -44,16 +54,25 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: "Хандах эрхгүй байна" }, { status: 403 });
   }
 
-  const { id, vetoStatus } = await req.json();
+  const { id, vetoStatus } = await req.json().catch(() => ({}));
   const valid = ["PENDING", "APPROVED", "REJECTED"];
-  if (!id || !valid.includes(vetoStatus)) {
+  if (typeof id !== "string" || !valid.includes(vetoStatus)) {
     return NextResponse.json({ error: "id болон vetoStatus шаардлагатай" }, { status: 400 });
   }
 
-  const updated = await prisma.questSubmission.update({
-    where: { id },
-    data: { vetoStatus, vetoDeadline: null },
+  // XP and coins follow the status. An admin verdict is final (no deadline);
+  // sending a submission back to PENDING opens a new vote window.
+  const outcome = await prisma.$transaction(async (tx) => {
+    const sub = await lockSubmission(tx, id);
+    if (!sub) return null;
+    return applyVerdict(tx, sub, vetoStatus, {
+      vetoDeadline: vetoStatus === "PENDING" ? new Date(Date.now() + VOTE_WINDOW_MS) : null,
+    });
   });
+  if (!outcome) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
+  announceVerdict(outcome);
+
+  const updated = await prisma.questSubmission.findUnique({ where: { id } });
   return NextResponse.json({ updated });
 }
 
@@ -64,9 +83,18 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Хандах эрхгүй байна" }, { status: 403 });
   }
 
-  const { id } = await req.json();
-  if (!id) return NextResponse.json({ error: "id шаардлагатай" }, { status: 400 });
+  const { id } = await req.json().catch(() => ({}));
+  if (typeof id !== "string" || !id) return NextResponse.json({ error: "id шаардлагатай" }, { status: 400 });
 
-  await prisma.questSubmission.delete({ where: { id } });
+  // A deleted submission frees the quest for a new one, so its reward goes back too.
+  const deleted = await prisma.$transaction(async (tx) => {
+    const sub = await lockSubmission(tx, id);
+    if (!sub) return false;
+    if (sub.vetoStatus === "APPROVED") await revertReward(tx, sub);
+    await tx.albumPhoto.deleteMany({ where: { submissionId: id } });
+    await tx.questSubmission.delete({ where: { id } });
+    return true;
+  });
+  if (!deleted) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
   return NextResponse.json({ deleted: true });
 }

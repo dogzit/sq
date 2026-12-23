@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { sendEmergencyQuestEmail } from "@/lib/email";
+import { keepAlive } from "@/lib/keep-alive";
+import { mongoliaStartOfDay } from "@/lib/mongolia-time";
+import { notifyLobbyMembers } from "@/lib/notifications";
 import { emergencySchema } from "@/lib/validations";
 
 const emergencyQuests = [
@@ -13,11 +16,15 @@ const emergencyQuests = [
   { title: "Mirror Challenge", description: "Take the most creative mirror selfie you can in 15 minutes", xpReward: 140, difficulty: "HARD" as const },
 ];
 
+const DURATION_MIN = 15;
+/** Every emergency quest emails the whole lobby, so keep them rare. */
+const MAX_PER_DAY = 3;
+
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
   const parsed = emergencySchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
   const { lobbyId } = parsed.data;
@@ -30,6 +37,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Зөвхөн админ emergency quest үүсгэх боломжтой" }, { status: 403 });
   }
 
+  const [running, today] = await Promise.all([
+    prisma.quest.count({
+      where: { lobbyId, questType: "EMERGENCY", status: "ACTIVE", expiresAt: { gt: new Date() } },
+    }),
+    prisma.quest.count({
+      where: { lobbyId, questType: "EMERGENCY", createdAt: { gte: mongoliaStartOfDay() } },
+    }),
+  ]);
+  if (running > 0) {
+    return NextResponse.json({ error: "Emergency quest аль хэдийн явагдаж байна" }, { status: 409 });
+  }
+  if (today >= MAX_PER_DAY) {
+    return NextResponse.json({ error: `Өдөрт ${MAX_PER_DAY}-аас олон emergency quest үүсгэхгүй` }, { status: 429 });
+  }
+
   // Pick a random emergency quest
   const template = emergencyQuests[Math.floor(Math.random() * emergencyQuests.length)];
 
@@ -40,31 +62,44 @@ export async function POST(request: Request) {
       xpReward: template.xpReward,
       difficulty: template.difficulty,
       questType: "EMERGENCY",
-      expiresAt: new Date(Date.now() + 15 * 60 * 1000), // 15 minutes
+      expiresAt: new Date(Date.now() + DURATION_MIN * 60 * 1000),
       lobbyId,
     },
   });
 
-  // Send email notifications to all lobby members (non-blocking)
   const lobbyWithMembers = await prisma.lobby.findUnique({
     where: { id: lobbyId },
     select: {
       name: true,
       members: {
-        select: { user: { select: { email: true } } },
+        where: { userId: { not: user.id } },
+        select: { user: { select: { email: true, emailVerified: true } } },
       },
     },
   });
 
+  // In-app and web push for everyone; `email: false` because they get the special email below
+  notifyLobbyMembers({
+    lobbyId,
+    excludeUserId: user.id,
+    type: "quest_assigned",
+    title: `⚡ EMERGENCY: ${template.title}`,
+    body: `${DURATION_MIN} минутын дотор! ${template.description}`,
+    metadata: { questId: quest.id, lobbyId },
+    email: false,
+  }).catch(() => {});
+
   if (lobbyWithMembers) {
-    const emails = lobbyWithMembers.members.map((m) => m.user.email);
-    sendEmergencyQuestEmail(
-      emails,
-      `⚡ ${template.title}`,
-      template.description,
-      lobbyWithMembers.name,
-      15
-    ).catch((err) => console.error("Failed to send emergency emails:", err));
+    const emails = lobbyWithMembers.members.filter((m) => m.user.emailVerified).map((m) => m.user.email);
+    keepAlive(
+      sendEmergencyQuestEmail(
+        emails,
+        `⚡ ${template.title}`,
+        template.description,
+        lobbyWithMembers.name,
+        DURATION_MIN
+      )
+    );
   }
 
   return NextResponse.json({ quest }, { status: 201 });

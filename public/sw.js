@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 
 // IMPORTANT: bump this on every deploy that ships breaking client changes.
-const CACHE_NAME = "sidequest-v3";
+const CACHE_NAME = "sidequest-v4";
 const OFFLINE_URL = "/offline";
 
 const PRECACHE_URLS = [
@@ -27,12 +27,8 @@ self.addEventListener("activate", (event) => {
       await Promise.all(
         keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)),
       );
+      // Open pages see `controllerchange` and reload themselves (see app/layout.tsx)
       await self.clients.claim();
-      // Force open clients to reload once so they pick up new bundles
-      const clients = await self.clients.matchAll({ type: "window" });
-      for (const c of clients) {
-        try { c.navigate(c.url); } catch {}
-      }
     })(),
   );
 });
@@ -54,8 +50,8 @@ self.addEventListener("fetch", (event) => {
   if (event.request.mode === "navigate") {
     event.respondWith(
       fetch(event.request).catch(
-        () =>
-          caches.match(OFFLINE_URL) ||
+        async () =>
+          (await caches.match(OFFLINE_URL)) ||
           new Response(
             '<html><body style="background:#0a0a0f;color:#7C5CFF;display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui"><div style="text-align:center"><h1>Offline</h1><p>Check your connection</p></div></body></html>',
             { headers: { "Content-Type": "text/html" } },
@@ -124,12 +120,17 @@ self.addEventListener("notificationclick", (event) => {
   if (event.action === "dismiss") return;
   const url = event.notification.data?.url || "/dashboard";
   event.waitUntil(
-    self.clients.matchAll({ type: "window" }).then((clients) => {
-      for (const client of clients) {
-        if (client.url.includes(url) && "focus" in client) return client.focus();
+    (async () => {
+      const target = new URL(url, self.location.origin);
+      const clients = await self.clients.matchAll({ type: "window" });
+      const open = clients.find((c) => new URL(c.url).pathname === target.pathname) || clients[0];
+      if (!open) return self.clients.openWindow(target.href);
+      await open.focus();
+      if (new URL(open.url).pathname !== target.pathname) {
+        // navigate() rejects for a page this worker does not control yet
+        await open.navigate(target.href).catch(() => self.clients.openWindow(target.href));
       }
-      return self.clients.openWindow(url);
-    }),
+    })(),
   );
 });
 

@@ -4,7 +4,8 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import TopBar from "@/components/TopBar";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
-import { useUser } from "@/lib/swr";
+import { ApiError, fetchJson, useUser } from "@/lib/swr";
+import { CLASS_INFO } from "@/lib/character-class";
 import { toast } from "sonner";
 import { verifyTakenToday } from "@/lib/photo-date";
 import UserAvatar from "@/components/UserAvatar";
@@ -20,6 +21,9 @@ interface Quest {
   difficulty: string;
   expiresAt: string;
   lobbyId: string | null;
+  coinReward: number;
+  bonusClass: "TANK" | "MAGE" | "CLOWN" | null;
+  isOpen: boolean;
 }
 
 interface SubmissionComment {
@@ -36,6 +40,7 @@ interface Submission {
   mediaType: "IMAGE" | "VIDEO";
   caption: string | null;
   vetoStatus: string;
+  vetoDeadline: string | null;
   xpAwarded: number;
   approveCount: number;
   rejectCount: number;
@@ -76,6 +81,7 @@ export default function QuestDetailPage() {
   const [questLoading, setQuestLoading] = useState(true);
   const [questError, setQuestError] = useState<string | null>(null);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [loadedAt, setLoadedAt] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [caption, setCaption] = useState("");
   const [picked, setPicked] = useState<PickedItem[]>([]);
@@ -92,9 +98,15 @@ export default function QuestDetailPage() {
   const currentUserId = currentUser?.id || null;
 
   const loadSubmissions = useCallback(() => {
-    fetch(`/api/submissions?questId=${questId}`)
-      .then((r) => r.json())
-      .then((d) => setSubmissions(d.submissions || []));
+    fetchJson(`/api/submissions?questId=${questId}`)
+      .then((d) => {
+        setSubmissions(d.submissions || []);
+        setLoadedAt(Date.now());
+      })
+      // The quest request below reports missing access; anything else keeps the old list
+      .catch((e) => {
+        if (!(e instanceof ApiError && e.status === 404)) toast.error("Submission-уудыг уншиж чадсангүй");
+      });
   }, [questId]);
 
   useEffect(() => {
@@ -494,11 +506,22 @@ export default function QuestDetailPage() {
             <p className="text-sm text-muted-foreground mb-4 relative">{quest.description}</p>
             <div className="flex items-center gap-2 relative flex-wrap">
               <span className="pill bg-neon-gold/10 text-neon-gold font-mono">⚡ {quest.xpReward}</span>
-              <span className="pill bg-secondary text-muted-foreground">{quest.difficulty}</span>
-              {quest.lobbyId && (
-                <span className="pill bg-neon-purple/10 text-neon-purple">Lobby Quest</span>
+              {quest.coinReward > 0 && (
+                <span className="pill bg-neon-gold/10 text-neon-gold font-mono">🪙 {quest.coinReward}</span>
               )}
-              {quest.lobbyId && !mySubmission && (
+              <span className="pill bg-secondary text-muted-foreground">{quest.difficulty}</span>
+              {quest.bonusClass && (
+                <span className="pill bg-neon-blue/10 text-neon-blue">
+                  {CLASS_INFO[quest.bonusClass].emoji} {quest.bonusClass} +25%
+                </span>
+              )}
+              <span className="pill bg-neon-purple/10 text-neon-purple">
+                {quest.lobbyId ? "Lobby Quest" : "🌍 Нийтийн quest"}
+              </span>
+              {!quest.isOpen && (
+                <span className="pill bg-destructive/10 text-destructive">Хугацаа дууссан</span>
+              )}
+              {quest.lobbyId && quest.isOpen && !mySubmission && (
                 <button
                   onClick={handleReroll}
                   disabled={rerolling}
@@ -511,7 +534,15 @@ export default function QuestDetailPage() {
           </div>
         </AnimatedItem>
 
-        {!mySubmission && (
+        {!mySubmission && !quest.isOpen && (
+          <AnimatedItem>
+            <div className="game-card p-5 text-center text-sm text-muted-foreground">
+              ⌛ Энэ quest-ийн хугацаа дууссан тул шинээр илгээх боломжгүй.
+            </div>
+          </AnimatedItem>
+        )}
+
+        {!mySubmission && quest.isOpen && (
           <AnimatedItem>
             <div className="game-card p-5 space-y-4">
               <h3 className="font-display text-sm font-semibold">Submit Proof</h3>
@@ -751,7 +782,12 @@ export default function QuestDetailPage() {
               {submissions.map((sub) => {
                 const isMine = sub.user.id === currentUserId;
                 const myVote = sub.votes.find((v) => v.voterId === currentUserId);
-                const canVote = !isMine;
+                // Same rule as the server: lobby quests only, while the vote window is open
+                const canVote =
+                  !isMine &&
+                  !!quest.lobbyId &&
+                  !!sub.vetoDeadline &&
+                  new Date(sub.vetoDeadline).getTime() > loadedAt;
                 const allUrls = [sub.mediaUrl, ...(sub.extraMediaUrls ?? [])];
 
                 return (

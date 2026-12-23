@@ -5,7 +5,7 @@ import { useState } from "react";
 import useSWR from "swr";
 import TopBar from "@/components/TopBar";
 import { toast } from "sonner";
-import { useUser } from "@/lib/swr";
+import { fetchJson, useUser } from "@/lib/swr";
 
 const PushUpCounter = dynamic(() => import("@/components/PushUpCounter"), {
   ssr: false,
@@ -24,7 +24,7 @@ interface PushupStatus {
   pushupTotalReps: number;
 }
 
-const fetcher = (url: string) => fetch(url).then((r) => r.json());
+const fetcher = (url: string) => fetchJson(url);
 
 const PRESETS = [
   { n: 5, label: "Дасгал", emoji: "🌱" },
@@ -45,7 +45,7 @@ function fmt(ts: string | null) {
 
 export default function PushUpsPage() {
   const { mutate: mutateUser } = useUser();
-  const { data: status, mutate: mutateStatus } = useSWR<PushupStatus>(
+  const { data: status, error, mutate: mutateStatus } = useSWR<PushupStatus>(
     "/api/pushups/status",
     fetcher,
   );
@@ -90,7 +90,7 @@ export default function PushUpsPage() {
 
         {isLoading ? (
           <div className="game-card p-8 text-center text-sm text-muted-foreground">
-            Ачаалж байна...
+            {error ? "Уншиж чадсангүй. Хуудсаа дахин ачаална уу." : "Ачаалж байна..."}
           </div>
         ) : locked ? (
           <div className="game-card p-6 text-center bg-gradient-to-br from-rose-500/10 to-neon-purple/10 border-neon-purple/30 space-y-3">

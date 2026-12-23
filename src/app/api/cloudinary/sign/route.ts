@@ -1,14 +1,18 @@
 import { NextResponse } from "next/server";
 import cloudinary from "@/lib/cloudinary";
 import { getCurrentUser } from "@/lib/auth";
+import { rateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
-  const { folder = "sidequest/submissions", resourceType = "auto" } = await request
-    .json()
-    .catch(() => ({}));
+  const { success } = rateLimit(`cloudinary-sign:${user.id}`, { maxRequests: 60, windowMs: 10 * 60_000 });
+  if (!success) return NextResponse.json({ error: "Хэт олон оролдлого. Түр хүлээнэ үү." }, { status: 429 });
+
+  const { resourceType = "auto" } = await request.json().catch(() => ({}));
+  // The only folder the browser uploads to. Never sign one that the caller picks.
+  const folder = "sidequest/submissions";
 
   const timestamp = Math.round(Date.now() / 1000);
   const paramsToSign: Record<string, string | number> = { timestamp, folder };

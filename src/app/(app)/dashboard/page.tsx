@@ -5,7 +5,7 @@ import PushPermissionPrompt from "@/components/PushPermissionPrompt";
 import { SkeletonCard, SkeletonProfile } from "@/components/Skeleton";
 import { AnimatedList, AnimatedItem, FadeIn } from "@/components/AnimatedList";
 import { useState } from "react";
-import { useUser, useQuests, useCheckIn } from "@/lib/swr";
+import { fetchJson, useCheckIn, useQuests, useUser } from "@/lib/swr";
 import useSWR from "swr";
 import { xpForLevel, calculateLevel, levelProgress, xpToNextLevel } from "@/lib/utils";
 import Link from "next/link";
@@ -19,7 +19,7 @@ interface PushupStatusLite {
   coinsPerRep: number;
 }
 
-const pushupFetcher = (url: string) => fetch(url).then((r) => r.json());
+const pushupFetcher = (url: string) => fetchJson(url);
 
 export default function DashboardPage() {
   const { user, isLoading: userLoading, mutate: mutateUser } = useUser();

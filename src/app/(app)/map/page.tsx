@@ -7,12 +7,13 @@ import TopBar from "@/components/TopBar";
 import UserAvatar from "@/components/UserAvatar";
 import { FadeIn } from "@/components/AnimatedList";
 import { useLobbies, useLocations, useUser } from "@/lib/swr";
-import { getPusherClient, lobbyChannelName } from "@/lib/pusher-client";
+import { getPusherClient, lobbyChannelName, userChannelName } from "@/lib/pusher-client";
 import type { FriendLocation } from "@/components/MapView";
 
 const MapView = dynamic(() => import("@/components/MapView"), { ssr: false });
 
 const SHARE_THROTTLE_MS = 8_000; // don't POST more often than this
+const LIVE_ONLY_MS = 120_000; // how long a live marker survives without being in the snapshot
 
 type IncomingLocation = {
   userId: string;
@@ -64,16 +65,27 @@ export default function MapPage() {
   // ─────────────────────────────────────────────
   // PUSHER SUBSCRIPTION
   // ─────────────────────────────────────────────
+  const lobbyMembers = lobbies?.find((l: { id: string }) => l.id === lobbyId)?.members;
+  const memberIds = useMemo(
+    () => new Set<string>((lobbyMembers ?? []).map((m: { userId: string }) => m.userId)),
+    [lobbyMembers],
+  );
+  const myId = user?.id;
+
   useEffect(() => {
-    if (!lobbyId || fogOfWar) return;
+    if (!lobbyId || !myId || fogOfWar) return;
     const client = getPusherClient();
     if (!client) return;
 
-    const channelName = lobbyChannelName(lobbyId);
-    const channel = client.subscribe(channelName);
+    // Positions arrive on my own channel: the server sends them only to players who cleared
+    // the fog. RealtimeProvider owns that subscription, so it is never unsubscribed here.
+    const mine = client.subscribe(userChannelName(myId));
+    const lobbyChannel = lobbyChannelName(lobbyId);
+    const lobby = client.subscribe(lobbyChannel);
 
     const onUpdate = (p: IncomingLocation) => {
-      if (!p?.userId) return;
+      // One event covers every lobby we share, so skip people outside the selected one
+      if (!p?.userId || !memberIds.has(p.userId)) return;
       setLiveMap((prev) => ({ ...prev, [p.userId]: p }));
     };
     const onOffline = (p: { userId: string }) => {
@@ -83,31 +95,39 @@ export default function MapPage() {
         delete next[p.userId];
         return next;
       });
+      // The snapshot may still hold this marker
+      mutate();
     };
 
-    channel.bind("location:update", onUpdate);
-    channel.bind("location:offline", onOffline);
+    mine.bind("location:update", onUpdate);
+    lobby.bind("location:offline", onOffline);
 
     return () => {
-      channel.unbind("location:update", onUpdate);
-      channel.unbind("location:offline", onOffline);
-      client.unsubscribe(channelName);
+      mine.unbind("location:update", onUpdate);
+      lobby.unbind("location:offline", onOffline);
+      client.unsubscribe(lobbyChannel);
     };
-  }, [lobbyId, fogOfWar]);
+  }, [lobbyId, myId, memberIds, fogOfWar, mutate]);
 
   // ─────────────────────────────────────────────
   // LOCATION SHARING — geolocation watcher
   // ─────────────────────────────────────────────
   const watchIdRef = useRef<number | null>(null);
   const lastPostRef = useRef<number>(0);
+  const unmountedRef = useRef(false);
+  // A late POST would turn sharing back on after the DELETE, so stopping aborts it
+  const postRef = useRef<AbortController | null>(null);
 
   const postLocation = useCallback(
     async (lat: number, lng: number, acc: number | null, heading: number | null, speed: number | null) => {
       const now = Date.now();
       if (now - lastPostRef.current < SHARE_THROTTLE_MS) return;
       lastPostRef.current = now;
+      const post = new AbortController();
+      postRef.current = post;
       await fetch("/api/location", {
         method: "POST",
+        signal: post.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           latitude: lat,
@@ -126,6 +146,8 @@ export default function MapPage() {
       navigator.geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
     }
+    postRef.current?.abort();
+    lastPostRef.current = 0;
     setSharing(false);
     await fetch("/api/location", { method: "DELETE" }).catch(() => {});
   }, []);
@@ -137,6 +159,8 @@ export default function MapPage() {
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        // The first fix can take seconds. Do not start if the user left meanwhile.
+        if (unmountedRef.current || watchIdRef.current !== null) return;
         const { latitude, longitude, accuracy, heading, speed } = pos.coords;
         setMyPos({ lat: latitude, lng: longitude, accuracy });
         setSharing(true);
@@ -169,12 +193,31 @@ export default function MapPage() {
     }
   }, [sharing, startSharing, stopSharing]);
 
+  // Leaving the map, or closing the tab, stops sharing on the server as well.
+  // `keepalive` lets the request finish after the page is gone.
   useEffect(() => {
-    return () => {
-      if (watchIdRef.current !== null) {
-        navigator.geolocation.clearWatch(watchIdRef.current);
-      }
+    const stopNow = () => {
+      if (watchIdRef.current === null) return;
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+      postRef.current?.abort();
+      setSharing(false);
+      fetch("/api/location", { method: "DELETE", keepalive: true }).catch(() => {});
     };
+    window.addEventListener("pagehide", stopNow);
+    unmountedRef.current = false;
+    return () => {
+      window.removeEventListener("pagehide", stopNow);
+      unmountedRef.current = true;
+      stopNow();
+    };
+  }, []);
+
+  // Re-tick every 20s so the "online" tally stays fresh even with no incoming events.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 20_000);
+    return () => clearInterval(id);
   }, []);
 
   // ─────────────────────────────────────────────
@@ -188,6 +231,8 @@ export default function MapPage() {
     for (const [uid, p] of Object.entries(liveMap)) {
       // never display yourself in friends list — `myPos` carries that
       if (user && uid === user.id) continue;
+      // Gone from the snapshot and silent: they stopped sharing or their fog came back
+      if (!byId.has(uid) && now - new Date(p.updatedAt).getTime() > LIVE_ONLY_MS) continue;
       byId.set(uid, {
         userId: p.userId,
         username: p.username,
@@ -201,14 +246,7 @@ export default function MapPage() {
       });
     }
     return Array.from(byId.values()).sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt));
-  }, [locations, liveMap, user]);
-
-  // Re-tick every 20s so the "online" tally stays fresh even with no incoming events.
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 20_000);
-    return () => clearInterval(id);
-  }, []);
+  }, [locations, liveMap, user, now]);
 
   const onlineCount = mergedLocations.filter(
     (l) => now - new Date(l.updatedAt).getTime() < 90_000,

@@ -7,6 +7,7 @@ import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
 import { SkeletonList } from "@/components/Skeleton";
 import { useNotifications } from "@/lib/swr";
 import { formatTimeAgo } from "@/lib/utils";
+import { notificationHref } from "@/lib/notification-links";
 import PushToggle from "@/components/PushToggle";
 import { toast } from "sonner";
 import { Trash2, CheckCheck, CheckSquare, X } from "lucide-react";
@@ -34,54 +35,16 @@ const typeIcons: Record<string, string> = {
   game_declined: "❌",
   chat_mention: "📣",
   chat_reply: "💬",
+  submission_comment: "💬",
+  game_ended: "⌛",
+  lobby_owner: "👑",
+  lobby_kicked: "🚪",
+  QUEST_TEMPLATE_PENDING: "🎯",
+  QUEST_TEMPLATE_APPROVED: "✅",
+  QUEST_TEMPLATE_REJECTED: "❌",
+  SAFE_MODE_ACTIVATED: "🏕️",
+  ADMIN_BROADCAST: "📣",
 };
-
-function notificationHref(type: string, metadata: Record<string, unknown> | null | undefined): string | null {
-  const m = (metadata ?? {}) as Record<string, unknown>;
-  const questId = typeof m.questId === "string" ? m.questId : null;
-  const lobbyId = typeof m.lobbyId === "string" ? m.lobbyId : null;
-  const username = typeof m.username === "string" ? m.username : null;
-  const matchId = typeof m.matchId === "string" ? m.matchId : null;
-
-  switch (type) {
-    case "game_challenge":
-    case "game_accepted":
-    case "game_declined":
-      return matchId ? (type === "game_challenge" ? `/games` : `/games/${matchId}`) : "/games";
-    case "vote_needed":
-    case "submission_approved":
-    case "submission_rejected":
-    case "quest_assigned":
-      return questId ? `/quests/${questId}` : null;
-    case "lobby_invite":
-    case "chat_mention":
-    case "chat_reply":
-      return lobbyId ? `/lobbies/${lobbyId}` : "/lobbies";
-    case "friend_request":
-    case "friend_accepted":
-      return username ? `/users/${username}` : "/profile";
-    case "buff_received":
-    case "debuff_received":
-      return "/profile";
-    case "achievement_unlocked":
-      return "/achievements";
-    case "TRIVIA_APPROVED":
-    case "TRIVIA_REJECTED":
-      return "/trivia";
-    case "TRIVIA_PENDING":
-      return "/admin/trivia";
-    case "QUEST_TEMPLATE_APPROVED":
-      return questId ? `/quests/${questId}` : "/quests/mine";
-    case "QUEST_TEMPLATE_REJECTED":
-      return "/quests/mine";
-    case "QUEST_TEMPLATE_PENDING":
-      return "/admin/quest-templates";
-    case "SAFE_MODE_DAILY_XP":
-      return "/safe-mode";
-    default:
-      return null;
-  }
-}
 
 type Notif = {
   id: string;

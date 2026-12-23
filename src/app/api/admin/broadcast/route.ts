@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Хандах эрхгүй байна" }, { status: 403 });
   }
 
-  const { title, body, lobbyId } = await req.json();
+  const { title, body, lobbyId } = await req.json().catch(() => ({}));
   if (!title || !body) {
     return NextResponse.json({ error: "title болон body шаардлагатай" }, { status: 400 });
   }

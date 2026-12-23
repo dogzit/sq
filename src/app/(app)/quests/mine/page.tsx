@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import TopBar from "@/components/TopBar";
+import { fetchJson } from "@/lib/swr";
 
 interface MyTemplate {
   id: string;
@@ -36,9 +38,9 @@ export default function MyQuestsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/quests/templates/mine")
-      .then((r) => r.json())
+    fetchJson("/api/quests/templates/mine")
       .then((d) => setItems(d.templates || []))
+      .catch(() => toast.error("Уншиж чадсангүй. Дахин оролдоно уу"))
       .finally(() => setLoading(false));
   }, []);
 

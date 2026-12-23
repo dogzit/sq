@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import UserAvatar from "@/components/UserAvatar";
-import { useUser } from "@/lib/swr";
+import { fetchJson, useUser } from "@/lib/swr";
 import { getPusherClient, lobbyChannelName } from "@/lib/pusher-client";
 
 interface ChatMessage {
@@ -57,14 +57,14 @@ export default function LobbyChat({ lobbyId }: { lobbyId: string }) {
     let alive = true;
     setLoading(true);
     setHasMore(true);
-    fetch(`/api/lobbies/${lobbyId}/messages`)
-      .then((r) => r.json())
+    fetchJson(`/api/lobbies/${lobbyId}/messages`)
       .then((d) => {
         if (!alive) return;
         const list: ChatMessage[] = d.messages || [];
         setMessages(list);
         setHasMore(list.length === PAGE_SIZE);
       })
+      .catch(() => toast.error("Уншиж чадсангүй. Дахин оролдоно уу"))
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;

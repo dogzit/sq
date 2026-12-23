@@ -23,7 +23,7 @@ export async function PUT(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
-  const { notificationId, readAll } = await request.json();
+  const { notificationId, readAll } = await request.json().catch(() => ({}));
 
   if (readAll) {
     await prisma.notification.updateMany({
@@ -48,7 +48,7 @@ export async function DELETE(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
-  const { notificationId, notificationIds } = await request.json();
+  const { notificationId, notificationIds } = await request.json().catch(() => ({}));
 
   const ids: string[] = Array.isArray(notificationIds)
     ? notificationIds.filter((x): x is string => typeof x === "string")

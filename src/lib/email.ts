@@ -42,9 +42,8 @@ export async function sendNotificationEmail(params: {
   url?: string;
 }) {
   const transporter = getTransporter();
-  const url = params.url
-    ? `${process.env.NEXT_PUBLIC_APP_URL || "https://sidequest.app"}${params.url}`
-    : null;
+  const base = appBaseUrl();
+  const url = params.url && base ? `${base}${params.url}` : null;
   return transporter.sendMail({
     from: FROM,
     to: params.to,
@@ -64,6 +63,16 @@ export async function sendNotificationEmail(params: {
       </div>
     `,
   });
+}
+
+/** Public address of this site for links in emails, or null when none is configured. */
+function appBaseUrl(): string | null {
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const base =
+    process.env.NEXT_PUBLIC_APP_URL ||
+    (vercel ? `https://${vercel}` : null) ||
+    process.env.NEXTAUTH_URL;
+  return base ? base.replace(/\/+$/, "") : null;
 }
 
 function escape(s: string): string {
@@ -92,10 +101,10 @@ export async function sendEmergencyQuestEmail(
         <div style="font-family: 'Segoe UI', sans-serif; max-width: 400px; margin: 0 auto; padding: 32px; text-align: center;">
           <div style="font-size: 48px; margin-bottom: 12px;">⚡</div>
           <h2 style="color: #EF4444; margin-bottom: 4px;">EMERGENCY QUEST!</h2>
-          <p style="color: #999; font-size: 13px; margin-bottom: 20px;">${lobbyName}</p>
+          <p style="color: #999; font-size: 13px; margin-bottom: 20px;">${escape(lobbyName)}</p>
           <div style="background: #fff5f5; border: 1px solid #fee2e2; border-radius: 12px; padding: 20px; margin-bottom: 20px;">
-            <h3 style="margin: 0 0 8px; color: #1a1a1a;">${questTitle}</h3>
-            <p style="margin: 0; color: #666; font-size: 14px;">${questDescription}</p>
+            <h3 style="margin: 0 0 8px; color: #1a1a1a;">${escape(questTitle)}</h3>
+            <p style="margin: 0; color: #666; font-size: 14px;">${escape(questDescription)}</p>
           </div>
           <div style="background: #fef3c7; border-radius: 8px; padding: 10px; color: #92400e; font-weight: 600; font-size: 14px;">
             ⏱ ${expiresInMinutes} минутын дотор дуусна!
@@ -105,5 +114,7 @@ export async function sendEmergencyQuestEmail(
       `,
     })
   );
-  return Promise.all(promises);
+  // One bad address must not hide the others
+  const results = await Promise.allSettled(promises);
+  for (const r of results) if (r.status === "rejected") console.error("[email] emergency failed", r.reason);
 }

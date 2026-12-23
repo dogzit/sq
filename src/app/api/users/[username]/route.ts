@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { ageFromBirthDate } from "@/lib/mongolia-time";
+import { isCamping } from "@/lib/safe-mode";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ username: string }> }) {
   const me = await getCurrentUser();
@@ -8,7 +10,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
 
   const { username } = await params;
 
-  const user = await prisma.user.findUnique({
+  const found = await prisma.user.findUnique({
     where: { username },
     select: {
       id: true,
@@ -22,18 +24,28 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
       streak: true,
       createdAt: true,
       birthDate: true,
+      isSafeMode: true,
+      safeModeExpires: true,
       interests: true,
       isProfileComplete: true,
       equippedFrameValue: true,
       _count: {
         select: {
-          submissions: true,
+          submissions: { where: { vetoStatus: "APPROVED" } },
           achievements: true,
         },
       },
     },
   });
-  if (!user) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
+  if (!found) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
+
+  // Other people see an age, never the birth date itself
+  const { birthDate, isSafeMode, safeModeExpires, ...profile } = found;
+  const user = {
+    ...profile,
+    age: ageFromBirthDate(birthDate),
+    isCamping: isCamping({ isSafeMode, safeModeExpires }),
+  };
 
   // Friendship state between me and target
   let friendship: {

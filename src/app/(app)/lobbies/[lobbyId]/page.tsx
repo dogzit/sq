@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
 import TopBar from "@/components/TopBar";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
 import Link from "next/link";
 import { toast } from "sonner";
 import LobbyChat from "@/components/LobbyChat";
 import UserAvatar from "@/components/UserAvatar";
+import { CLASS_INFO, CLASS_KEYS, type CharacterClassKey } from "@/lib/character-class";
+import { ApiError, fetchJson, useLobbies, useUser } from "@/lib/swr";
+
+type Role = "OWNER" | "ADMIN" | "MEMBER";
 
 interface LobbyDetail {
   id: string;
@@ -16,7 +20,9 @@ interface LobbyDetail {
   owner: { id: string; username: string; displayName: string };
   members: {
     xpInLobby: number;
-    role: string;
+    role: Role;
+    characterClass: CharacterClassKey;
+    customTitle: string | null;
     user: {
       id: string;
       username: string;
@@ -25,13 +31,27 @@ interface LobbyDetail {
       xp: number;
       level: number;
       equippedFrameValue?: string | null;
+      isCamping: boolean;
     };
   }[];
-  quests: { id: string; title: string; xpReward: number; difficulty: string; expiresAt: string }[];
+  quests: {
+    id: string;
+    title: string;
+    xpReward: number;
+    difficulty: string;
+    questType: "DAILY" | "EMERGENCY";
+    bonusClass: CharacterClassKey | null;
+    expiresAt: string;
+  }[];
 }
 
 export default function LobbyDetailPage() {
   const params = useParams();
+  const router = useRouter();
+  const { user } = useUser();
+  const { mutate: mutateLobbies } = useLobbies();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [lobby, setLobby] = useState<LobbyDetail | null>(null);
   const [tab, setTab] = useState<"members" | "chat" | "quests" | "trivia">("members");
   const [generating, setGenerating] = useState(false);
@@ -40,43 +60,122 @@ export default function LobbyDetailPage() {
 
   const lobbyId = params.lobbyId as string;
 
-  useEffect(() => {
-    fetch(`/api/lobbies/${lobbyId}`)
-      .then((r) => r.json())
-      .then((d) => setLobby(d.lobby));
+  const load = useCallback(async () => {
+    try {
+      const d = await fetchJson(`/api/lobbies/${lobbyId}`);
+      setLobby(d.lobby);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Сүлжээний алдаа");
+    }
   }, [lobbyId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  /** POST/PUT/DELETE with one error path. True when it worked. */
+  async function send(url: string, method: string, body?: unknown): Promise<boolean> {
+    try {
+      await fetchJson(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      return true;
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Сүлжээний алдаа");
+      return false;
+    }
+  }
 
   async function generateQuests() {
     setGenerating(true);
-    await fetch("/api/quests/generate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lobbyId }),
-    });
-    const res = await fetch(`/api/lobbies/${lobbyId}`);
-    const d = await res.json();
-    setLobby(d.lobby);
+    const ok = await send("/api/quests/generate", "POST", { lobbyId });
+    if (ok) {
+      toast.success("Quest-үүд амжилттай үүслээ!");
+      setTab("quests");
+      await load();
+    }
     setGenerating(false);
-    toast.success("Quest-үүд амжилттай үүслээ!");
+  }
+
+  async function startEmergency() {
+    if (!confirm("15 минутын EMERGENCY quest эхлүүлэх үү? Бүх гишүүнд мэдэгдэл, имэйл очно.")) return;
+    setBusy(true);
+    if (await send("/api/quests/emergency", "POST", { lobbyId })) {
+      toast.success("⚡ Emergency quest эхэллээ!");
+      setTab("quests");
+      await load();
+    }
+    setBusy(false);
+  }
+
+  async function chooseClass(characterClass: CharacterClassKey) {
+    setBusy(true);
+    if (await send(`/api/lobbies/${lobbyId}/class`, "PUT", { characterClass })) {
+      toast.success(`${CLASS_INFO[characterClass].emoji} ${characterClass} сонголоо`);
+      await load();
+    }
+    setBusy(false);
+  }
+
+  async function removeMember(userId: string, displayName: string) {
+    if (!confirm(`${displayName}-г lobby-оос хасах уу? Энэ lobby дахь XP нь устана.`)) return;
+    setBusy(true);
+    if (await send(`/api/lobbies/${lobbyId}/members/${userId}`, "DELETE")) {
+      toast.success("Гишүүнийг хаслаа");
+      await load();
+    }
+    setBusy(false);
+  }
+
+  async function leave(myId: string, isLast: boolean) {
+    const question = isLast
+      ? "Та сүүлийн гишүүн. Гарвал lobby хаагдана. Гарах уу?"
+      : "Lobby-оос гарах уу? Энэ lobby дахь XP, title тань устана.";
+    if (!confirm(question)) return;
+    setBusy(true);
+    if (await send(`/api/lobbies/${lobbyId}/members/${myId}`, "DELETE")) {
+      toast.success("Lobby-оос гарлаа");
+      mutateLobbies();
+      router.replace("/lobbies");
+      return;
+    }
+    setBusy(false);
   }
 
   async function sendInvite() {
-    if (!inviteUsername.trim()) return;
-    const res = await fetch("/api/lobbies/invite", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lobbyId, username: inviteUsername.trim() }),
-    });
-    const data = await res.json();
-    if (!res.ok) { toast.error(data.error); return; }
-    toast.success(`@${inviteUsername} урилга илгээлээ!`);
-    setInviteUsername("");
-    setShowInvite(false);
+    const username = inviteUsername.trim().replace(/^@/, "");
+    if (!username) return;
+    if (await send("/api/lobbies/invite", "POST", { lobbyId, username })) {
+      toast.success(`@${username} урилга илгээлээ!`);
+      setInviteUsername("");
+      setShowInvite(false);
+    }
   }
 
   function copyCode() {
     navigator.clipboard.writeText(lobby?.code || "");
     toast.success("Код хуулагдлаа!");
+  }
+
+  if (!lobby && error) {
+    return (
+      <>
+        <TopBar title="Lobby" showBack />
+        <div className="px-4 py-10 max-w-md mx-auto">
+          <div className="game-card p-8 text-center space-y-4">
+            <div className="text-3xl">🚪</div>
+            <p className="text-sm text-muted-foreground">{error}</p>
+            <div className="flex gap-2 justify-center">
+              <button onClick={load} className="btn-game-outline text-sm px-4">Дахин оролдох</button>
+              <Link href="/lobbies" className="btn-game text-sm px-4">Lobby жагсаалт</Link>
+            </div>
+          </div>
+        </div>
+      </>
+    );
   }
 
   if (!lobby) {
@@ -86,6 +185,13 @@ export default function LobbyDetailPage() {
       </div>
     );
   }
+
+  const me = lobby.members.find((m) => m.user.id === user?.id);
+  const canManage = me?.role === "OWNER" || me?.role === "ADMIN";
+  const canKick = (m: LobbyDetail["members"][number]) =>
+    m.user.id !== user?.id &&
+    m.role !== "OWNER" &&
+    (me?.role === "OWNER" || (me?.role === "ADMIN" && m.role === "MEMBER"));
 
   const tabs = [
     { key: "members", label: "Members", count: lobby.members.length },
@@ -125,6 +231,60 @@ export default function LobbyDetailPage() {
             </button>
           </div>
         </AnimatedItem>
+
+        {canManage && (
+          <AnimatedItem>
+            <button
+              onClick={startEmergency}
+              disabled={busy}
+              className="w-full game-card p-3.5 flex items-center gap-3 text-left border-neon-red/30 hover:border-neon-red/60 transition-colors disabled:opacity-50"
+            >
+              <div className="emoji-ring">🚨</div>
+              <div className="flex-1">
+                <div className="text-sm font-semibold text-neon-red">Emergency quest эхлүүлэх</div>
+                <div className="text-[11px] text-muted-foreground">
+                  15 минут · өндөр XP · өдөрт 3 удаа
+                </div>
+              </div>
+            </button>
+          </AnimatedItem>
+        )}
+
+        {me && (
+          <AnimatedItem>
+            <div className="game-card p-4 space-y-3">
+              <div>
+                <h3 className="font-display text-sm font-semibold">Таны class</h3>
+                <p className="text-[11px] text-muted-foreground">
+                  Class тань quest-ийн bonus class-тай таарвал +25% XP
+                </p>
+              </div>
+              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Class сонгох">
+                {CLASS_KEYS.map((key) => {
+                  const active = me.characterClass === key;
+                  return (
+                    <button
+                      key={key}
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => !active && chooseClass(key)}
+                      disabled={busy}
+                      className={`py-2.5 px-1 rounded-xl text-center border transition-all disabled:opacity-60 ${
+                        active
+                          ? "bg-neon-purple/15 border-neon-purple/60"
+                          : "bg-secondary border-border hover:border-neon-purple/30"
+                      }`}
+                    >
+                      <div className="text-xl">{CLASS_INFO[key].emoji}</div>
+                      <div className={`text-xs font-semibold ${active ? "text-neon-purple" : ""}`}>{key}</div>
+                      <div className="text-[10px] text-muted-foreground">{CLASS_INFO[key].hint}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </AnimatedItem>
+        )}
 
         {showInvite && (
           <AnimatedItem>
@@ -175,16 +335,47 @@ export default function LobbyDetailPage() {
                       <span className="absolute -top-1 -right-1 text-base leading-none">👑</span>
                     )}
                   </div>
-                  <div className="flex-1">
-                    <div className="text-sm font-semibold">{m.user.displayName}</div>
-                    <div className="text-xs text-muted-foreground">@{m.user.username} · Lvl {m.user.level}</div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-sm font-semibold">{m.user.displayName}</span>
+                      <span title={m.characterClass}>{CLASS_INFO[m.characterClass].emoji}</span>
+                      {m.role !== "MEMBER" && (
+                        <span className="pill bg-neon-gold/10 text-neon-gold text-[10px]">{m.role}</span>
+                      )}
+                    </div>
+                    {m.customTitle && (
+                      <div className="text-[11px] font-semibold text-neon-purple text-glow-purple">{m.customTitle}</div>
+                    )}
+                    <div className="text-xs text-muted-foreground">
+                      @{m.user.username} · Lvl {m.user.level}
+                      {m.user.isCamping && " · 🏕️ Offline / Camping"}
+                    </div>
                   </div>
                   <div className="text-right">
                     <div className="font-mono text-sm font-bold text-neon-gold">{m.xpInLobby}</div>
                     <div className="text-[10px] text-muted-foreground">XP</div>
                   </div>
+                  {canKick(m) && (
+                    <button
+                      onClick={() => removeMember(m.user.id, m.user.displayName)}
+                      disabled={busy}
+                      aria-label={`${m.user.displayName}-г хасах`}
+                      className="w-8 h-8 rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50"
+                    >
+                      ✕
+                    </button>
+                  )}
                 </div>
               ))}
+              {me && (
+                <button
+                  onClick={() => leave(me.user.id, lobby.members.length === 1)}
+                  disabled={busy}
+                  className="w-full py-3 text-xs font-medium text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
+                >
+                  Lobby-оос гарах
+                </button>
+              )}
             </div>
           )}
 
@@ -195,7 +386,7 @@ export default function LobbyDetailPage() {
               {lobby.quests.length === 0 ? (
                 <div className="game-card p-8 text-center">
                   <p className="text-muted-foreground">No active quests</p>
-                  <p className="text-xs text-muted-foreground mt-1">Tap &quot;New Quests&quot; to generate!</p>
+                  <p className="text-xs text-muted-foreground mt-1">Tap &quot;⚡ Quests&quot; to generate!</p>
                 </div>
               ) : (
                 lobby.quests.map((q) => (
@@ -206,7 +397,9 @@ export default function LobbyDetailPage() {
                         <span className="pill bg-neon-gold/10 text-neon-gold">⚡ {q.xpReward}</span>
                       </div>
                       <div className="text-xs text-muted-foreground mt-1">
+                        {q.questType === "EMERGENCY" && "🚨 EMERGENCY · "}
                         {q.difficulty} · Expires {new Date(q.expiresAt).toLocaleTimeString()}
+                        {q.bonusClass && ` · ${CLASS_INFO[q.bonusClass].emoji} +25%`}
                       </div>
                     </div>
                   </Link>

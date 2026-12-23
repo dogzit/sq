@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import TopBar from "@/components/TopBar";
+import { fetchJson } from "@/lib/swr";
 
 interface MyTrivia {
   id: string;
@@ -29,9 +31,9 @@ export default function MyTriviaPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/trivia/mine")
-      .then((r) => r.json())
+    fetchJson("/api/trivia/mine")
       .then((d) => setItems(d.questions || []))
+      .catch(() => toast.error("Уншиж чадсангүй. Дахин оролдоно уу"))
       .finally(() => setLoading(false));
   }, []);
 

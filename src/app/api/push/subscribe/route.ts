@@ -11,7 +11,8 @@ export async function POST(request: Request) {
   const p256dh: string | undefined = body?.keys?.p256dh;
   const auth: string | undefined = body?.keys?.auth;
 
-  if (!endpoint || !p256dh || !auth) {
+  const isText = (v: unknown): v is string => typeof v === "string" && v.length > 0;
+  if (!isText(endpoint) || !isText(p256dh) || !isText(auth) || !endpoint.startsWith("https://")) {
     return NextResponse.json({ error: "Буруу subscription" }, { status: 400 });
   }
 

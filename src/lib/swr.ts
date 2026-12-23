@@ -1,12 +1,28 @@
 import useSWR, { type SWRConfiguration } from "swr";
 
-const fetcher = (url: string) => fetch(url).then((r) => r.json());
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+/** Fetch JSON, and throw on an error status so it never looks like an empty list. */
+export async function fetchJson(url: string, init?: RequestInit) {
+  const r = await fetch(url, init);
+  const data = await r.json().catch(() => null);
+  if (!r.ok) throw new ApiError(data?.error || `HTTP ${r.status}`, r.status);
+  return data;
+}
+
+const fetcher = (url: string) => fetchJson(url);
 
 const defaultConfig: SWRConfiguration = {
   revalidateOnFocus: false,     // don't refetch when tab gains focus
   revalidateIfStale: true,
   dedupingInterval: 5000,       // dedupe same requests within 5s
   errorRetryCount: 2,
+  // Signed out, no access or not found will not fix itself
+  shouldRetryOnError: (err) => !(err instanceof ApiError && err.status < 500),
 };
 
 export function useUser() {

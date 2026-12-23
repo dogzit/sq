@@ -1,8 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { awardQuestXP } from "@/lib/economy";
+import { canAccessQuest, isLobbyMember } from "@/lib/access";
+import { isUniqueViolation } from "@/lib/db-errors";
+import { isOurCloudinaryUrl } from "@/lib/media-url";
 import { notifyLobbyMembers } from "@/lib/notifications";
+import {
+  VOTE_WINDOW_MS,
+  announceVerdict,
+  applyVerdict,
+  lockSubmission,
+  resolveExpiredSubmissions,
+} from "@/lib/submissions";
 
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
@@ -14,7 +23,7 @@ export async function POST(req: NextRequest) {
   const mediaUrl = typeof body.mediaUrl === "string" ? body.mediaUrl.trim() : "";
   const mediaType = body.mediaType === "VIDEO" ? "VIDEO" : "IMAGE";
   const questId = typeof body.questId === "string" ? body.questId.trim() : "";
-  const caption = typeof body.caption === "string" ? body.caption : null;
+  const caption = typeof body.caption === "string" ? body.caption.trim().slice(0, 500) || null : null;
   const extraMediaUrls: string[] = Array.isArray(body.extraMediaUrls)
     ? body.extraMediaUrls
         .filter((u: unknown): u is string => typeof u === "string")
@@ -27,9 +36,6 @@ export async function POST(req: NextRequest) {
   if (!questId) return NextResponse.json({ error: "questId шаардлагатай" }, { status: 400 });
 
   // Ensure URL came from our Cloudinary cloud (prevent abuse)
-  const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-  const isOurCloudinaryUrl = (u: string) =>
-    !cloudName || u.includes(`res.cloudinary.com/${cloudName}/`);
   if (!isOurCloudinaryUrl(mediaUrl)) {
     return NextResponse.json({ error: "Буруу media URL" }, { status: 400 });
   }
@@ -43,6 +49,12 @@ export async function POST(req: NextRequest) {
   if (!quest || quest.status !== "ACTIVE") {
     return NextResponse.json({ error: "Quest олдсонгүй эсвэл идэвхгүй" }, { status: 404 });
   }
+  if (quest.lobbyId && !(await isLobbyMember(user.id, quest.lobbyId))) {
+    return NextResponse.json({ error: "Та энэ lobby-д гишүүн биш байна" }, { status: 403 });
+  }
+  if (quest.expiresAt <= new Date()) {
+    return NextResponse.json({ error: "Quest-ийн хугацаа дууссан" }, { status: 410 });
+  }
 
   const existing = await prisma.questSubmission.findUnique({
     where: { userId_questId: { userId: user.id, questId } },
@@ -52,24 +64,21 @@ export async function POST(req: NextRequest) {
   }
 
   const isVideo = mediaType === "VIDEO";
-  const isLobbyQuest = !!quest.lobbyId;
+  const data = {
+    mediaUrl,
+    extraMediaUrls: finalExtraMediaUrls,
+    mediaType,
+    caption,
+    userId: user.id,
+    questId,
+  } as const;
 
-  if (isLobbyQuest) {
-    const vetoDeadline = new Date(Date.now() + 3 * 60 * 60 * 1000);
-    const submission = await prisma.questSubmission.create({
-      data: {
-        mediaUrl,
-        extraMediaUrls: finalExtraMediaUrls,
-        mediaType,
-        caption,
-        vetoStatus: "PENDING",
-        vetoDeadline,
-        userId: user.id,
-        questId,
-      },
-    });
-
+  try {
     if (quest.lobbyId) {
+      const submission = await prisma.questSubmission.create({
+        data: { ...data, vetoStatus: "PENDING", vetoDeadline: new Date(Date.now() + VOTE_WINDOW_MS) },
+      });
+
       notifyLobbyMembers({
         lobbyId: quest.lobbyId,
         excludeUserId: user.id,
@@ -78,37 +87,28 @@ export async function POST(req: NextRequest) {
         body: `${user.displayName} "${quest.title}" quest-д ${isVideo ? "видео" : "зураг"} илгээлээ`,
         metadata: { questId, submissionId: submission.id },
       }).catch(() => {});
+
+      return NextResponse.json({ submission, pending: true }, { status: 201 });
     }
 
-    return NextResponse.json({ submission, pending: true }, { status: 201 });
+    // Global quest: nobody votes, so the reward is paid with the submission itself.
+    // The unique (userId, questId) row is written first, so a second request cannot be paid.
+    const { submission, outcome } = await prisma.$transaction(async (tx) => {
+      const { id } = await tx.questSubmission.create({ data, select: { id: true } });
+      const locked = await lockSubmission(tx, id);
+      if (!locked) throw new Error("Submission not found after create");
+      const outcome = await applyVerdict(tx, locked, "APPROVED");
+      const submission = await tx.questSubmission.findUniqueOrThrow({ where: { id } });
+      return { submission, outcome };
+    });
+    announceVerdict(outcome);
+    return NextResponse.json({ submission }, { status: 201 });
+  } catch (e) {
+    if (isUniqueViolation(e)) {
+      return NextResponse.json({ error: "Аль хэдийн илгээсэн байна" }, { status: 409 });
+    }
+    throw e;
   }
-
-  const { xpAwarded, coinsAwarded } = await awardQuestXP({
-    userId: user.id,
-    questId,
-    questXpReward: quest.xpReward,
-    questDifficulty: quest.difficulty,
-    lobbyId: quest.lobbyId,
-  });
-
-  const submission = await prisma.questSubmission.create({
-    data: {
-      mediaUrl,
-      extraMediaUrls: finalExtraMediaUrls,
-      mediaType,
-      caption,
-      vetoStatus: "APPROVED",
-      xpAwarded,
-      coinsAwarded,
-      userId: user.id,
-      questId,
-    },
-  });
-
-  return NextResponse.json(
-    { submission: { ...submission, xpAwarded, coinsAwarded } },
-    { status: 201 }
-  );
 }
 
 export async function GET(request: Request) {
@@ -118,48 +118,15 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const questId = searchParams.get("questId");
 
-  // Auto-resolve expired PENDING submissions (3hr deadline passed)
-  const expiredPending = await prisma.questSubmission.findMany({
-    where: {
-      vetoStatus: "PENDING",
-      vetoDeadline: { lt: new Date() },
-      ...(questId ? { questId } : {}),
-    },
-    include: { quest: true },
-  });
-
-  for (const sub of expiredPending) {
-    let xpPercent = 0.4;
-    if (sub.approveCount + sub.rejectCount > 0) {
-      if (sub.rejectCount > sub.approveCount) {
-        xpPercent = 0;
-      } else {
-        xpPercent = 0.5;
-      }
+  if (questId) {
+    const quest = await prisma.quest.findUnique({ where: { id: questId }, select: { lobbyId: true } });
+    if (!quest || !(await canAccessQuest(user, quest))) {
+      return NextResponse.json({ error: "Quest олдсонгүй" }, { status: 404 });
     }
-
-    if (xpPercent === 0) {
-      await prisma.questSubmission.update({
-        where: { id: sub.id },
-        data: { vetoStatus: "REJECTED", xpAwarded: 0 },
-      });
-      continue;
-    }
-
-    const { xpAwarded, coinsAwarded } = await awardQuestXP({
-      userId: sub.userId,
-      questId: sub.questId,
-      questXpReward: sub.quest.xpReward,
-      questDifficulty: sub.quest.difficulty,
-      lobbyId: sub.quest.lobbyId,
-      xpPercentage: xpPercent,
-    });
-
-    await prisma.questSubmission.update({
-      where: { id: sub.id },
-      data: { vetoStatus: "APPROVED", xpAwarded, coinsAwarded },
-    });
   }
+
+  // Auto-resolve expired PENDING submissions (3hr deadline passed)
+  await resolveExpiredSubmissions(questId ? { questId } : { userId: user.id });
 
   const rows = await prisma.questSubmission.findMany({
     where: questId ? { questId } : { userId: user.id },

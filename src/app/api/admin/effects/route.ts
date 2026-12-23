@@ -29,8 +29,8 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Хандах эрхгүй байна" }, { status: 403 });
   }
 
-  const { id } = await req.json();
+  const { id } = await req.json().catch(() => ({}));
   if (!id) return NextResponse.json({ error: "id шаардлагатай" }, { status: 400 });
-  await prisma.activeEffect.delete({ where: { id } });
+  await prisma.activeEffect.deleteMany({ where: { id } });
   return NextResponse.json({ deleted: true });
 }

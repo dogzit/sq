@@ -1,15 +1,17 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { createToken } from "@/lib/auth";
+import { startSession } from "@/lib/auth";
+import { OTP_MAX_ATTEMPTS, consumeUserOtp, findUserByEmail, normalizeEmail } from "@/lib/otp";
 import { rateLimitByIp } from "@/lib/rate-limit";
-import { cookies } from "next/headers";
 
 export async function POST(request: Request) {
   try {
     const { success } = rateLimitByIp(request, "otp-verify", { maxRequests: 5, windowMs: 60_000 });
     if (!success) return NextResponse.json({ error: "Хэт олон оролдлого. Түр хүлээнэ үү." }, { status: 429 });
 
-    const { email, code } = await request.json();
+    const body = await request.json();
+    const email = normalizeEmail(body.email);
+    const code = typeof body.code === "string" ? body.code.trim() : "";
 
     if (!email || !code) {
       return NextResponse.json({ error: "Имэйл болон код шаардлагатай" }, { status: 400 });
@@ -19,6 +21,14 @@ export async function POST(request: Request) {
     const pending = await prisma.pendingSignup.findUnique({ where: { email } });
 
     if (pending) {
+      // Count the try before looking at the code, so parallel guesses share one limit
+      const counted = await prisma.pendingSignup.updateMany({
+        where: { id: pending.id, attempts: { lt: OTP_MAX_ATTEMPTS } },
+        data: { attempts: { increment: 1 } },
+      });
+      if (counted.count === 0) {
+        return NextResponse.json({ error: "Хэт олон буруу оролдлого. Шинэ код авна уу" }, { status: 429 });
+      }
       if (pending.otpCode !== code) {
         return NextResponse.json({ error: "Код буруу байна" }, { status: 401 });
       }
@@ -50,15 +60,7 @@ export async function POST(request: Request) {
         return newUser;
       });
 
-      const token = await createToken({ userId: user.id, username: user.username });
-      const cookieStore = await cookies();
-      cookieStore.set("token", token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 60 * 60 * 24 * 7,
-        path: "/",
-      });
+      await startSession(user);
 
       return NextResponse.json({
         verified: true,
@@ -72,45 +74,21 @@ export async function POST(request: Request) {
     }
 
     // Case 2: Existing user re-verifying (login flow)
-    const user = await prisma.user.findUnique({ where: { email } });
+    const user = await findUserByEmail(body.email);
     if (!user) {
       return NextResponse.json({ error: "Код буруу байна" }, { status: 401 });
     }
 
-    const otp = await prisma.otpCode.findFirst({
-      where: {
-        userId: user.id,
-        code,
-        used: false,
-        expiresAt: { gt: new Date() },
-      },
-      orderBy: { createdAt: "desc" },
-    });
-
-    if (!otp) {
+    if (!(await consumeUserOtp(user.id, code))) {
       return NextResponse.json({ error: "Код буруу эсвэл хугацаа дууссан" }, { status: 401 });
     }
 
-    await prisma.$transaction([
-      prisma.otpCode.update({
-        where: { id: otp.id },
-        data: { used: true },
-      }),
-      prisma.user.update({
-        where: { id: user.id },
-        data: { emailVerified: true, lastActiveAt: new Date() },
-      }),
-    ]);
-
-    const token = await createToken({ userId: user.id, username: user.username });
-    const cookieStore = await cookies();
-    cookieStore.set("token", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 7,
-      path: "/",
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { emailVerified: true, lastActiveAt: new Date() },
     });
+
+    await startSession(user);
 
     return NextResponse.json({
       verified: true,

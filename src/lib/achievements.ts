@@ -32,11 +32,13 @@ export async function checkAchievements(userId: string, context: {
     const ach = achievementMap.get(key);
     if (!ach || unlockedIds.has(ach.id)) return;
 
-    await prisma.userAchievement.create({
-      data: { userId, achievementId: ach.id, claimed: false, claimedAt: null },
+    // Two checks can run at once; the unique row decides which one unlocked it
+    const { count } = await prisma.userAchievement.createMany({
+      data: [{ userId, achievementId: ach.id, claimed: false, claimedAt: null }],
+      skipDuplicates: true,
     });
     unlockedIds.add(ach.id);
-    unlocked.push(key);
+    if (count > 0) unlocked.push(key);
   }
 
   // First Quest

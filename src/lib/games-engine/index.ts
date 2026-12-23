@@ -125,7 +125,7 @@ function applyCoinFlip(
   if (state.done) return null;
   if (playerId !== hostId) return null;
   if (state.hostPick) return null;
-  const result: Side = Math.random() < 0.5 ? "HEADS" : "TAILS";
+  const result: Side = crypto.getRandomValues(new Uint8Array(1))[0] < 128 ? "HEADS" : "TAILS";
   return {
     ...state,
     hostPick: pick,

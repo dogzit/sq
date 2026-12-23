@@ -1,65 +1,70 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { isBirthdayOn, mongoliaDateKey } from "@/lib/mongolia-time";
 import { useUser } from "@/lib/swr";
 
 const BIRTHDAY_COINS = 100;
 
-function isBirthdayToday(birthDate: string | Date | null | undefined): boolean {
-  if (!birthDate) return false;
-  const bd = new Date(birthDate);
-  const today = new Date();
-  return bd.getMonth() === today.getMonth() && bd.getDate() === today.getDate();
+function getBirthdayKey(userId: string, day: string): string {
+  return `bday_shown_${userId}_${day}`;
 }
 
-function getBirthdayKey(userId: string): string {
-  return `bday_shown_${userId}_${new Date().toISOString().split("T")[0]}`;
+function celebrate() {
+  import("canvas-confetti").then(({ default: confetti }) => {
+    const end = Date.now() + 3500;
+    const colors = ["#00ffff", "#a855f7", "#ec4899", "#facc15", "#ffffff"];
+
+    const frame = () => {
+      confetti({
+        particleCount: 6,
+        angle: 60,
+        spread: 55,
+        origin: { x: 0 },
+        colors,
+      });
+      confetti({
+        particleCount: 6,
+        angle: 120,
+        spread: 55,
+        origin: { x: 1 },
+        colors,
+      });
+      if (Date.now() < end) requestAnimationFrame(frame);
+    };
+    frame();
+  });
 }
 
 export default function BirthdayPopup() {
-  const { user, isLoading } = useUser();
+  const { user, isLoading, mutate } = useUser();
   const [visible, setVisible] = useState(false);
-  const confettiFired = useRef(false);
+  const claiming = useRef(false);
 
   useEffect(() => {
     if (isLoading || !user?.isProfileComplete || !user?.birthDate) return;
-    if (!isBirthdayToday(user.birthDate)) return;
+    const today = mongoliaDateKey();
+    if (!isBirthdayOn(new Date(user.birthDate), today)) return;
 
-    const key = getBirthdayKey(user.id);
-    if (localStorage.getItem(key)) return;
+    const key = getBirthdayKey(user.id, today);
+    if (localStorage.getItem(key) || claiming.current) return;
+    claiming.current = true;
 
-    localStorage.setItem(key, "1");
-    setVisible(true);
-
-    fetch("/api/user/birthday-reward", { method: "POST" }).catch(() => {});
-
-    if (confettiFired.current) return;
-    confettiFired.current = true;
-
-    import("canvas-confetti").then(({ default: confetti }) => {
-      const end = Date.now() + 3500;
-      const colors = ["#00ffff", "#a855f7", "#ec4899", "#facc15", "#ffffff"];
-
-      const frame = () => {
-        confetti({
-          particleCount: 6,
-          angle: 60,
-          spread: 55,
-          origin: { x: 0 },
-          colors,
-        });
-        confetti({
-          particleCount: 6,
-          angle: 120,
-          spread: 55,
-          origin: { x: 1 },
-          colors,
-        });
-        if (Date.now() < end) requestAnimationFrame(frame);
-      };
-      frame();
-    });
-  }, [isLoading, user]);
+    // Show the gift only after the server paid it. A failed call can be retried on the next visit.
+    fetch("/api/user/birthday-reward", { method: "POST" })
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const d = await r.json();
+        localStorage.setItem(key, "1");
+        if (!d.granted) return;
+        setVisible(true);
+        celebrate();
+        mutate();
+      })
+      .catch(() => {
+        claiming.current = false;
+      });
+  }, [isLoading, user, mutate]);
 
   if (!visible) return null;
 

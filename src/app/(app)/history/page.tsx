@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import TopBar from "@/components/TopBar";
+import { fetchJson } from "@/lib/swr";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
 import { formatTimeAgo } from "@/lib/utils";
 
@@ -33,9 +35,9 @@ export default function HistoryPage() {
   const [filter, setFilter] = useState<"ALL" | "APPROVED" | "PENDING" | "REJECTED">("ALL");
 
   useEffect(() => {
-    fetch("/api/submissions")
-      .then((r) => r.json())
+    fetchJson("/api/submissions")
       .then((d) => setSubmissions(d.submissions || []))
+      .catch(() => toast.error("Уншиж чадсангүй. Дахин оролдоно уу"))
       .finally(() => setLoading(false));
   }, []);
 

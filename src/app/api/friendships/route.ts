@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
-  const { addresseeId } = await request.json();
+  const { addresseeId } = await request.json().catch(() => ({}));
   if (!addresseeId || typeof addresseeId !== "string") {
     return NextResponse.json({ error: "addresseeId шаардлагатай" }, { status: 400 });
   }
@@ -84,11 +84,15 @@ export async function POST(request: Request) {
       }
       return NextResponse.json({ error: "Хүсэлт илгээгдсэн байна" }, { status: 409 });
     }
-    // DECLINED/BLOCKED — re-send by updating to PENDING
-    if (existing.requesterId === user.id) {
+    if (existing.status === "BLOCKED") {
+      return NextResponse.json({ error: "Хүсэлт илгээх боломжгүй" }, { status: 403 });
+    }
+    // DECLINED — reuse the row for a new request from whoever asks this time,
+    // so a pair never ends up with two rows
+    {
       const updated = await prisma.friendship.update({
         where: { id: existing.id },
-        data: { status: "PENDING" },
+        data: { status: "PENDING", requesterId: user.id, addresseeId },
       });
       createNotification({
         userId: addresseeId,

@@ -17,7 +17,8 @@ export default function AdminUsersPage() {
     try {
       const res = await adminMutate("PUT", { type: "user", id: userId, ...updates });
       if (!res.ok) {
-        toast.error("Шинэчлэхэд алдаа гарлаа");
+        const d = await res.json().catch(() => ({}));
+        toast.error(d.error || "Шинэчлэхэд алдаа гарлаа");
         return;
       }
       toast.success("Хэрэглэгч шинэчлэгдлээ");

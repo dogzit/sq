@@ -9,7 +9,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
   const { id } = await params;
-  const { action } = await request.json();
+  const { action } = await request.json().catch(() => ({}));
   if (action !== "ACCEPT" && action !== "DECLINE") {
     return NextResponse.json({ error: "action нь ACCEPT/DECLINE байх ёстой" }, { status: 400 });
   }

@@ -8,7 +8,7 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const q = (searchParams.get("q") ?? "").trim();
-  const limit = Math.min(Number(searchParams.get("limit") ?? 50), 100);
+  const limit = Math.min(Math.max(Math.floor(Number(searchParams.get("limit") ?? 50)) || 50, 1), 100);
   const suggest = searchParams.get("suggest") === "true";
 
   // For suggestions: exclude users I already have any friendship with (any status)

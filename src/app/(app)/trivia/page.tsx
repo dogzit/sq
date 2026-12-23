@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import TopBar from "@/components/TopBar";
-import { useUser } from "@/lib/swr";
+import { fetchJson, useUser } from "@/lib/swr";
 import { toast } from "sonner";
 
 interface Question {
@@ -32,9 +32,9 @@ export default function TriviaPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    fetch("/api/trivia")
-      .then((r) => r.json())
+    fetchJson("/api/trivia")
       .then((d) => setQuestions(d.questions || []))
+      .catch(() => toast.error("Уншиж чадсангүй. Дахин оролдоно уу"))
       .finally(() => setLoading(false));
   }, []);
 

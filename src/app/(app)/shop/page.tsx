@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import TopBar from "@/components/TopBar";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
-import { useUser } from "@/lib/swr";
+import { fetchJson, useUser } from "@/lib/swr";
 import { toast } from "sonner";
 import UserAvatar from "@/components/UserAvatar";
 
@@ -57,12 +57,12 @@ export default function ShopPage() {
   const [filter, setFilter] = useState<string>("ALL");
 
   useEffect(() => {
-    fetch("/api/shop")
-      .then((r) => r.json())
+    fetchJson("/api/shop")
       .then((d) => {
         setItems(d.items || []);
         setPurchased(d.purchased || []);
-      });
+      })
+      .catch(() => toast.error("Дэлгүүрийг уншиж чадсангүй"));
   }, []);
 
   async function handleBuy(itemId: string) {
@@ -88,7 +88,7 @@ export default function ShopPage() {
     }
   }
 
-  async function handleEquipTitle(purchaseId: string, lobbyId: string) {
+  async function handleEquipTitle(purchaseId: string | null, lobbyId: string) {
     try {
       const res = await fetch("/api/shop/equip-title", {
         method: "POST",
@@ -100,7 +100,7 @@ export default function ShopPage() {
         toast.error(d.error || "Title тавихад алдаа гарлаа");
         return;
       }
-      toast.success("Title амжилттай тавигдлаа!");
+      toast.success(purchaseId ? "Title амжилттай тавигдлаа!" : "Title тайлагдлаа");
       mutateUser();
     } catch {
       toast.error("Сүлжээний алдаа гарлаа");
@@ -397,17 +397,20 @@ function EquipTitleButton({
   onEquip,
 }: {
   purchase: Purchase;
-  onEquip: (purchaseId: string, lobbyId: string) => void;
+  onEquip: (purchaseId: string | null, lobbyId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [lobbies, setLobbies] = useState<any[]>([]);
+  const [lobbies, setLobbies] = useState<any[] | null>(null);
+  const { user } = useUser();
 
   function handleOpen() {
     setOpen(true);
-    fetch("/api/lobbies")
-      .then((r) => r.json())
+    fetchJson("/api/lobbies")
       .then((d) => setLobbies(d.lobbies || []))
-      .catch(() => {});
+      .catch(() => {
+        setOpen(false);
+        toast.error("Lobby-нуудыг уншиж чадсангүй");
+      });
   }
 
   if (!open) {
@@ -430,16 +433,22 @@ function EquipTitleButton({
         <h3 className="font-display text-sm font-bold">
           {purchase.item.iconEmoji} {purchase.item.name} — Аль lobby-д?
         </h3>
-        {lobbies.length === 0 ? (
+        {!lobbies ? (
+          <div className="text-sm text-muted-foreground text-center py-4">Loading...</div>
+        ) : lobbies.length === 0 ? (
           <div className="text-sm text-muted-foreground text-center py-4">
             Та эхлээд lobby-д нэгдэх хэрэгтэй
           </div>
         ) : (
           <div className="space-y-1.5">
-            {lobbies.map((l: any) => (
+            {lobbies.map((l: any) => {
+              const current: string | null =
+                l.members?.find((m: any) => m.userId === user?.id)?.customTitle ?? null;
+              const isOn = current === purchase.item.value;
+              return (
               <button
                 key={l.id}
-                onClick={() => { onEquip(purchase.id, l.id); setOpen(false); }}
+                onClick={() => { onEquip(isOn ? null : purchase.id, l.id); setOpen(false); }}
                 className="w-full game-card p-3 flex items-center gap-3 hover:ring-1 hover:ring-neon-purple/40 transition-all"
               >
                 <div className="w-8 h-8 rounded-full bg-neon-purple/15 flex items-center justify-center text-xs font-bold text-neon-purple">
@@ -447,10 +456,16 @@ function EquipTitleButton({
                 </div>
                 <div className="text-left">
                   <div className="text-sm font-medium">{l.name}</div>
-                  <div className="text-xs text-muted-foreground">{l.members?.length || 0} гишүүн</div>
+                  <div className="text-xs text-muted-foreground">
+                    {current ? `Одоо: ${current}` : "Title зүүгээгүй"}
+                  </div>
                 </div>
+                <span className={`ml-auto text-xs font-semibold ${isOn ? "text-neon-green" : "text-neon-purple"}`}>
+                  {isOn ? "Тайлах" : "Зүүх"}
+                </span>
               </button>
-            ))}
+              );
+            })}
           </div>
         )}
         <button onClick={() => setOpen(false)} className="btn-game-outline w-full text-sm">Цуцлах</button>
@@ -462,15 +477,28 @@ function EquipTitleButton({
 // Component to select target user and use buff/debuff
 function UseItemButton({ purchase, onUse }: { purchase: Purchase; onUse: (id: string, target: string) => void }) {
   const [open, setOpen] = useState(false);
-  const [members, setMembers] = useState<any[]>([]);
+  const [members, setMembers] = useState<any[] | null>(null);
   const { user } = useUser();
 
-  function handleOpen() {
+  // Same people the server accepts: friends and lobby-mates
+  async function handleOpen() {
+    if (!user) return;
     setOpen(true);
-    fetch("/api/leaderboard")
-      .then((r) => r.json())
-      .then((d) => setMembers((d.leaderboard || []).filter((m: any) => m.id !== user?.id)))
-      .catch(() => {});
+    try {
+      const [fr, lo] = await Promise.all([
+        fetchJson("/api/friendships?status=ACCEPTED"),
+        fetchJson("/api/lobbies"),
+      ]);
+      const people = [
+        ...(fr.friendships || []).map((f: any) => (f.requester.id === user.id ? f.addressee : f.requester)),
+        ...(lo.lobbies || []).flatMap((l: any) => l.members.map((m: any) => m.user)),
+      ];
+      const byId = new Map(people.filter((p) => p.id !== user.id).map((p) => [p.id, p]));
+      setMembers([...byId.values()].sort((a, b) => a.displayName.localeCompare(b.displayName)));
+    } catch {
+      setOpen(false);
+      toast.error("Хүмүүсийг уншиж чадсангүй");
+    }
   }
 
   if (!open) {
@@ -494,8 +522,12 @@ function UseItemButton({ purchase, onUse }: { purchase: Purchase; onUse: (id: st
         <h3 className="font-display text-sm font-bold">
           {purchase.item.iconEmoji} {purchase.item.name} — Хэн дээр?
         </h3>
-        {members.length === 0 ? (
+        {!members ? (
           <div className="text-sm text-muted-foreground text-center py-4">Loading...</div>
+        ) : members.length === 0 ? (
+          <div className="text-sm text-muted-foreground text-center py-4">
+            Найз эсвэл lobby-ийн гишүүн алга
+          </div>
         ) : (
           <div className="space-y-1.5">
             {members.map((m: any) => (
@@ -509,7 +541,7 @@ function UseItemButton({ purchase, onUse }: { purchase: Purchase; onUse: (id: st
                 </div>
                 <div className="text-left">
                   <div className="text-sm font-medium">{m.displayName}</div>
-                  <div className="text-xs text-muted-foreground">@{m.username} · Lvl {m.level}</div>
+                  <div className="text-xs text-muted-foreground">@{m.username}</div>
                 </div>
               </button>
             ))}

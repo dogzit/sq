@@ -1,8 +1,3 @@
-// ============================================================
-//  SIDEQUEST — Full Prisma Schema  (Neon Serverless Postgres)
-//  20 models · 12 enums · All relations defined
-// ============================================================
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -12,68 +7,66 @@ datasource db {
   provider = "postgresql"
 }
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  1. USER & AUTH
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
 model User {
-  id                String    @id @default(cuid())
-  email             String    @unique
-  username          String    @unique
-  displayName       String
-  avatarUrl         String?
-  bio               String?
-  passwordHash      String
-  xp                Int       @default(0)
-  coins             Int       @default(0)
-  level             Int       @default(1)
-  streak            Int       @default(0)
-  lastStreakDate    DateTime?
-  lastActiveAt      DateTime  @default(now())
-  createdAt         DateTime  @default(now())
-  emailVerified     Boolean   @default(false)
-  isAdmin           Boolean   @default(false)
-  birthDate         DateTime?
-  phone             String?
-  interests         String[]
-  isProfileComplete Boolean   @default(false)
-  isSafeMode        Boolean   @default(false)
-  safeModeExpires   DateTime?
-  lastPushupAt      DateTime?
-  pushupTotalReps   Int       @default(0)
+  id                     String              @id @default(cuid())
+  email                  String              @unique
+  username               String              @unique
+  displayName            String
+  avatarUrl              String?
+  passwordHash           String
+  xp                     Int                 @default(0)
+  coins                  Int                 @default(0)
+  level                  Int                 @default(1)
+  streak                 Int                 @default(0)
+  lastActiveAt           DateTime            @default(now())
+  createdAt              DateTime            @default(now())
+  emailVerified          Boolean             @default(false)
+  updatedAt              DateTime            @updatedAt
+  isAdmin                Boolean             @default(false)
+  lastStreakDate         DateTime?
+  birthDate              DateTime?
+  interests              String[]
+  isProfileComplete      Boolean             @default(false)
+  phone                  String?
+  bio                    String?
+  isSafeMode             Boolean             @default(false)
+  safeModeExpires        DateTime?
+  lastPushupAt           DateTime?
+  pushupTotalReps        Int                 @default(0)
   /// Currently equipped avatar frame `value` (e.g. "neon-ring"). Null = none.
-  equippedFrameValue String?
-  updatedAt         DateTime  @updatedAt
-
-  // ── Relations ──
-  otpCodes            OtpCode[]
-  pushSubscriptions   PushSubscription[]
-  ownedLobbies        Lobby[]            @relation("LobbyOwner")
-  lobbyMembers        LobbyMember[]
-  submissions         QuestSubmission[]
-  votes               VetoVote[]
-  submissionComments  SubmissionComment[]
-  locations           UserLocation[]
-  sentInvites         LobbyInvite[]      @relation("InviteSender")
-  receivedInvites     LobbyInvite[]      @relation("InviteReceiver")
-  purchasedItems      UserShopItem[]
-  sentEffects         ActiveEffect[]     @relation("EffectCaster")
-  receivedEffects     ActiveEffect[]     @relation("EffectTarget")
-  albums              Album[]
-  checkIns            DailyCheckIn[]
-  achievements        UserAchievement[]
-  notifications       Notification[]
-  createdTrivia       TriviaQuestion[]   @relation("TriviaCreator")
-  reviewedTrivia      TriviaQuestion[]   @relation("TriviaReviewer")
-  createdQuestTemplates  QuestTemplate[] @relation("QuestTemplateCreator")
-  reviewedQuestTemplates QuestTemplate[] @relation("QuestTemplateReviewer")
-  triviaAnswers       UserTriviaAnswer[]
-  sentFriendships     Friendship[]       @relation("FriendshipRequester")
-  receivedFriendships Friendship[]       @relation("FriendshipAddressee")
-  hostedMatches       GameMatch[]        @relation("MatchHost")
-  guestedMatches      GameMatch[]        @relation("MatchGuest")
-  wonMatches          GameMatch[]        @relation("MatchWinner")
-  lobbyMessages       LobbyMessage[]
+  equippedFrameValue     String?
+  /// Bumped on password reset so every older login token stops working.
+  sessionVersion         Int                 @default(0)
+  /// Last year the birthday gift was paid. Kept here because users can delete notifications.
+  birthdayRewardYear     Int?
+  sentEffects            ActiveEffect[]      @relation("EffectCaster")
+  receivedEffects        ActiveEffect[]      @relation("EffectTarget")
+  albums                 Album[]
+  checkIns               DailyCheckIn[]
+  receivedFriendships    Friendship[]        @relation("FriendshipAddressee")
+  sentFriendships        Friendship[]        @relation("FriendshipRequester")
+  guestedMatches         GameMatch[]         @relation("MatchGuest")
+  hostedMatches          GameMatch[]         @relation("MatchHost")
+  wonMatches             GameMatch[]         @relation("MatchWinner")
+  ownedLobbies           Lobby[]             @relation("LobbyOwner")
+  receivedInvites        LobbyInvite[]       @relation("InviteReceiver")
+  sentInvites            LobbyInvite[]       @relation("InviteSender")
+  lobbyMembers           LobbyMember[]
+  lobbyMessages          LobbyMessage[]
+  notifications          Notification[]
+  otpCodes               OtpCode[]
+  pushSubscriptions      PushSubscription[]
+  submissions            QuestSubmission[]
+  createdQuestTemplates  QuestTemplate[]     @relation("QuestTemplateCreator")
+  reviewedQuestTemplates QuestTemplate[]     @relation("QuestTemplateReviewer")
+  submissionComments     SubmissionComment[]
+  createdTrivia          TriviaQuestion[]    @relation("TriviaCreator")
+  reviewedTrivia         TriviaQuestion[]    @relation("TriviaReviewer")
+  achievements           UserAchievement[]
+  locations              UserLocation?
+  purchasedItems         UserShopItem[]
+  triviaAnswers          UserTriviaAnswer[]
+  votes                  VetoVote[]
 
   @@index([xp(sort: Desc)])
   @@index([coins(sort: Desc)])
@@ -81,7 +74,6 @@ model User {
   @@index([username])
 }
 
-// ── Friendship system ──
 model Friendship {
   id          String           @id @default(cuid())
   requesterId String
@@ -89,20 +81,12 @@ model Friendship {
   status      FriendshipStatus @default(PENDING)
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
-
-  requester User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
-  addressee User @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+  addressee   User             @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+  requester   User             @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
 
   @@unique([requesterId, addresseeId])
   @@index([addresseeId, status])
   @@index([requesterId, status])
-}
-
-enum FriendshipStatus {
-  PENDING
-  ACCEPTED
-  DECLINED
-  BLOCKED
 }
 
 model PendingSignup {
@@ -112,6 +96,8 @@ model PendingSignup {
   displayName  String
   passwordHash String
   otpCode      String
+  /// Wrong code entries. The code is dead once this reaches the limit.
+  attempts     Int      @default(0)
   expiresAt    DateTime
   createdAt    DateTime @default(now())
 
@@ -129,8 +115,7 @@ model PushSubscription {
   userId    String
   createdAt DateTime @default(now())
   lastUsed  DateTime @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }
@@ -141,32 +126,28 @@ model OtpCode {
   userId    String
   expiresAt DateTime
   used      Boolean  @default(false)
+  /// Wrong code entries. The code is dead once this reaches the limit.
+  attempts  Int      @default(0)
   createdAt DateTime @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, used])
 }
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  2. LOBBY, PARTY & CHARACTER CLASS SYSTEM
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
 model Lobby {
-  id         String   @id @default(cuid())
+  id         String         @id @default(cuid())
   name       String
-  code       String   @unique // 6-char uppercase invite code
-  isActive   Boolean  @default(true)
-  maxMembers Int      @default(10)
+  code       String         @unique
+  isActive   Boolean        @default(true)
+  maxMembers Int            @default(10)
   ownerId    String
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-
-  owner    User           @relation("LobbyOwner", fields: [ownerId], references: [id])
-  members  LobbyMember[]
-  invites  LobbyInvite[]
-  quests   Quest[]
-  messages LobbyMessage[]
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  owner      User           @relation("LobbyOwner", fields: [ownerId], references: [id])
+  invites    LobbyInvite[]
+  members    LobbyMember[]
+  messages   LobbyMessage[]
+  quests     Quest[]
 
   @@index([code])
   @@index([ownerId])
@@ -178,103 +159,56 @@ model LobbyMember {
   role           LobbyRole      @default(MEMBER)
   characterClass CharacterClass @default(TANK)
   xpInLobby      Int            @default(0)
-  customTitle    String? // purchased neon title, e.g. "Quest Master"
+  customTitle    String?
   joinedAt       DateTime       @default(now())
-
-  userId  String
-  lobbyId String
-
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  lobby Lobby @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+  userId         String
+  lobbyId        String
+  lobby          Lobby          @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, lobbyId])
-  @@index([lobbyId, xpInLobby(sort: Desc)]) // leaderboard query
-}
-
-enum LobbyRole {
-  OWNER
-  ADMIN
-  MEMBER
-}
-
-/// Character class chosen when joining a lobby
-/// Each class gives bonus XP for matching quest categories
-enum CharacterClass {
-  TANK // +25% XP on Outdoor / Fitness quests
-  MAGE // +25% XP on Trivia / Q&A
-  CLOWN // +25% XP on Funny / Social quests
+  @@index([lobbyId, xpInLobby(sort: Desc)])
 }
 
 model LobbyInvite {
   id         String       @id @default(cuid())
   status     InviteStatus @default(PENDING)
   senderId   String
-  receiverId String? // null = open link / code invite
+  receiverId String?
   lobbyId    String
   expiresAt  DateTime
   createdAt  DateTime     @default(now())
-
-  sender   User  @relation("InviteSender", fields: [senderId], references: [id])
-  receiver User? @relation("InviteReceiver", fields: [receiverId], references: [id])
-  lobby    Lobby @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+  lobby      Lobby        @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+  receiver   User?        @relation("InviteReceiver", fields: [receiverId], references: [id])
+  sender     User         @relation("InviteSender", fields: [senderId], references: [id])
 
   @@index([lobbyId])
   @@index([receiverId])
 }
 
-enum InviteStatus {
-  PENDING
-  ACCEPTED
-  DECLINED
-  EXPIRED
-}
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  3. QUEST SYSTEM  (Random · Daily · Emergency)
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
 model Quest {
-  id            String          @id @default(cuid())
+  id            String            @id @default(cuid())
   title         String
   description   String
-  xpReward      Int             @default(50)
-  coinReward    Int             @default(0)
-  difficulty    QuestDifficulty @default(MEDIUM)
-  questType     QuestType       @default(DAILY)
-  isAiGenerated Boolean         @default(false)
-  /// AI-аар тогтоосон bonus class — тухайн класс quest биелүүлбэл +25% XP
-  bonusClass    CharacterClass?
-  status        QuestStatus     @default(ACTIVE)
-  startsAt      DateTime        @default(now())
+  xpReward      Int               @default(50)
+  difficulty    QuestDifficulty   @default(MEDIUM)
+  questType     QuestType         @default(DAILY)
+  status        QuestStatus       @default(ACTIVE)
+  startsAt      DateTime          @default(now())
   expiresAt     DateTime
   lobbyId       String?
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
-
-  lobby       Lobby?            @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
-  submissions QuestSubmission[]
-  template    QuestTemplate?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  coinReward    Int               @default(0)
+  isAiGenerated Boolean           @default(false)
+  /// AI-аар тогтоосон bonus class — тухайн класс quest биелүүлбэл +25% XP
+  bonusClass    CharacterClass?
+  lobby         Lobby?            @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+  submissions   QuestSubmission[]
+  template      QuestTemplate?
 
   @@index([lobbyId, status])
   @@index([questType, status, expiresAt])
-}
-
-enum QuestType {
-  DAILY // normal daily quest
-  EMERGENCY // 15-min flash mob — high XP
-}
-
-enum QuestDifficulty {
-  EASY
-  MEDIUM
-  HARD
-  LEGENDARY
-}
-
-enum QuestStatus {
-  ACTIVE
-  COMPLETED
-  EXPIRED
 }
 
 /// User-submitted quest awaiting admin approval. On approve a global Quest row
@@ -294,42 +228,38 @@ model QuestTemplate {
   createdAt       DateTime        @default(now())
   /// The Quest row spawned when admin approved this template (if any).
   approvedQuestId String?         @unique
-
-  creator       User   @relation("QuestTemplateCreator", fields: [creatorId], references: [id], onDelete: Cascade)
-  reviewedBy    User?  @relation("QuestTemplateReviewer", fields: [reviewedById], references: [id])
-  approvedQuest Quest? @relation(fields: [approvedQuestId], references: [id], onDelete: SetNull)
+  approvedQuest   Quest?          @relation(fields: [approvedQuestId], references: [id])
+  creator         User            @relation("QuestTemplateCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  reviewedBy      User?           @relation("QuestTemplateReviewer", fields: [reviewedById], references: [id])
 
   @@index([creatorId])
   @@index([status, createdAt(sort: Desc)])
 }
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  4. SUBMISSION, VETO (JUDGEMENT) & ALBUM
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
 model QuestSubmission {
-  id             String     @id @default(cuid())
-  mediaUrl       String
-  /// Additional photo URLs (when user uploads multiple)
-  extraMediaUrls String[]   @default([])
-  mediaType      MediaType  @default(IMAGE)
+  id             String              @id @default(cuid())
   caption        String?
   /// Veto status — starts PENDING, resolved after vote window
-  vetoStatus   VetoStatus @default(PENDING)
-  vetoDeadline DateTime? // when voting ends
-  approveCount Int        @default(0)
-  rejectCount  Int        @default(0)
-  xpAwarded    Int        @default(0)
-  coinsAwarded Int        @default(0)
-  userId       String
-  questId      String
-  createdAt    DateTime   @default(now())
-
-  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  quest      Quest       @relation(fields: [questId], references: [id], onDelete: Cascade)
-  votes      VetoVote[]
-  comments   SubmissionComment[]
-  albumPhoto AlbumPhoto?
+  vetoStatus     VetoStatus          @default(PENDING)
+  vetoDeadline   DateTime?
+  approveCount   Int                 @default(0)
+  rejectCount    Int                 @default(0)
+  xpAwarded      Int                 @default(0)
+  coinsAwarded   Int                 @default(0)
+  userId         String
+  questId        String
+  createdAt      DateTime            @default(now())
+  mediaType      MediaType           @default(IMAGE)
+  mediaUrl       String
+  /// Additional photo URLs (when user uploads multiple)
+  extraMediaUrls String[]            @default([])
+  /// Bumped when the media changes and votes restart. Voters are paid only on revision 0.
+  revision       Int                 @default(0)
+  albumPhoto     AlbumPhoto?
+  quest          Quest               @relation(fields: [questId], references: [id], onDelete: Cascade)
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comments       SubmissionComment[]
+  votes          VetoVote[]
 
   @@unique([userId, questId])
   @@index([userId])
@@ -339,90 +269,57 @@ model QuestSubmission {
 
 /// Comments left on a quest submission (anyone in the lobby can comment)
 model SubmissionComment {
-  id           String   @id @default(cuid())
+  id           String          @id @default(cuid())
   body         String
   userId       String
   submissionId String
-  createdAt    DateTime @default(now())
-
-  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  submission QuestSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime        @default(now())
+  submission   QuestSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([submissionId, createdAt])
 }
 
 /// Lobby members vote on each submission
 model VetoVote {
-  id           String   @id @default(cuid())
+  id           String          @id @default(cuid())
   verdict      Verdict
   voterId      String
   submissionId String
-  createdAt    DateTime @default(now())
+  createdAt    DateTime        @default(now())
+  submission   QuestSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  voter        User            @relation(fields: [voterId], references: [id], onDelete: Cascade)
 
-  voter      User            @relation(fields: [voterId], references: [id], onDelete: Cascade)
-  submission QuestSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
-
-  @@unique([voterId, submissionId]) // one vote per person per submission
+  @@unique([voterId, submissionId])
   @@index([submissionId])
 }
 
-enum Verdict {
-  APPROVE // "Үнэн"
-  REJECT // "Худал"
-}
-
-enum VetoStatus {
-  PENDING // waiting for votes
-  APPROVED // 50%+ approved → XP granted
-  REJECTED // 50%+ rejected → no XP
-}
-
-enum MediaType {
-  IMAGE
-  VIDEO
-}
-
-// ── Album & Video Generation ──
-
 model Album {
-  id          String      @id @default(cuid())
+  id          String       @id @default(cuid())
   title       String
   coverUrl    String?
   videoUrl    String?
-  videoStatus VideoStatus @default(NONE)
+  videoStatus VideoStatus  @default(NONE)
   userId      String
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-
-  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  photos AlbumPhoto[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  photos      AlbumPhoto[]
 
   @@index([userId])
 }
 
 model AlbumPhoto {
-  id           String   @id @default(cuid())
-  order        Int      @default(0)
+  id           String          @id @default(cuid())
+  order        Int             @default(0)
   albumId      String
-  submissionId String   @unique
-  createdAt    DateTime @default(now())
-
-  album      Album           @relation(fields: [albumId], references: [id], onDelete: Cascade)
-  submission QuestSubmission @relation(fields: [submissionId], references: [id])
+  submissionId String          @unique
+  createdAt    DateTime        @default(now())
+  album        Album           @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  submission   QuestSubmission @relation(fields: [submissionId], references: [id])
 
   @@index([albumId])
 }
-
-enum VideoStatus {
-  NONE
-  PROCESSING
-  READY
-  FAILED
-}
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  5. SOCIAL MAP — FOG OF WAR
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 model UserLocation {
   id           String   @id @default(cuid())
@@ -433,46 +330,26 @@ model UserLocation {
   /// Fog of War: user can see friends' locations until this time
   /// Set to now()+1h each time they complete & get approved on a quest
   visibleUntil DateTime @default(now())
-  userId       String
+  userId       String   @unique
   updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([userId])
   @@index([userId])
 }
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  6. Q&A & MINI-GAMES
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  7. XP SHOP, TITLES, BUFFS & DEBUFFS
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
 /// Items available in the XP shop
 model ShopItem {
-  id          String       @id @default(cuid())
-  name        String       @unique
+  id          String         @id @default(cuid())
+  name        String         @unique
   description String
-  price       Int // Coin cost
+  price       Int
   itemType    ShopItemType
   /// For TITLE: the display text. For BUFF/DEBUFF: effect multiplier (e.g. 0.75 = -25%)
   value       String
-  iconEmoji   String       @default("🎁")
-  rarity      ItemRarity   @default(COMMON)
-  createdAt   DateTime     @default(now())
-
-  purchases UserShopItem[]
-}
-
-enum ShopItemType {
-  TITLE // neon title displayed in lobby
-  BUFF // boost a friend's XP
-  DEBUFF // reduce an enemy's XP
-  XP_BOOST // self-applied XP boost
-  QUEST_REROLL // reroll a daily quest
-  AVATAR_FRAME // decorative avatar frame
+  iconEmoji   String         @default("🎁")
+  createdAt   DateTime       @default(now())
+  rarity      ItemRarity     @default(COMMON)
+  purchases   UserShopItem[]
 }
 
 /// A user's purchased shop item instance
@@ -482,9 +359,8 @@ model UserShopItem {
   userId     String
   shopItemId String
   createdAt  DateTime @default(now())
-
-  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  item ShopItem @relation(fields: [shopItemId], references: [id])
+  item       ShopItem @relation(fields: [shopItemId], references: [id])
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, used])
 }
@@ -495,86 +371,56 @@ model ActiveEffect {
   effectType EffectType
   /// XP multiplier: 1.25 = +25% buff, 0.75 = -25% debuff
   multiplier Float
-  casterId   String // who cast it
-  targetId   String // who receives it
-  expiresAt  DateTime // effect duration
+  casterId   String
+  targetId   String
+  expiresAt  DateTime
   createdAt  DateTime   @default(now())
-
-  caster User @relation("EffectCaster", fields: [casterId], references: [id], onDelete: Cascade)
-  target User @relation("EffectTarget", fields: [targetId], references: [id], onDelete: Cascade)
+  caster     User       @relation("EffectCaster", fields: [casterId], references: [id], onDelete: Cascade)
+  target     User       @relation("EffectTarget", fields: [targetId], references: [id], onDelete: Cascade)
 
   @@index([targetId, expiresAt])
   @@index([casterId])
 }
-
-enum EffectType {
-  BUFF // "Ивээх" — boost target's XP
-  DEBUFF // "Хараах" — reduce target's XP
-}
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  8. DAILY CHECK-IN
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 model DailyCheckIn {
   id        String   @id @default(cuid())
   userId    String
   date      DateTime @db.Date
   reward    Int
-  xpReward  Int      @default(0)
   createdAt DateTime @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  xpReward  Int      @default(0)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, date])
   @@index([userId])
 }
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  9. ACHIEVEMENTS
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
 model Achievement {
-  id          String     @id @default(cuid())
-  key         String     @unique
+  id          String            @id @default(cuid())
+  key         String            @unique
   name        String
   description String
   iconEmoji   String
-  xpReward    Int        @default(0)
-  coinReward  Int        @default(0)
-  rarity      ItemRarity @default(COMMON)
-  createdAt   DateTime   @default(now())
-
-  unlocks UserAchievement[]
+  xpReward    Int               @default(0)
+  coinReward  Int               @default(0)
+  rarity      ItemRarity        @default(COMMON)
+  createdAt   DateTime          @default(now())
+  unlocks     UserAchievement[]
 }
 
 model UserAchievement {
-  id            String    @id @default(cuid())
+  id            String      @id @default(cuid())
   userId        String
   achievementId String
-  unlockedAt    DateTime  @default(now())
-  // Default true so existing rows (created before manual-claim was introduced)
-  // are treated as already-claimed. New rows are explicitly set to false.
-  claimed       Boolean   @default(true)
+  unlockedAt    DateTime    @default(now())
+  claimed       Boolean     @default(true)
   claimedAt     DateTime?
-
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, achievementId])
   @@index([userId])
 }
-
-enum ItemRarity {
-  COMMON
-  RARE
-  EPIC
-  LEGENDARY
-}
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  10. NOTIFICATIONS
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 model Notification {
   id        String   @id @default(cuid())
@@ -585,65 +431,48 @@ model Notification {
   userId    String
   metadata  Json?
   createdAt DateTime @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, read, createdAt(sort: Desc)])
 }
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  11. USER-CREATED TRIVIA
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
 model TriviaQuestion {
-  id           String       @id @default(cuid())
+  id           String             @id @default(cuid())
   question     String
   options      String[]
   correctIndex Int
-  coinReward   Int          @default(10)
-  xpReward     Int          @default(20)
-  status       TriviaStatus @default(PENDING)
+  coinReward   Int                @default(10)
+  xpReward     Int                @default(20)
+  creatorId    String
+  createdAt    DateTime           @default(now())
   rejectReason String?
   reviewedAt   DateTime?
   reviewedById String?
-  creatorId    String
-  createdAt    DateTime     @default(now())
-
-  creator    User               @relation("TriviaCreator", fields: [creatorId], references: [id], onDelete: Cascade)
-  reviewedBy User?              @relation("TriviaReviewer", fields: [reviewedById], references: [id])
-  answers    UserTriviaAnswer[]
+  status       TriviaStatus       @default(PENDING)
+  creator      User               @relation("TriviaCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  reviewedBy   User?              @relation("TriviaReviewer", fields: [reviewedById], references: [id])
+  answers      UserTriviaAnswer[]
 
   @@index([creatorId])
   @@index([status, createdAt(sort: Desc)])
 }
 
-enum TriviaStatus {
-  PENDING
-  APPROVED
-  REJECTED
-}
-
 model UserTriviaAnswer {
-  id            String   @id @default(cuid())
+  id            String         @id @default(cuid())
   userId        String
   questionId    String
   selectedIndex Int
   isCorrect     Boolean
-  coinsEarned   Int      @default(0)
-  xpEarned      Int      @default(0)
-  answeredAt    DateTime @default(now())
-
-  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  question TriviaQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  coinsEarned   Int            @default(0)
+  xpEarned      Int            @default(0)
+  answeredAt    DateTime       @default(now())
+  question      TriviaQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, questionId])
   @@index([userId])
   @@index([questionId])
 }
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  12. 1v1 COIN-BET GAMES (RPS / TTT / Coin Flip)
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 model GameMatch {
   id        String          @id @default(cuid())
@@ -655,17 +484,147 @@ model GameMatch {
   winnerId  String?
   isDraw    Boolean         @default(false)
   state     Json?
+  /// Bumped on every move, so two simultaneous moves cannot overwrite each other.
+  version   Int             @default(0)
   createdAt DateTime        @default(now())
   startedAt DateTime?
   endedAt   DateTime?
-
-  host   User  @relation("MatchHost", fields: [hostId], references: [id], onDelete: Cascade)
-  guest  User  @relation("MatchGuest", fields: [guestId], references: [id], onDelete: Cascade)
-  winner User? @relation("MatchWinner", fields: [winnerId], references: [id])
+  guest     User            @relation("MatchGuest", fields: [guestId], references: [id], onDelete: Cascade)
+  host      User            @relation("MatchHost", fields: [hostId], references: [id], onDelete: Cascade)
+  winner    User?           @relation("MatchWinner", fields: [winnerId], references: [id])
 
   @@index([hostId, status])
   @@index([guestId, status])
   @@index([status, createdAt(sort: Desc)])
+}
+
+model LobbyMessage {
+  id        String         @id @default(cuid())
+  lobbyId   String
+  userId    String
+  body      String
+  createdAt DateTime       @default(now())
+  /// Optional reply target (another message in the same lobby).
+  replyToId String?
+  lobby     Lobby          @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+  replyTo   LobbyMessage?  @relation("MessageReply", fields: [replyToId], references: [id])
+  replies   LobbyMessage[] @relation("MessageReply")
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([lobbyId, createdAt(sort: Desc)])
+}
+
+/// Internal roadmap item shown on /team-tasks (admins only).
+model Task {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  status      TaskStatus @default(TODO)
+  assignee    String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  BLOCKED
+}
+
+enum LobbyRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+/// Character class chosen when joining a lobby
+/// Each class gives bonus XP for matching quest categories
+enum CharacterClass {
+  TANK
+  MAGE
+  CLOWN
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+enum QuestType {
+  DAILY
+  EMERGENCY
+}
+
+enum QuestDifficulty {
+  EASY
+  MEDIUM
+  HARD
+  LEGENDARY
+}
+
+enum QuestStatus {
+  ACTIVE
+  COMPLETED
+  EXPIRED
+}
+
+enum Verdict {
+  APPROVE
+  REJECT
+}
+
+enum VetoStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum VideoStatus {
+  NONE
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum ShopItemType {
+  TITLE
+  BUFF
+  DEBUFF
+  XP_BOOST
+  QUEST_REROLL
+  AVATAR_FRAME
+}
+
+enum EffectType {
+  BUFF
+  DEBUFF
+}
+
+enum ItemRarity {
+  COMMON
+  RARE
+  EPIC
+  LEGENDARY
+}
+
+enum TriviaStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum GameType {
@@ -679,25 +638,4 @@ enum GameMatchStatus {
   ACTIVE
   COMPLETED
   CANCELLED
-}
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  13. LOBBY CHAT
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-model LobbyMessage {
-  id        String   @id @default(cuid())
-  lobbyId   String
-  userId    String
-  body      String
-  /// Optional reply target (another message in the same lobby).
-  replyToId String?
-  createdAt DateTime @default(now())
-
-  lobby   Lobby          @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
-  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  replyTo LobbyMessage?  @relation("MessageReply", fields: [replyToId], references: [id], onDelete: SetNull)
-  replies LobbyMessage[] @relation("MessageReply")
-
-  @@index([lobbyId, createdAt(sort: Desc)])
 }

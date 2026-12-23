@@ -3,12 +3,13 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { locationSchema } from "@/lib/validations";
 import { pushTo, lobbyChannel } from "@/lib/pusher-server";
+import { pushToUsers } from "@/lib/realtime";
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
   const parsed = locationSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
   const { latitude, longitude, accuracy } = parsed.data;
@@ -22,12 +23,19 @@ export async function POST(request: Request) {
     create: { userId: user.id, latitude, longitude, accuracy, sharing: true },
   });
 
-  // ── REALTIME: broadcast to every lobby the user is in ──
-  // Each lobby's private channel emits `location:update` with the live payload,
-  // so other members' Map page can move the marker in real-time.
-  const memberships = await prisma.lobbyMember.findMany({
-    where: { userId: user.id },
-    select: { lobbyId: true },
+  // ── REALTIME: same fog-of-war rule as GET ──
+  // Only players who cleared the fog are visible, and only to lobby-mates who cleared it too.
+  const now = new Date();
+  if (location.visibleUntil <= now) return NextResponse.json({ location });
+
+  const viewers = await prisma.lobbyMember.findMany({
+    where: {
+      userId: { not: user.id },
+      lobby: { members: { some: { userId: user.id } } },
+      user: { locations: { visibleUntil: { gt: now } } },
+    },
+    select: { userId: true },
+    distinct: ["userId"],
   });
 
   const payload = {
@@ -45,9 +53,7 @@ export async function POST(request: Request) {
     updatedAt: location.updatedAt.toISOString(),
   };
 
-  for (const m of memberships) {
-    pushTo(lobbyChannel(m.lobbyId), "location:update", payload);
-  }
+  pushToUsers(viewers.map((v) => v.userId), "location:update", payload);
 
   return NextResponse.json({ location });
 }
@@ -114,29 +120,28 @@ export async function GET(request: Request) {
           displayName: true,
           avatarUrl: true,
           equippedFrameValue: true,
-          locations: {
-            where: { sharing: true },
-            take: 1,
-          },
+          locations: true,
         },
       },
     },
   });
 
   const now = new Date();
-  const locations = members
-    .filter((m) => m.user.locations.length > 0 && m.user.locations[0].visibleUntil > now)
-    .map((m) => ({
-      userId: m.user.id,
-      username: m.user.username,
-      displayName: m.user.displayName,
-      avatarUrl: m.user.avatarUrl,
-      equippedFrameValue: m.user.equippedFrameValue,
-      latitude: m.user.locations[0].latitude,
-      longitude: m.user.locations[0].longitude,
-      accuracy: m.user.locations[0].accuracy ?? null,
-      updatedAt: m.user.locations[0].updatedAt.toISOString(),
-    }));
+  const locations = members.flatMap(({ user: u }) => {
+    const loc = u.locations;
+    if (!loc || !loc.sharing || loc.visibleUntil <= now) return [];
+    return {
+      userId: u.id,
+      username: u.username,
+      displayName: u.displayName,
+      avatarUrl: u.avatarUrl,
+      equippedFrameValue: u.equippedFrameValue,
+      latitude: loc.latitude,
+      longitude: loc.longitude,
+      accuracy: loc.accuracy ?? null,
+      updatedAt: loc.updatedAt.toISOString(),
+    };
+  });
 
   return NextResponse.json({
     locations,

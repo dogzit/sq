@@ -6,9 +6,24 @@ export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
-  const { purchaseId, lobbyId } = await request.json();
+  const { purchaseId, lobbyId } = await request.json().catch(() => ({}));
 
-  if (!purchaseId || !lobbyId) {
+  if (typeof lobbyId !== "string" || !lobbyId) {
+    return NextResponse.json({ error: "Худалдан авалт болон lobby шаардлагатай" }, { status: 400 });
+  }
+
+  const setTitle = (customTitle: string | null) =>
+    prisma.lobbyMember.updateMany({
+      where: { userId: user.id, lobbyId },
+      data: { customTitle },
+    });
+
+  // Unequip: clear the field.
+  if (purchaseId === null) {
+    await setTitle(null);
+    return NextResponse.json({ title: null });
+  }
+  if (typeof purchaseId !== "string" || !purchaseId) {
     return NextResponse.json({ error: "Худалдан авалт болон lobby шаардлагатай" }, { status: 400 });
   }
 
@@ -25,10 +40,8 @@ export async function POST(request: Request) {
   }
 
   // Update lobby member's custom title
-  await prisma.lobbyMember.update({
-    where: { userId_lobbyId: { userId: user.id, lobbyId } },
-    data: { customTitle: purchase.item.value },
-  });
+  const { count } = await setTitle(purchase.item.value);
+  if (count === 0) return NextResponse.json({ error: "Гишүүн биш байна" }, { status: 403 });
 
   return NextResponse.json({ title: purchase.item.value });
 }

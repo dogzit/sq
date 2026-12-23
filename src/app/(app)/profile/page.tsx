@@ -178,6 +178,7 @@ export default function ProfilePage() {
               { href: "/leaderboard", emoji: "🏆", label: "Leaderboard" },
               { href: "/achievements", emoji: "🎖️", label: "Achievements" },
               { href: "/history", emoji: "📜", label: "Quest түүх" },
+            { href: "/albums", emoji: "🖼️", label: "Albums" },
               { href: "/trivia/mine", emoji: "🧠", label: "Миний Trivia" },
               { href: "/safe-mode", emoji: "🏕️", label: "Camping Pass" },
               { href: "/help", emoji: "❓", label: "Тусламж" },
@@ -234,7 +235,7 @@ export default function ProfilePage() {
               <div className="space-y-2">
                 <div className="game-card p-3 flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">Quests Completed</span>
-                  <span className="font-mono font-bold text-neon-purple">{submissions.length}</span>
+                  <span className="font-mono font-bold text-neon-purple">{submissions.filter((sub: any) => sub.vetoStatus === "APPROVED").length}</span>
                 </div>
                 <div className="game-card p-3 flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">Total XP Earned</span>

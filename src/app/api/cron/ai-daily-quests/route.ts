@@ -3,6 +3,9 @@ import { prisma } from "@/lib/db";
 import { generateDailyQuestBatch, type AiQuest } from "@/lib/ai-quest";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
+import { isCronRequest } from "@/lib/cron-auth";
+import { mongoliaEndOfDay } from "@/lib/mongolia-time";
+import { resolveExpiredSubmissions } from "@/lib/submissions";
 
 // Vercel Cron — өдөр бүр өглөө 07:00 UTC+8 (Mongolia)
 // cron expression: "0 23 * * *"  → UTC 23:00 = UTC+8 07:00
@@ -12,8 +15,7 @@ const QUESTS_PER_LOBBY = 5;
 export const maxDuration = 60;
 
 export async function GET(req: Request) {
-  const authHeader = req.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isCronRequest(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   return generateAndInsert();
@@ -36,10 +38,10 @@ async function generateAndInsert() {
       where: {
         status: "ACTIVE",
         expiresAt: { lt: startedAt },
-        isAiGenerated: true,
       },
       data: { status: "EXPIRED" },
     });
+    await resolveExpiredSubmissions({}, 100);
 
     const lobbies = await prisma.lobby.findMany({
       where: { isActive: true },
@@ -56,8 +58,7 @@ async function generateAndInsert() {
       });
     }
 
-    const endOfDay = new Date(startedAt);
-    endOfDay.setUTCHours(23, 59, 59, 999);
+    const endOfDay = mongoliaEndOfDay(startedAt);
 
     const results = await Promise.all(
       lobbies.map(async (lobby) => {

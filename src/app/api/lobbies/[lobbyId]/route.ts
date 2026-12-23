@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { isCamping } from "@/lib/safe-mode";
 
 export async function GET(
   _request: Request,
@@ -22,12 +23,12 @@ export async function GET(
       owner: { select: { id: true, username: true, displayName: true, avatarUrl: true, equippedFrameValue: true } },
       members: {
         include: {
-          user: { select: { id: true, username: true, displayName: true, avatarUrl: true, xp: true, level: true, equippedFrameValue: true } },
+          user: { select: { id: true, username: true, displayName: true, avatarUrl: true, xp: true, level: true, equippedFrameValue: true, isSafeMode: true, safeModeExpires: true } },
         },
         orderBy: { xpInLobby: "desc" },
       },
       quests: {
-        where: { status: "ACTIVE" },
+        where: { status: "ACTIVE", expiresAt: { gt: new Date() } },
         orderBy: { expiresAt: "asc" },
         take: 10,
       },
@@ -36,5 +37,10 @@ export async function GET(
 
   if (!lobby) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
 
-  return NextResponse.json({ lobby });
+  const members = lobby.members.map(({ user: u, ...m }) => {
+    const { isSafeMode, safeModeExpires, ...rest } = u;
+    return { ...m, user: { ...rest, isCamping: isCamping({ isSafeMode, safeModeExpires }) } };
+  });
+
+  return NextResponse.json({ lobby: { ...lobby, members } });
 }

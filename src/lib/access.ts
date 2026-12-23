@@ -1,0 +1,39 @@
+import { prisma } from "@/lib/db";
+
+export async function isLobbyMember(userId: string, lobbyId: string): Promise<boolean> {
+  const member = await prisma.lobbyMember.findUnique({
+    where: { userId_lobbyId: { userId, lobbyId } },
+    select: { id: true },
+  });
+  return !!member;
+}
+
+/** Global quests are open to everyone. Lobby quests need membership (admins may look in). */
+export async function canAccessQuest(
+  user: { id: string; isAdmin: boolean },
+  quest: { lobbyId: string | null },
+): Promise<boolean> {
+  if (!quest.lobbyId || user.isAdmin) return true;
+  return isLobbyMember(user.id, quest.lobbyId);
+}
+
+/** True when two users are friends or share a lobby. */
+export async function areConnected(aId: string, bId: string): Promise<boolean> {
+  const [friendship, sharedLobby] = await Promise.all([
+    prisma.friendship.findFirst({
+      where: {
+        status: "ACCEPTED",
+        OR: [
+          { requesterId: aId, addresseeId: bId },
+          { requesterId: bId, addresseeId: aId },
+        ],
+      },
+      select: { id: true },
+    }),
+    prisma.lobbyMember.findFirst({
+      where: { userId: aId, lobby: { members: { some: { userId: bId } } } },
+      select: { id: true },
+    }),
+  ]);
+  return !!friendship || !!sharedLobby;
+}

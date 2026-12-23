@@ -5,8 +5,12 @@ import {
   updateStreak,
   dailyCheckInReward,
   dailyCheckInXpReward,
-  calculateLevel,
+  addReward,
 } from "@/lib/economy";
+import { checkAchievements } from "@/lib/achievements";
+import { isUniqueViolation } from "@/lib/db-errors";
+import { keepAlive } from "@/lib/keep-alive";
+import { mongoliaDateKey } from "@/lib/mongolia-time";
 
 export async function POST() {
   const user = await getCurrentUser();
@@ -15,16 +19,12 @@ export async function POST() {
   // Get full user with streak + xp data
   const fullUser = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { streak: true, lastStreakDate: true, xp: true },
+    select: { streak: true, lastStreakDate: true },
   });
   if (!fullUser) return NextResponse.json({ error: "Хэрэглэгч олдсонгүй" }, { status: 404 });
 
   // Calculate today's date (Mongolia UTC+8)
-  const now = new Date();
-  const utc = now.getTime() + now.getTimezoneOffset() * 60000;
-  const mongoliaDate = new Date(utc + 8 * 3600000);
-  const todayStr = mongoliaDate.toISOString().split("T")[0];
-  const today = new Date(todayStr + "T00:00:00Z");
+  const today = new Date(mongoliaDateKey() + "T00:00:00Z");
 
   // Check if already checked in today
   const existing = await prisma.dailyCheckIn.findUnique({
@@ -44,30 +44,29 @@ export async function POST() {
   // Calculate rewards (coin + xp)
   const reward = dailyCheckInReward(newStreak);
   const xpReward = dailyCheckInXpReward(newStreak);
-  const newXp = fullUser.xp + xpReward;
-  const newLevel = calculateLevel(newXp);
 
   // Save check-in and update user in transaction.
   // The unique constraint @@unique([userId, date]) on DailyCheckIn protects
   // against concurrent double check-ins — catch that case explicitly.
+  let newXp: number;
+  let newLevel: number;
   try {
-    await prisma.$transaction([
-      prisma.dailyCheckIn.create({
+    const after = await prisma.$transaction(async (tx) => {
+      await tx.dailyCheckIn.create({
         data: { userId: user.id, date: today, reward, xpReward },
-      }),
-      prisma.user.update({
-        where: { id: user.id },
-        data: {
-          coins: { increment: reward },
-          xp: newXp,
-          level: newLevel,
-          streak: newStreak,
-          lastStreakDate,
-        },
-      }),
-    ]);
+      });
+      return addReward(
+        tx,
+        user.id,
+        { xp: xpReward, coins: reward },
+        { streak: newStreak, lastStreakDate },
+      );
+    });
+    newXp = after.xp;
+    newLevel = after.level;
+    keepAlive(checkAchievements(user.id, { newLevel, newStreak }));
   } catch (e) {
-    if (typeof e === "object" && e && "code" in e && (e as { code: string }).code === "P2002") {
+    if (isUniqueViolation(e)) {
       return NextResponse.json({
         error: "Өнөөдөр аль хэдийн check-in хийсэн байна",
         alreadyClaimed: true,
@@ -91,11 +90,7 @@ export async function GET(request: Request) {
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
   // Check today's status
-  const now = new Date();
-  const utc = now.getTime() + now.getTimezoneOffset() * 60000;
-  const mongoliaDate = new Date(utc + 8 * 3600000);
-  const todayStr = mongoliaDate.toISOString().split("T")[0];
-  const today = new Date(todayStr + "T00:00:00Z");
+  const today = new Date(mongoliaDateKey() + "T00:00:00Z");
 
   const todayCheckIn = await prisma.dailyCheckIn.findUnique({
     where: { userId_date: { userId: user.id, date: today } },

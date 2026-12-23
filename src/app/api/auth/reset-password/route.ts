@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { hashPassword, createToken } from "@/lib/auth";
+import { hashPassword, startSession } from "@/lib/auth";
+import { consumeUserOtp, findUserByEmail } from "@/lib/otp";
 import { rateLimitByIp } from "@/lib/rate-limit";
-import { cookies } from "next/headers";
 
 export async function POST(request: Request) {
   try {
@@ -15,52 +15,29 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Имэйл, код, шинэ нууц үг шаардлагатай" }, { status: 400 });
     }
 
-    if (newPassword.length < 6) {
+    if (typeof newPassword !== "string" || newPassword.length < 6) {
       return NextResponse.json({ error: "Нууц үг хамгийн багадаа 6 тэмдэгт байх ёстой" }, { status: 400 });
     }
 
-    const user = await prisma.user.findUnique({ where: { email } });
+    const user = await findUserByEmail(email);
     if (!user) {
       return NextResponse.json({ error: "Код буруу байна" }, { status: 401 });
     }
 
-    const otp = await prisma.otpCode.findFirst({
-      where: {
-        userId: user.id,
-        code,
-        used: false,
-        expiresAt: { gt: new Date() },
-      },
-      orderBy: { createdAt: "desc" },
-    });
-
-    if (!otp) {
+    if (!(await consumeUserOtp(user.id, typeof code === "string" ? code.trim() : code))) {
       return NextResponse.json({ error: "Код буруу эсвэл хугацаа дууссан" }, { status: 401 });
     }
 
     const passwordHash = await hashPassword(newPassword);
 
-    await prisma.$transaction([
-      prisma.otpCode.update({
-        where: { id: otp.id },
-        data: { used: true },
-      }),
-      prisma.user.update({
-        where: { id: user.id },
-        data: { passwordHash, emailVerified: true },
-      }),
-    ]);
+    // The new session version logs every other device out
+    const updated = await prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash, emailVerified: true, sessionVersion: { increment: 1 } },
+    });
 
     // Auto-login after password reset
-    const token = await createToken({ userId: user.id, username: user.username });
-    const cookieStore = await cookies();
-    cookieStore.set("token", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 7,
-      path: "/",
-    });
+    await startSession(updated);
 
     return NextResponse.json({ success: true });
   } catch (error) {

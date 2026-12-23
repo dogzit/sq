@@ -18,11 +18,11 @@ export const otpSendSchema = z.object({
 
 export const otpVerifySchema = z.object({
   email: z.string().email("Invalid email"),
-  code: z.string().length(6, "Code must be 6 digits").regex(/^\d+$/, "Digits only"),
+  code: z.string().trim().length(6, "Code must be 6 digits").regex(/^\d+$/, "Digits only"),
 });
 
 export const lobbyCreateSchema = z.object({
-  name: z.string().min(1, "Name required").max(50),
+  name: z.string().trim().min(1, "Name required").max(50),
   maxMembers: z.number().int().min(2).max(50).optional(),
 });
 
@@ -56,6 +56,20 @@ export const profileUpdateSchema = z.object({
   displayName: z.string().min(1).max(50).optional(),
   username: z.string().min(3).max(20).regex(/^[a-zA-Z0-9_]+$/).optional(),
   bio: z.string().max(120).optional(),
+});
+
+export const completeProfileSchema = z.object({
+  birthDate: z.coerce
+    .date({ error: "Төрсөн өдөр буруу байна" })
+    .refine((d) => d.getUTCFullYear() >= 1900 && d < new Date(), "Төрсөн өдөр буруу байна"),
+  phone: z.string().trim().max(20, "Утасны дугаар хэт урт").nullish(),
+  interests: z.array(z.string().trim().min(1).max(40)).max(20, "Сонирхол 20-оос ихгүй"),
+  bio: z.string().trim().max(120, "Bio 120 тэмдэгтээс ихгүй").nullish(),
+});
+
+export const albumCreateSchema = z.object({
+  title: z.string().trim().min(1, "Гарчиг шаардлагатай").max(60, "Гарчиг 60 тэмдэгтээс ихгүй"),
+  submissionIds: z.array(z.string().min(1)).min(1, "Зураг сонгоно уу").max(50, "50 зургаас ихгүй"),
 });
 
 export function validate<T>(schema: z.ZodSchema<T>, data: unknown): { success: true; data: T } | { success: false; error: string } {

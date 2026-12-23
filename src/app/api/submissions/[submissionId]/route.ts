@@ -1,14 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { isOurCloudinaryUrl } from "@/lib/media-url";
+import { VOTE_WINDOW_MS, lockSubmission } from "@/lib/submissions";
 
 const MAX_EXTRA = 9;
 
-function isOurCloudinaryUrl(url: string) {
-  const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-  if (!cloudName) return true;
-  return url.includes(`res.cloudinary.com/${cloudName}/`);
-}
+class SubmissionLocked extends Error {}
 
 export async function PATCH(
   request: Request,
@@ -39,9 +37,6 @@ export async function PATCH(
     mediaUrl?: string;
     extraMediaUrls?: string[];
     caption?: string | null;
-    approveCount?: number;
-    rejectCount?: number;
-    vetoDeadline?: Date;
   } = {};
 
   let mediaChanged = false;
@@ -82,27 +77,42 @@ export async function PATCH(
   }
 
   if (body.caption === null || typeof body.caption === "string") {
-    data.caption = body.caption;
+    data.caption = body.caption?.trim().slice(0, 500) || null;
   }
 
   if (Object.keys(data).length === 0) {
     return NextResponse.json({ submission });
   }
 
-  // If media changed, reset votes — voters need to re-evaluate the new content
-  if (mediaChanged) {
-    await prisma.vetoVote.deleteMany({ where: { submissionId } });
-    data.approveCount = 0;
-    data.rejectCount = 0;
-    data.vetoDeadline = new Date(Date.now() + 3 * 60 * 60 * 1000);
+  try {
+    const updated = await prisma.$transaction(async (tx) => {
+      // Re-check under the lock: a vote may have settled it since the read above.
+      const locked = await lockSubmission(tx, submissionId);
+      if (!locked || locked.vetoStatus !== "PENDING") throw new SubmissionLocked();
+
+      // If media changed, reset votes — voters need to re-evaluate the new content
+      if (mediaChanged) await tx.vetoVote.deleteMany({ where: { submissionId } });
+
+      return tx.questSubmission.update({
+        where: { id: submissionId },
+        data: mediaChanged
+          ? {
+              ...data,
+              approveCount: 0,
+              rejectCount: 0,
+              vetoDeadline: new Date(Date.now() + VOTE_WINDOW_MS),
+              revision: { increment: 1 },
+            }
+          : data,
+      });
+    });
+    return NextResponse.json({ submission: updated, mediaChanged });
+  } catch (e) {
+    if (e instanceof SubmissionLocked) {
+      return NextResponse.json({ error: "Submission аль хэдийн шийдэгдсэн байна" }, { status: 409 });
+    }
+    throw e;
   }
-
-  const updated = await prisma.questSubmission.update({
-    where: { id: submissionId },
-    data,
-  });
-
-  return NextResponse.json({ submission: updated, mediaChanged });
 }
 
 export async function DELETE(
@@ -116,7 +126,7 @@ export async function DELETE(
 
   const submission = await prisma.questSubmission.findUnique({
     where: { id: submissionId },
-    include: { albumPhoto: true },
+    select: { userId: true, vetoStatus: true },
   });
   if (!submission) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
   if (submission.userId !== user.id) {
@@ -129,12 +139,20 @@ export async function DELETE(
     );
   }
 
-  // VetoVote cascades. AlbumPhoto FK has no cascade so wipe it first.
-  if (submission.albumPhoto) {
-    await prisma.albumPhoto.delete({ where: { id: submission.albumPhoto.id } });
+  try {
+    await prisma.$transaction(async (tx) => {
+      const locked = await lockSubmission(tx, submissionId);
+      if (!locked || locked.vetoStatus !== "PENDING") throw new SubmissionLocked();
+      // VetoVote cascades. AlbumPhoto FK has no cascade so wipe it first.
+      await tx.albumPhoto.deleteMany({ where: { submissionId } });
+      await tx.questSubmission.delete({ where: { id: submissionId } });
+    });
+  } catch (e) {
+    if (e instanceof SubmissionLocked) {
+      return NextResponse.json({ error: "Submission аль хэдийн шийдэгдсэн байна" }, { status: 409 });
+    }
+    throw e;
   }
-
-  await prisma.questSubmission.delete({ where: { id: submissionId } });
 
   return NextResponse.json({ success: true });
 }

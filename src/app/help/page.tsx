@@ -131,7 +131,7 @@ export default function HelpPage() {
               Найзуудтайгаа <Link href="/lobbies" className="link">Party</Link> хийгээд 6 оронтой код хуваалцана.
             </FeatureCard>
             <FeatureCard emoji="2️⃣" title="Quest гаргах">
-              Lobby дотор <em>“Үүсгэх”</em> товч → AI өдрийн challenge-ыг танд тарааж өгнө.
+              Lobby дотор <em>“⚡ Quests”</em> товч → AI өдрийн challenge-ыг танд тарааж өгнө.
             </FeatureCard>
             <FeatureCard emoji="3️⃣" title="Зураг илгээх">
               Quest-ийг биелүүлээд <strong>тухайн өдрийн</strong> зурагтай submission илгээ. EXIF шалгана.
@@ -170,7 +170,7 @@ export default function HelpPage() {
         <Section id="account" emoji="🆔" title="Бүртгэл & Профайл">
           <p>
             <Link href="/register" className="link">Register</Link>-ээр email + нууц үгээр шинээр бүртгүүл. Email-ийн
-            verification (magic link/OTP) болсны дараа дотогш орно. Дараа нь{" "}
+            OTP кодоор баталгаажуулсны дараа дотогш орно. Дараа нь{" "}
             <Link href="/profile" className="link">Profile</Link>-аас:
           </p>
           <ul className="list-bullets">
@@ -227,7 +227,7 @@ export default function HelpPage() {
               Хүлээгдэж буй урилгууд <code className="kbd">/lobbies</code> дээр харагдана. Accept / Decline.
             </FeatureCard>
             <FeatureCard emoji="👑" title="Roles">
-              <strong>Owner</strong> · <strong>Member</strong>. Owner лобби нэр өөрчлөх, гишүүн хасах, quest үүсгэх эрхтэй.
+              <strong>Owner</strong> · <strong>Member</strong>. Owner гишүүн хасах, Emergency quest эхлүүлэх эрхтэй. Owner гарвал эрх нь дараагийн гишүүнд шилжинэ. Сүүлийн гишүүн гарвал lobby хаагдана.
             </FeatureCard>
           </Grid2>
           <Callout tone="warn">
@@ -275,7 +275,7 @@ export default function HelpPage() {
               Энгийн өдрийн quest. Lobby дотор AI-аар үүсгэнэ. Ихэвчлэн 24 цагт дуусдаг.
             </FeatureCard>
             <FeatureCard emoji="🚨" title="EMERGENCY">
-              <strong>15-минутын flash-mob</strong>. Өндөр XP. Цаг хугацаа бага учир бүх лобби хэн нь түрүүлэх вэ гэж яардаг.
+              <strong>15-минутын flash-mob</strong>. Өндөр XP. Owner эхлүүлнэ, lobby бүрд өдөрт 3 удаа. Цаг хугацаа бага учир бүх лобби хэн нь түрүүлэх вэ гэж яардаг.
             </FeatureCard>
           </Grid2>
           <h4 className="sub">Difficulty (XP base)</h4>
@@ -288,7 +288,7 @@ export default function HelpPage() {
           <h4 className="sub">Хэрхэн үүсгэх</h4>
           <ol className="list-numbered">
             <li><Link href="/lobbies" className="link">Lobby</Link>-д ор</li>
-            <li>“Quest үүсгэх” товч дар → AI таны class, interest-д тааруулан хэдэн quest үүсгэнэ</li>
+            <li>“⚡ Quests” товч дар → AI таны class, interest-д тааруулан хэдэн quest үүсгэнэ</li>
             <li>Гишүүн бүр өөрийн lobby-ийн active quest жагсаалттай болно</li>
           </ol>
           <Callout tone="info">
@@ -317,12 +317,13 @@ export default function HelpPage() {
           <h4 className="sub">Veto voting</h4>
           <p>
             Lobby-н бусад гишүүд таны submission-д <strong>APPROVE</strong> / <strong>REJECT</strong> санал өгнө.
-            Босго ханасны дараа:
+            Санал 3 цагийн турш нээлттэй, энэ хугацаанд саналаа өөрчилж болно:
           </p>
           <ul className="list-bullets">
             <li><strong>APPROVED</strong> → XP/Coin шууд орно, Achievement тоологдоно, Feed-д цацагдана</li>
             <li><strong>REJECTED</strong> → Шагнал өгөхгүй. Залилан илрэх юм бол.</li>
-            <li><strong>PENDING</strong> → санал хүрэлцэхгүй хүлээж байна</li>
+            <li><strong>PENDING</strong> → санал хүрэлцэхгүй хүлээж байна. 3 цагийн дотор хэн ч санал өгөөгүй бол шагналын 40%, олонх нь дэмжсэн эсвэл тэнцсэн бол 50% орно</li>
+            <li><strong>🌍 Нийтийн quest</strong> → саналгүйгээр шууд батлагдана</li>
           </ul>
           <p>
             Энэ нь <em>“хүний өөрийгөө нэр төртэй биелүүлнэ үү”</em> гэсэн<strong> social proof</strong> механикийн гол хэсэг.
@@ -331,13 +332,13 @@ export default function HelpPage() {
 
         <Section id="comments" emoji="💬" title="Submission Comments">
           <p>
-            Submission бүр өөрийн comment thread-тэй. Гишүүд reaction, бахархал, маргаан бичих. Энэ нь
+            Submission бүр өөрийн comment thread-тэй. Гишүүд сэтгэгдэл, бахархал, маргаанаа бичнэ. Энэ нь
             <strong> public proof</strong>-д амь дусаах social лаб болдог.
           </p>
           <ul className="list-bullets">
             <li>Maргаан/тайлбар (vote-аас гадуурх контекст) хийх үед хэрэгтэй</li>
             <li>Нэг submission дээр олон гишүүн ярилцаж болно</li>
-            <li>Зөвхөн lobby-н гишүүд харна</li>
+            <li>Lobby quest дээр зөвхөн lobby-н гишүүд харна</li>
           </ul>
         </Section>
 
@@ -362,7 +363,7 @@ export default function HelpPage() {
           <KVList>
             <KV label="Үндсэн шагнал">Coin + XP (өдөр бүр пропорциональ)</KV>
             <KV label="Streak bonus">Дараалсан өдрүүдийн urнамшуулал</KV>
-            <KV label="Milestone">7 / 30 / 100 ... өдрийн ой тэмдэглэгч</KV>
+            <KV label="Milestone">7 / 14 / 21 / 28 дахь өдөр нэмэлт Coin + XP</KV>
             <KV label="Reset">Өдөр алгассан бол streak = 0 (Streak Recovery бол өөр асуудал)</KV>
           </KVList>
           <Callout tone="success">
@@ -404,7 +405,7 @@ export default function HelpPage() {
             <li>Асуулт бүрд 4 option, 1 зөв хариулт</li>
             <li>Хоосон болтол хариулна (хариулсан асуултыг дахин харахгүй)</li>
             <li><Link href="/trivia/create" className="link">/trivia/create</Link>-ээр өөрөө асуулт оруулна → admin батална</li>
-            <li>Таны үүсгэсэн асуултыг бусад зөв хариулах бүрд та <em>passive coin</em> олно</li>
+            <li>Таны үүсгэсэн асуултыг бусад зөв хариулах бүрд та <em>passive coin</em> (+1 🪙) олно</li>
             <li><Link href="/trivia/mine" className="link">/trivia/mine</Link> — өөрийн үүсгэсэн жагсаалт</li>
           </ul>
           <Callout tone="info">
@@ -468,8 +469,8 @@ export default function HelpPage() {
 
         <Section id="effects" emoji="✨" title="Buff & Debuff (ActiveEffect)">
           <p>
-            Shop-оос авсан Buff/Debuff-ийг хэрэглэхдээ target хэрэглэгчээ сонгоно. Effect нь хязгаарлагдмал хугацаатай
-            ажиллана.
+            Shop-оос авсан Buff/Debuff-ийг хэрэглэхдээ target хэрэглэгчээ сонгоно. Найз эсвэл lobby-ийн гишүүн дээр
+            ашиглана. Effect 24 цаг үргэлжилнэ.
           </p>
           <Grid2>
             <FeatureCard emoji="✨" title="BUFF (Ивээх)">
@@ -492,7 +493,7 @@ export default function HelpPage() {
             <li><strong>Frame</strong> — global. Shop-оос авсны дараа Inventory-оос <em>Зүүх</em>. Profile, Feed, Leaderboard, Comment бүх газарт харагдана.</li>
             <li><strong>Animated frame</strong> — spin / hue / pulse / sparkle / flicker animation бүхий хувилбарууд</li>
             <li><strong>Title</strong> — lobby тус бүрт өөр өөр (lobby-н member row дээр neon өнгөтэй харагдана)</li>
-            <li>Frame тайлахдаа дахин товшино</li>
+            <li>Frame, title тайлахдаа Inventory-оос дахин товшино</li>
           </ul>
         </Section>
 
@@ -528,6 +529,7 @@ export default function HelpPage() {
           <KVList>
             <KV label="Bet хэмжээ">5 - 5000 🪙 (танай coin-оор хязгаарлагдана)</KV>
             <KV label="Status">PENDING (хүлээгдэж буй) → ACTIVE → COMPLETED / CANCELLED</KV>
+            <KV label="Хугацаа">24 цагт дуусаагүй тоглолт цуцлагдаж, bet хоёр талд буцна</KV>
             <KV label="Notification">Challenge ирвэл push notification очно</KV>
             <KV label="Найз">Зөвхөн <strong>ACCEPTED</strong> найзтайгаа тоглоно</KV>
           </KVList>
@@ -541,8 +543,7 @@ export default function HelpPage() {
           <ul className="list-bullets">
             <li><strong>PENDING</strong> → хүлээж байгаа</li>
             <li><strong>ACCEPTED</strong> → найз</li>
-            <li><strong>BLOCKED</strong> → блоклосон (зарим mutation хориглоно)</li>
-          </ul>
+            </ul>
           <p>
             Найз болсон тохиолдолд: Feed дээр идэвхжил харагдана, mini-game challenge илгээж болно, lobby invite илгээх
             хялбар.
@@ -579,9 +580,9 @@ export default function HelpPage() {
           <ol className="list-numbered">
             <li>Дээд буланд <strong>“Байршил хуваалцах”</strong> товч дар → browser permission</li>
             <li><code className="kbd">watchPosition</code>-оор автомат шинэчилнэ (8 секундын throttle)</li>
-            <li>Server тал танай <strong>бүх lobby</strong>-ийн Pusher channel руу broadcast хийнэ</li>
-            <li>Тус lobby-ийн бусад гишүүд тэр даруй markeр шинэчлэгдэхийг харна</li>
-            <li>Хуваалцахаа болих товч дарвал бусдад <em>offline</em> сигнал явна</li>
+            <li>Server тал таны байршлыг зөвхөн <strong>Fog of War</strong>-аа арилгасан lobby-ийн гишүүдэд илгээнэ</li>
+            <li>Тэдний map дээр таны marker тэр даруй шинэчлэгдэнэ</li>
+            <li>Болих товч дарах эсвэл map-аас гарахад хуваалцах нь зогсоно</li>
           </ol>
           <Callout tone="info">
             <strong>Fog of War</strong>: Өөрөө Quest биелүүлж APPROVE болгуулсан байх ёстой → бусдын байршил{" "}
@@ -601,6 +602,7 @@ export default function HelpPage() {
           <ul className="list-bullets">
             <li>XP, Level, Streak зэргийг харна</li>
             <li>Avatar Frame шууд харагдана</li>
+            <li>Lobby-гоо сонговол тухайн lobby дахь XP rank болон title харагдана</li>
             <li>Хүн дээр дарж <Link href="/users" className="link">profile</Link> руу шилжих</li>
           </ul>
         </Section>
@@ -617,16 +619,15 @@ export default function HelpPage() {
           </KVList>
         </Section>
 
-        <Section id="albums" emoji="🖼️" title="Album & Auto-generated Video">
+        <Section id="albums" emoji="🖼️" title="Albums">
           <p>
-            Approved submission зургуудаа <strong>Album</strong>-д цуглуулж, эцэст нь <em>video reel</em> үүсгэх боломжтой.
-            Дурсамж бүтээх feature.
+            Approved submission зургуудаа <Link className="link" href="/albums">Album</Link>-д цуглуулна.
           </p>
           <ul className="list-bullets">
-            <li>Photo-уудаа дарааллаар тохируулах</li>
-            <li>Cover зураг сонгох</li>
-            <li>Video generation pipeline (NONE → PROCESSING → READY)</li>
-            <li>Profile-оос Album tab дээр харагдана</li>
+            <li>Сонгосон дарааллаар нь байрлана, эхний зураг cover болно</li>
+            <li>Нэг зураг зөвхөн нэг album-д орно</li>
+            <li>Album устгахад зургууд устахгүй</li>
+            <li>Profile → Albums товчоор нээнэ</li>
           </ul>
         </Section>
 
@@ -663,15 +664,13 @@ export default function HelpPage() {
           <ul className="list-bullets">
             <li><strong>Mention</strong> — <code className="kbd">@username</code> бичих → notification очно</li>
             <li><strong>Reply</strong> — өмнөх мессеж дээр reply хийх → original poster-д notification</li>
-            <li>System message — quest үүсгэгдэх, гишүүн орох/гарах гэх мэт автомат event</li>
-            <li>Quest, Submission, Friend гэх мэт <em>inline preview</em> link</li>
           </ul>
         </Section>
 
         <Section id="birthday" emoji="🎂" title="Birthday Popup">
           <p>
-            Profile-д төрсөн өдрөө оруулсан бол тэр өдөр апп нээх үед автомат popup гарч ирнэ. Тусгай Coin/XP бэлэг
-            нэг удаа claim хийгдэнэ.
+            Profile-д төрсөн өдрөө оруулсан бол тэр өдөр апп нээх үед автомат popup гарч ирнэ. Жилд нэг удаа
+            100 🪙 бэлэг орно.
           </p>
         </Section>
 
@@ -706,7 +705,7 @@ export default function HelpPage() {
             <li><Link href="/admin/quest-templates" className="link">Quest Templates</Link> — хэрэглэгчээс ирсэн санал шалгах</li>
             <li><Link href="/admin/trivia" className="link">Trivia</Link> — асуултын модерац</li>
             <li><Link href="/admin/submissions" className="link">Submissions</Link> — маргаантай submission шийдвэрлэх</li>
-            <li><Link href="/admin/users" className="link">Users</Link> — хэрэглэгчийн жагсаалт, ban</li>
+            <li><Link href="/admin/users" className="link">Users</Link> — хэрэглэгчийн жагсаалт, засах, устгах</li>
             <li><Link href="/admin/lobbies" className="link">Lobbies</Link></li>
             <li><Link href="/admin/shop" className="link">Shop Items</Link> — шинэ бараа нэмэх, үнэ тохируулах</li>
             <li><Link href="/admin/achievements" className="link">Achievements</Link> — шинэ badge тодорхойлох</li>
@@ -747,7 +746,7 @@ export default function HelpPage() {
         <Section id="tips" emoji="🚀" title="Pro Tips">
           <Grid2>
             <FeatureCard emoji="🌅" title="Өглөөгөөр lobby ор">
-              AI quest-ийн ихэнх нь ажлын өдөр эхэлдэг. Өглөө очвол EMERGENCY quest-аас хүлээн авах магадлал өндөр.
+              AI daily quest өглөө бүр 7 цагийн орчим (УБ) шинэчлэгддэг. Эрт орвол бүх quest-ээ амжина.
             </FeatureCard>
             <FeatureCard emoji="🤝" title="Class-аа тохируулагтун">
               Найзууд чинь TANK сонгосон бол MAGE болж тэнцвэр хадгал — Quest reward-ыг хамгийн их боллгох арга.
@@ -762,13 +761,13 @@ export default function HelpPage() {
               30+ хоногийн streak-аа алдахаас илүү 50 🪙 өгөх нь хямд. Ялангуяа long-trip үед.
             </FeatureCard>
             <FeatureCard emoji="🧠" title="Trivia үүсгээд passive coin олох">
-              Бусад зөв хариулсан тоо тутамд танд coin орно — community-аас "rent" авах хамгийн хямд арга.
+              Бусад зөв хариулсан тоо тутамд танд coin орно — community-аас “rent” авах хамгийн хямд арга.
             </FeatureCard>
             <FeatureCard emoji="🎮" title="Bet нь mood-ийн дагуу">
               Coin-ээ алдах нь streak-ийг нөлөөлдөггүй ч psychologically мунгинадаг. Coin-ийн 10%-аас хэтрүүлж бет хийхгүй.
             </FeatureCard>
             <FeatureCard emoji="📡" title="Feed-ийг идэвхтэй ажигла">
-              Найзынхаа quest-д vote хийх нь өөрийн "социал ажил"-аас. Vote-оор тэд танаас илүү идэвхтэй болж эргэн төлнө.
+              Найзынхаа quest-д vote хийх нь өөрийн “социал ажил”. Vote-оор тэд танаас илүү идэвхтэй болж эргэн төлнө.
             </FeatureCard>
           </Grid2>
         </Section>
@@ -815,7 +814,7 @@ export default function HelpPage() {
             Auto-claim хийгддэггүй (зориудаар — celebration animation-ийг та харах ёстой).
           </FAQ>
           <FAQ q="Streak алдсан ч banner харагдахгүй.">
-            Streak Recovery нь зөвхөн хязгаарлагдмал хугацааны дотор боломжтой (ихэвчлэн 24 цаг). Энэ хугацаа дуусвал
+            Streak Recovery нь зөвхөн хязгаарлагдмал хугацааны дотор боломжтой (3 хоног хүртэл алгассан бол). Энэ хугацаа дуусвал
             автоматаар алга болно.
           </FAQ>
           <FAQ q="Quest reroll-ын бараа ашиглахад reload болоход алга.">
@@ -859,6 +858,12 @@ export default function HelpPage() {
           <p className="text-xs text-muted-foreground">
             Хамгийн сүүлийн өөрчлөлтүүд хамгийн дээр. Огноо нь монгол улсын цагаар.
           </p>
+          <Change date="2026-12-24" tag="Game">
+            Albums · Lobby leaderboard · Class сонголт · Emergency quest товч · Lobby-оос гарах / гишүүн хасах.
+          </Change>
+          <Change date="2026-12-24" tag="Fix">
+            XP, Coin, санал хураалт, streak, байршлын нууцлалын алдаануудыг засав.
+          </Change>
           <Change date="2026-06-06" tag="UI">
             Snapchat-style Live Map · Pusher real-time байршил · Friend carousel + fly-to camera.
           </Change>
@@ -896,7 +901,7 @@ export default function HelpPage() {
           </FAQ>
           <FAQ q="Submission rejected болох гэж юу вэ?">
             Lobby гишүүд REJECT vote хийсэн, эсвэл EXIF (зургийн авагдсан өдөр) шалгуурт таараагүй гэсэн үг.
-            Шагнал өгөгдөхгүй, харин дахин quest биелүүлж submission илгээж болно.
+            Шагнал өгөгдөхгүй, харин өөр quest биелүүлж submission илгээж болно.
           </FAQ>
           <FAQ q="Аян хийх гэж байна. Streak-аа хэрхэн хадгалах вэ?">
             <Link href="/safe-mode" className="link">Camping Pass</Link> идэвхжүүлээрэй. Хоног тутамд 50🪙 төлж streak
@@ -907,7 +912,7 @@ export default function HelpPage() {
           </FAQ>
           <FAQ q="Хэрэглэгчдийн доромжлох эрсдэл хэр вэ?">
             Debuff, REJECT vote, mention зэрэг нь social pressure үүсгэдэг. Maргаан гарвал admin panel-аар submission
-            эсвэл account дээр арга хэмжээ авна. Friendship BLOCK хийх боломжтой.
+            эсвэл account дээр арга хэмжээ авна. Lobby owner гишүүнийг хасах боломжтой.
           </FAQ>
           <FAQ q="Push notification ирэхгүй байна.">
             (1) Profile/Notifications дотор <strong>Push Toggle</strong>-оо асаасан эсэхээ шалга. (2) iOS бол PWA

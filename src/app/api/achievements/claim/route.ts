@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { calculateLevel } from "@/lib/economy";
+import { addReward } from "@/lib/economy";
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();
@@ -36,25 +36,7 @@ export async function POST(req: Request) {
     });
     if (flip.count === 0) throw new Error("ALREADY_CLAIMED");
 
-    let newXp: number | null = null;
-    let newLevel: number | null = null;
-    if (xpReward > 0 || coinReward > 0) {
-      const before = await tx.user.findUnique({
-        where: { id: user.id },
-        select: { xp: true, level: true },
-      });
-      newXp = (before?.xp ?? 0) + xpReward;
-      newLevel = calculateLevel(newXp);
-      await tx.user.update({
-        where: { id: user.id },
-        data: {
-          ...(xpReward > 0 && { xp: newXp, level: newLevel }),
-          ...(coinReward > 0 && { coins: { increment: coinReward } }),
-        },
-      });
-    }
-
-    return { newXp, newLevel };
+    return addReward(tx, user.id, { xp: xpReward, coins: coinReward });
   }).catch((e) => {
     if (e instanceof Error && e.message === "ALREADY_CLAIMED") return null;
     throw e;

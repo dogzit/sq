@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { isLobbyMember } from "@/lib/access";
 
 export async function GET(request: Request) {
   const user = await getCurrentUser();
@@ -10,6 +11,10 @@ export async function GET(request: Request) {
   const lobbyId = searchParams.get("lobbyId");
 
   if (lobbyId) {
+    if (!user.isAdmin && !(await isLobbyMember(user.id, lobbyId))) {
+      return NextResponse.json({ error: "Гишүүн биш байна" }, { status: 403 });
+    }
+
     // Lobby leaderboard
     const members = await prisma.lobbyMember.findMany({
       where: { lobbyId },
@@ -30,6 +35,7 @@ export async function GET(request: Request) {
         rank: i + 1,
         ...m.user,
         xpInLobby: m.xpInLobby,
+        customTitle: m.customTitle,
       })),
     });
   }
@@ -39,6 +45,7 @@ export async function GET(request: Request) {
     select: {
       id: true, username: true, displayName: true,
       avatarUrl: true, xp: true, coins: true, level: true, streak: true,
+      equippedFrameValue: true,
     },
     orderBy: { xp: "desc" },
     take: 50,

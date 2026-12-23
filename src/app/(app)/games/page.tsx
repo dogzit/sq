@@ -8,7 +8,7 @@ import TopBar from "@/components/TopBar";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
 import { SkeletonList } from "@/components/Skeleton";
 import UserAvatar from "@/components/UserAvatar";
-import { useUser } from "@/lib/swr";
+import { fetchJson, useUser } from "@/lib/swr";
 
 type GameType = "RPS" | "TTT" | "COIN_FLIP";
 
@@ -38,6 +38,11 @@ interface Challenge {
   guest: { id: string; username: string; displayName: string; avatarUrl: string | null };
 }
 
+interface Match extends Challenge {
+  winnerId: string | null;
+  isDraw: boolean;
+}
+
 export default function GamesHubPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -45,6 +50,7 @@ export default function GamesHubPage() {
   const { user } = useUser();
   const [friends, setFriends] = useState<Friend[]>([]);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
+  const [matches, setMatches] = useState<Match[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedFriend, setSelectedFriend] = useState<Friend | null>(null);
   const [gameType, setGameType] = useState<GameType>("RPS");
@@ -54,22 +60,24 @@ export default function GamesHubPage() {
   async function load() {
     setLoading(true);
     try {
-      const [fr, ch] = await Promise.all([
-        fetch("/api/friendships?status=ACCEPTED").then((r) => r.json()),
-        fetch("/api/games/challenges").then((r) => r.json()),
+      const [fr, gm] = await Promise.all([
+        fetchJson("/api/friendships?status=ACCEPTED"),
+        fetchJson("/api/games"),
       ]);
       const myId = user?.id;
       const list: Friend[] = (fr.friendships || []).map((f: any) =>
         f.requester.id === myId ? f.addressee : f.requester
       );
       setFriends(list);
-      setChallenges(ch.challenges || []);
+      const all: Match[] = gm.matches || [];
+      setChallenges(all.filter((m) => m.status === "PENDING"));
+      setMatches(all.filter((m) => m.status !== "PENDING"));
       if (preselectUsername) {
         const f = list.find((x) => x.username === preselectUsername);
         if (f) setSelectedFriend(f);
       }
     } catch {
-      // ignore
+      toast.error("Уншиж чадсангүй. Дахин оролдоно уу");
     } finally {
       setLoading(false);
     }
@@ -147,6 +155,9 @@ export default function GamesHubPage() {
     }
   }
 
+  const activeMatches = matches.filter((m) => m.status === "ACTIVE");
+  const recentMatches = matches.filter((m) => m.status === "COMPLETED").slice(0, 5);
+
   return (
     <>
       <TopBar
@@ -211,6 +222,21 @@ export default function GamesHubPage() {
           </AnimatedItem>
         )}
 
+        {/* Matches being played: the way back into a game after leaving its page */}
+        {activeMatches.length > 0 && (
+          <AnimatedItem>
+            <div className="text-xs font-bold uppercase text-muted-foreground mb-2">Явагдаж буй</div>
+            <div className="space-y-2">
+              {activeMatches.map((m) => (
+                <MatchRow key={m.id} match={m} myId={user?.id} />
+              ))}
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-2">
+              24 цагт дуусаагүй тоглолт цуцлагдаж, bet хоёр талд буцна.
+            </p>
+          </AnimatedItem>
+        )}
+
         {/* Create challenge */}
         <AnimatedItem>
           <div className="game-card p-4 space-y-3">
@@ -243,7 +269,7 @@ export default function GamesHubPage() {
               <input
                 type="range"
                 min={5}
-                max={Math.min(5000, user?.coins ?? 5000)}
+                max={Math.max(5, Math.min(5000, user?.coins ?? 5000))}
                 step={5}
                 value={bet}
                 onChange={(e) => setBet(Number(e.target.value))}
@@ -299,7 +325,46 @@ export default function GamesHubPage() {
             </button>
           </div>
         </AnimatedItem>
+
+        {recentMatches.length > 0 && (
+          <AnimatedItem>
+            <div className="text-xs font-bold uppercase text-muted-foreground mb-2">Сүүлийн тоглолт</div>
+            <div className="space-y-2">
+              {recentMatches.map((m) => (
+                <MatchRow key={m.id} match={m} myId={user?.id} />
+              ))}
+            </div>
+          </AnimatedItem>
+        )}
       </AnimatedList>
     </>
+  );
+}
+
+function MatchRow({ match, myId }: { match: Match; myId?: string }) {
+  const other = match.guestId === myId ? match.host : match.guest;
+  const game = GAME_OPTIONS.find((g) => g.value === match.gameType);
+  const result =
+    match.status === "ACTIVE"
+      ? { text: "Тоглох →", cls: "text-neon-green" }
+      : match.isDraw
+        ? { text: "Тэнцсэн", cls: "text-muted-foreground" }
+        : match.winnerId === myId
+          ? { text: `+${match.betAmount} 🪙`, cls: "text-neon-green" }
+          : { text: `-${match.betAmount} 🪙`, cls: "text-neon-red" };
+
+  return (
+    <Link href={`/games/${match.id}`} className="game-card p-3 flex items-center gap-3">
+      <UserAvatar user={other} size={36} linkToProfile={false} />
+      <div className="flex-1 min-w-0">
+        <div className="text-sm font-semibold truncate">
+          {game?.emoji} {other.displayName}
+        </div>
+        <div className="text-[11px] text-muted-foreground">
+          {game?.label} · 🪙 {match.betAmount}
+        </div>
+      </div>
+      <span className={`text-xs font-semibold ${result.cls}`}>{result.text}</span>
+    </Link>
   );
 }

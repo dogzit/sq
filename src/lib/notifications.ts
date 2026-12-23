@@ -2,6 +2,8 @@ import { prisma } from "@/lib/db";
 import { pushToUser } from "@/lib/realtime";
 import { sendPushToUsers } from "@/lib/push";
 import { sendNotificationEmail } from "@/lib/email";
+import { keepAlive } from "@/lib/keep-alive";
+import { notificationHref } from "@/lib/notification-links";
 
 interface NotifPayload {
   id: string;
@@ -18,27 +20,14 @@ function emitNew(userIds: string[], notif: NotifPayload) {
   }
 }
 
-function urlForNotification(type: string, metadata?: Record<string, unknown>): string {
-  if (!metadata) return "/notifications";
-  if (type === "vote_needed" && metadata.questId) return `/quests/${metadata.questId}`;
-  if (type === "submission_approved" && metadata.questId) return `/quests/${metadata.questId}`;
-  if (type === "submission_rejected" && metadata.questId) return `/quests/${metadata.questId}`;
-  if (type === "submission_comment" && metadata.questId) return `/quests/${metadata.questId}`;
-  if (type === "QUEST_TEMPLATE_PENDING" && metadata.questTemplateId) return `/admin/quest-templates`;
-  if (type === "QUEST_TEMPLATE_APPROVED" && metadata.questId) return `/quests/${metadata.questId}`;
-  if (type === "QUEST_TEMPLATE_REJECTED") return "/quests/mine";
-  if (type === "friend_request" && metadata.username) return `/users/${metadata.username}`;
-  if (type === "friend_accepted" && metadata.username) return `/users/${metadata.username}`;
-  if (type === "match_invite" && metadata.matchId) return `/games/${metadata.matchId}`;
-  if (type === "lobby_message" && metadata.lobbyId) return `/lobbies/${metadata.lobbyId}`;
-  return "/notifications";
-}
-
 /**
  * Fan-out the just-created notification(s) to: realtime WS, web push, email.
  * Failures in any channel are swallowed — DB notification is the source of truth.
  */
-async function fanout(notifs: { userId: string; type: string; title: string; body: string; metadata: unknown }[]) {
+async function fanout(
+  notifs: { userId: string; type: string; title: string; body: string; metadata: unknown }[],
+  opts: { email?: boolean } = {},
+) {
   if (notifs.length === 0) return;
 
   const userIds = Array.from(new Set(notifs.map((n) => n.userId)));
@@ -50,11 +39,13 @@ async function fanout(notifs: { userId: string; type: string; title: string; bod
         title: n.title,
         body: n.body,
         type: n.type,
-        url: urlForNotification(n.type, (n.metadata ?? undefined) as Record<string, unknown> | undefined),
+        url: notificationHref(n.type, n.metadata as Record<string, unknown> | null) ?? "/notifications",
         metadata: (n.metadata ?? undefined) as Record<string, unknown> | undefined,
       }).catch(() => {})
     )
   );
+
+  if (opts.email === false) return;
 
   // Email duplicates — only if user has verified email
   const users = await prisma.user.findMany({
@@ -71,13 +62,13 @@ async function fanout(notifs: { userId: string; type: string; title: string; bod
         to,
         title: n.title,
         body: n.body,
-        url: urlForNotification(n.type, (n.metadata ?? undefined) as Record<string, unknown> | undefined),
+        url: notificationHref(n.type, n.metadata as Record<string, unknown> | null) ?? "/notifications",
       }).catch((err) => console.error("[email] notif failed", err));
     })
   );
 }
 
-export async function createNotification(params: {
+async function createNotificationNow(params: {
   userId: string;
   type: string;
   title: string;
@@ -101,8 +92,8 @@ export async function createNotification(params: {
     metadata: (created.metadata ?? null) as Record<string, unknown> | null,
     createdAt: created.createdAt,
   });
-  // Fire-and-forget — don't block the caller on push/email
-  fanout([
+  // Don't block the caller on push/email
+  keepAlive(fanout([
     {
       userId: created.userId,
       type: created.type,
@@ -110,18 +101,20 @@ export async function createNotification(params: {
       body: created.body,
       metadata: created.metadata,
     },
-  ]).catch(() => {});
+  ]));
   return created;
 }
 
 /** Notify all lobby members except the excluded user */
-export async function notifyLobbyMembers(params: {
+async function notifyLobbyMembersNow(params: {
   lobbyId: string;
   excludeUserId?: string;
   type: string;
   title: string;
   body: string;
   metadata?: Record<string, any>;
+  /** False when the caller sends its own email. */
+  email?: boolean;
 }) {
   const members = await prisma.lobbyMember.findMany({
     where: { lobbyId: params.lobbyId },
@@ -159,19 +152,20 @@ export async function notifyLobbyMembers(params: {
       createdAt: n.createdAt,
     });
   }
-  fanout(
+  keepAlive(fanout(
     created.map((n) => ({
       userId: n.userId,
       type: n.type,
       title: n.title,
       body: n.body,
       metadata: n.metadata,
-    }))
-  ).catch(() => {});
+    })),
+    { email: params.email }
+  ));
 }
 
 /** Notify all admin users */
-export async function notifyAdmins(params: {
+async function notifyAdminsNow(params: {
   excludeUserId?: string;
   type: string;
   title: string;
@@ -213,7 +207,7 @@ export async function notifyAdmins(params: {
       createdAt: n.createdAt,
     });
   }
-  fanout(
+  keepAlive(fanout(
     created.map((n) => ({
       userId: n.userId,
       type: n.type,
@@ -221,5 +215,27 @@ export async function notifyAdmins(params: {
       body: n.body,
       metadata: n.metadata,
     }))
-  ).catch(() => {});
+  ));
+}
+
+type NotifyParams<F extends (params: never) => unknown> = Parameters<F>[0];
+
+// Callers may skip `await`: each call keeps the serverless function running until it is done.
+function background<T>(work: Promise<T>): Promise<T> {
+  keepAlive(work);
+  return work;
+}
+
+export function createNotification(params: NotifyParams<typeof createNotificationNow>) {
+  return background(createNotificationNow(params));
+}
+
+/** Notify all lobby members except the excluded user */
+export function notifyLobbyMembers(params: NotifyParams<typeof notifyLobbyMembersNow>) {
+  return background(notifyLobbyMembersNow(params));
+}
+
+/** Notify all admin users */
+export function notifyAdmins(params: NotifyParams<typeof notifyAdminsNow>) {
+  return background(notifyAdminsNow(params));
 }

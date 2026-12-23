@@ -4,12 +4,15 @@ import {
   type Schema,
 } from "@google/generative-ai";
 
-const apiKey = process.env.GEMINI_API_KEY;
-if (!apiKey) {
-  throw new Error("GEMINI_API_KEY not configured");
+// Created on first use, so a missing key breaks AI quests only and not the whole build.
+let _genAI: GoogleGenerativeAI | null = null;
+function getGenAI(): GoogleGenerativeAI {
+  if (_genAI) return _genAI;
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("GEMINI_API_KEY not configured");
+  _genAI = new GoogleGenerativeAI(apiKey);
+  return _genAI;
 }
-
-const genAI = new GoogleGenerativeAI(apiKey);
 
 export type DifficultyType = "EASY" | "MEDIUM" | "HARD" | "LEGENDARY";
 export type BonusClassType = "TANK" | "MAGE" | "CLOWN" | "NONE";
@@ -86,7 +89,7 @@ export async function generateAiQuest(seed?: string): Promise<AiQuest> {
     ? `Сэдэв: "${seed}". Энэ сэдэвтэй холбоотой, зуны уур амьсгалтай сонирхолтой daily quest үүсгэ.`
     : "Зуны сонирхолтой, шинэ daily quest үүсгэ.";
 
-  const model = genAI.getGenerativeModel({
+  const model = getGenAI().getGenerativeModel({
     model: "gemini-2.5-flash",
     systemInstruction: SYSTEM_PROMPT,
     generationConfig: {
@@ -120,14 +123,14 @@ export async function generateAiQuest(seed?: string): Promise<AiQuest> {
 
   // Шагналын оноог REWARD_CONFIG-ийн дагуу найдвартай clamp хийх
   const config = REWARD_CONFIG[parsed.difficulty];
-  parsed.rewardXP = Math.min(
+  parsed.rewardXP = Math.round(Math.min(
     Math.max(parsed.rewardXP, config.xp[0]),
     config.xp[1],
-  );
-  parsed.rewardCoins = Math.min(
+  ));
+  parsed.rewardCoins = Math.round(Math.min(
     Math.max(parsed.rewardCoins, config.coin[0]),
     config.coin[1],
-  );
+  ));
 
   return parsed;
 }

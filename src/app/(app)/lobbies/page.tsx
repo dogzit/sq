@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import TopBar from "@/components/TopBar";
 import { SkeletonList } from "@/components/Skeleton";
 import { AnimatedList, AnimatedItem, FadeIn } from "@/components/AnimatedList";
-import { useLobbies } from "@/lib/swr";
+import { fetchJson, useLobbies } from "@/lib/swr";
 import { toast } from "sonner";
 
 export default function LobbiesPage() {
@@ -18,9 +18,9 @@ export default function LobbiesPage() {
   const [invites, setInvites] = useState<any[]>([]);
 
   useEffect(() => {
-    fetch("/api/lobbies/invite")
-      .then((r) => r.json())
-      .then((d) => setInvites(d.invites || []));
+    fetchJson("/api/lobbies/invite")
+      .then((d) => setInvites(d.invites || []))
+      .catch(() => {});
   }, []);
 
   async function createLobby() {

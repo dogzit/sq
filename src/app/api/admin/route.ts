@@ -1,13 +1,25 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { isAdmin } from "@/lib/admin";
+import { deleteLobby, deleteQuest, deleteUser } from "@/lib/admin-delete";
+import {
+  adminQuestCreateSchema,
+  adminQuestStatusSchema,
+  adminShopItemSchema,
+  adminUserUpdateSchema,
+} from "@/lib/admin-schemas";
+import { isNotFound, isUniqueViolation } from "@/lib/db-errors";
+import { calculateLevel } from "@/lib/economy";
 
-async function isAdmin(userId: string) {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { isAdmin: true } });
-  if (user?.isAdmin) return true;
-  // Fallback: first user in the system is admin
-  const firstUser = await prisma.user.findFirst({ orderBy: { createdAt: "asc" }, select: { id: true } });
-  return firstUser?.id === userId;
+/** First problem of a failed parse as a 400 answer. */
+function invalid(error: { issues: { message: string; path: PropertyKey[] }[] }) {
+  const issue = error.issues[0];
+  const field = issue?.path.join(".");
+  return NextResponse.json(
+    { error: [field, issue?.message].filter(Boolean).join(": ") || "Буруу хүсэлт" },
+    { status: 400 }
+  );
 }
 
 // GET: Dashboard stats + data
@@ -37,7 +49,7 @@ export async function GET() {
     prisma.triviaQuestion.count({ where: { status: "PENDING" } }),
     prisma.questSubmission.count({ where: { vetoStatus: "PENDING" } }),
     prisma.questTemplate.count({ where: { status: "PENDING" } }),
-    prisma.quest.count({ where: { status: "ACTIVE" } }),
+    prisma.quest.count({ where: { status: "ACTIVE", expiresAt: { gt: new Date() } } }),
     prisma.user.count({ where: { createdAt: { gte: new Date(Date.now() - 86_400_000) } } }),
     prisma.questSubmission.count({ where: { createdAt: { gte: new Date(Date.now() - 86_400_000) } } }),
   ]);
@@ -49,7 +61,7 @@ export async function GET() {
   });
 
   const activeQuests = await prisma.quest.findMany({
-    where: { status: "ACTIVE" },
+    where: { status: "ACTIVE", expiresAt: { gt: new Date() } },
     include: { lobby: { select: { name: true } }, _count: { select: { submissions: true } } },
     orderBy: { createdAt: "desc" },
     take: 50,
@@ -139,29 +151,42 @@ export async function DELETE(request: Request) {
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
   if (!(await isAdmin(user.id))) return NextResponse.json({ error: "Хандах эрхгүй байна" }, { status: 403 });
 
-  const { type, id } = await request.json();
+  const { type, id } = await request.json().catch(() => ({}));
+  if (typeof id !== "string" || !id) {
+    return NextResponse.json({ error: "id шаардлагатай" }, { status: 400 });
+  }
 
-  switch (type) {
-    case "user": {
-      // Don't allow deleting yourself
-      if (id === user.id) return NextResponse.json({ error: "Өөрийгөө устгах боломжгүй" }, { status: 400 });
-      await prisma.user.delete({ where: { id } });
-      return NextResponse.json({ deleted: true });
+  try {
+    switch (type) {
+      case "user": {
+        // Don't allow deleting yourself
+        if (id === user.id) return NextResponse.json({ error: "Өөрийгөө устгах боломжгүй" }, { status: 400 });
+        await deleteUser(id, user.id);
+        return NextResponse.json({ deleted: true });
+      }
+      case "quest": {
+        await deleteQuest(id);
+        return NextResponse.json({ deleted: true });
+      }
+      case "shopItem": {
+        // Players paid for it, so an item someone owns cannot be deleted
+        const owners = await prisma.userShopItem.count({ where: { shopItemId: id } });
+        if (owners > 0) {
+          return NextResponse.json({ error: `${owners} удаа худалдаж авсан тул устгах боломжгүй` }, { status: 409 });
+        }
+        await prisma.shopItem.delete({ where: { id } });
+        return NextResponse.json({ deleted: true });
+      }
+      case "lobby": {
+        await deleteLobby(id);
+        return NextResponse.json({ deleted: true });
+      }
+      default:
+        return NextResponse.json({ error: "Тодорхойгүй төрөл" }, { status: 400 });
     }
-    case "quest": {
-      await prisma.quest.delete({ where: { id } });
-      return NextResponse.json({ deleted: true });
-    }
-    case "shopItem": {
-      await prisma.shopItem.delete({ where: { id } });
-      return NextResponse.json({ deleted: true });
-    }
-    case "lobby": {
-      await prisma.lobby.delete({ where: { id } });
-      return NextResponse.json({ deleted: true });
-    }
-    default:
-      return NextResponse.json({ error: "Тодорхойгүй төрөл" }, { status: 400 });
+  } catch (e) {
+    if (isNotFound(e)) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
+    throw e;
   }
 }
 
@@ -171,42 +196,49 @@ export async function PUT(request: Request) {
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
   if (!(await isAdmin(user.id))) return NextResponse.json({ error: "Хандах эрхгүй байна" }, { status: 403 });
 
-  const body = await request.json();
+  const body = (await request.json().catch(() => null)) ?? {};
   const { type } = body;
 
-  switch (type) {
-    case "user": {
-      const { id, xp, coins, level, streak } = body;
-      const updated = await prisma.user.update({
-        where: { id },
-        data: {
-          ...(xp !== undefined && { xp: Number(xp) }),
-          ...(coins !== undefined && { coins: Number(coins) }),
-          ...(level !== undefined && { level: Number(level) }),
-          ...(streak !== undefined && { streak: Number(streak) }),
-        },
-        select: { id: true, username: true, displayName: true, xp: true, coins: true, level: true, streak: true },
-      });
-      return NextResponse.json({ updated });
+  try {
+    switch (type) {
+      case "user": {
+        const parsed = adminUserUpdateSchema.safeParse(body);
+        if (!parsed.success) return invalid(parsed.error);
+        const { id, xp, coins, streak } = parsed.data;
+        const updated = await prisma.user.update({
+          where: { id },
+          data: {
+            ...(xp !== undefined && { xp, level: calculateLevel(xp) }),
+            ...(coins !== undefined && { coins }),
+            ...(streak !== undefined && { streak }),
+          },
+          select: { id: true, username: true, displayName: true, xp: true, coins: true, level: true, streak: true },
+        });
+        return NextResponse.json({ updated });
+      }
+      case "quest": {
+        const parsed = adminQuestStatusSchema.safeParse(body);
+        if (!parsed.success) return invalid(parsed.error);
+        const { id, status } = parsed.data;
+        const updated = await prisma.quest.update({ where: { id }, data: { status } });
+        return NextResponse.json({ updated });
+      }
+      case "shopItem": {
+        if (typeof body.id !== "string") {
+          return NextResponse.json({ error: "id шаардлагатай" }, { status: 400 });
+        }
+        const parsed = adminShopItemSchema.safeParse(body);
+        if (!parsed.success) return invalid(parsed.error);
+        const updated = await prisma.shopItem.update({ where: { id: body.id }, data: parsed.data });
+        return NextResponse.json({ updated });
+      }
+      default:
+        return NextResponse.json({ error: "Тодорхойгүй төрөл" }, { status: 400 });
     }
-    case "quest": {
-      const { id, status } = body;
-      const updated = await prisma.quest.update({
-        where: { id },
-        data: { status },
-      });
-      return NextResponse.json({ updated });
-    }
-    case "shopItem": {
-      const { id, name, description, price, itemType, value, iconEmoji } = body;
-      const updated = await prisma.shopItem.update({
-        where: { id },
-        data: { name, description, price: Number(price), itemType, value, iconEmoji },
-      });
-      return NextResponse.json({ updated });
-    }
-    default:
-      return NextResponse.json({ error: "Тодорхойгүй төрөл" }, { status: 400 });
+  } catch (e) {
+    if (isNotFound(e)) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
+    if (isUniqueViolation(e)) return NextResponse.json({ error: "Ийм нэртэй item байна" }, { status: 409 });
+    throw e;
   }
 }
 
@@ -216,51 +248,31 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
   if (!(await isAdmin(user.id))) return NextResponse.json({ error: "Хандах эрхгүй байна" }, { status: 403 });
 
-  const body = await request.json();
+  const body = (await request.json().catch(() => null)) ?? {};
   const { type } = body;
 
   switch (type) {
     case "shopItem": {
-      const { name, description, price, itemType, value, iconEmoji } = body;
-      if (!name || !description || !price || !itemType || !value) {
-        return NextResponse.json({ error: "Бүх талбарыг бөглөнө үү" }, { status: 400 });
-      }
+      const parsed = adminShopItemSchema.safeParse(body);
+      if (!parsed.success) return invalid(parsed.error);
+      const existing = await prisma.shopItem.findUnique({ where: { name: parsed.data.name } });
+      if (existing) return NextResponse.json({ error: "Ийм нэртэй item байна" }, { status: 409 });
       const item = await prisma.shopItem.create({
-        data: { name, description, price: Number(price), itemType, value, iconEmoji: iconEmoji || "🎁" },
+        data: { ...parsed.data, iconEmoji: parsed.data.iconEmoji || "🎁" },
       });
       return NextResponse.json({ item });
     }
     case "quest": {
-      const {
-        title,
-        description,
-        xpReward,
-        coinReward,
-        difficulty,
-        questType,
-        lobbyId,
-        bonusClass,
-        expiresInHours,
-      } = body;
-      if (!title || !description) {
-        return NextResponse.json({ error: "Гарчиг болон тайлбар шаардлагатай" }, { status: 400 });
-      }
-      if (!lobbyId) {
-        return NextResponse.json({ error: "Lobby сонгоно уу" }, { status: 400 });
-      }
-      const hours = Number(expiresInHours) || 24;
-      const expiresAt = new Date(Date.now() + hours * 60 * 60 * 1000);
+      const parsed = adminQuestCreateSchema.safeParse(body);
+      if (!parsed.success) return invalid(parsed.error);
+      const { expiresInHours, bonusClass, ...fields } = parsed.data;
+      const lobby = await prisma.lobby.findUnique({ where: { id: fields.lobbyId }, select: { id: true } });
+      if (!lobby) return NextResponse.json({ error: "Lobby олдсонгүй" }, { status: 404 });
       const quest = await prisma.quest.create({
         data: {
-          title,
-          description,
-          xpReward: Number(xpReward) || 50,
-          coinReward: Number(coinReward) || 0,
-          difficulty: difficulty || "MEDIUM",
-          questType: questType || "DAILY",
-          lobbyId,
+          ...fields,
           bonusClass: bonusClass && bonusClass !== "NONE" ? bonusClass : null,
-          expiresAt,
+          expiresAt: new Date(Date.now() + expiresInHours * 60 * 60 * 1000),
         },
         include: { lobby: { select: { name: true } }, _count: { select: { submissions: true } } },
       });

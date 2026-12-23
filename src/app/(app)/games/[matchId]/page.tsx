@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Channel } from "pusher-js";
 import TopBar from "@/components/TopBar";
 import UserAvatar from "@/components/UserAvatar";
-import { useUser } from "@/lib/swr";
+import { ApiError, fetchJson, useUser } from "@/lib/swr";
 import { getPusherClient, userChannelName } from "@/lib/pusher-client";
 
 type GameType = "RPS" | "TTT" | "COIN_FLIP";
@@ -67,42 +66,61 @@ export default function MatchPage() {
     draw: boolean;
     payout: number;
   } | null>(null);
-  const channelRef = useRef<Channel | null>(null);
+  // Bumped by every live event and move. The board from a slower reload that started earlier is then ignored.
+  const freshness = useRef(0);
 
-  // Load match metadata + initial (redacted) state
-  useEffect(() => {
-    fetch(`/api/games/${matchId}`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.error) {
-          toast.error(d.error);
-          router.push("/games");
-          return;
-        }
-        setMatch(d.match);
-        if (d.match.state) setState(d.match.state);
-      });
+  const finish = useCallback(
+    (info: { state: GameState; winnerId: string | null; draw: boolean; payout: number }) => {
+      freshness.current++;
+      setState(info.state);
+      setEndInfo({ winnerId: info.winnerId, draw: info.draw, payout: info.payout });
+      mutateUser();
+    },
+    [mutateUser],
+  );
+
+  // Load match metadata + (redacted) state
+  const load = useCallback(async () => {
+    const startedAt = freshness.current;
+    try {
+      const d = await fetchJson(`/api/games/${matchId}`);
+      setMatch(d.match);
+      if (freshness.current === startedAt && d.match.state) setState(d.match.state);
+    } catch (e) {
+      // A dropped connection is retried by the timer below
+      if (!(e instanceof ApiError)) return;
+      toast.error(e.message);
+      router.push("/games");
+    }
   }, [matchId, router]);
 
-  // Subscribe to the match channel for live updates
   useEffect(() => {
-    if (!match || !user) return;
-    if (match.status !== "ACTIVE") return;
+    load();
+  }, [load]);
 
+  // Realtime can miss events (sleeping phone, no Pusher), so check the server now and then
+  const status = match?.status;
+  useEffect(() => {
+    if (endInfo || (status !== "PENDING" && status !== "ACTIVE")) return;
+    const id = setInterval(load, getPusherClient() ? 15_000 : 4_000);
+    return () => clearInterval(id);
+  }, [status, endInfo, load]);
+
+  // Subscribe to the match channel for live updates
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
     const client = getPusherClient();
-    if (!client) {
-      toast.error("Pusher тохиргоо алга");
-      return;
-    }
+    if (!client) return; // the timer above keeps the page up to date
 
     // RealtimeProvider already opened a subscription to the user channel.
     // We just attach extra bindings for this match.
-    const channel = client.subscribe(userChannelName(user.id));
-    channelRef.current = channel;
+    const channel = client.subscribe(userChannelName(userId));
 
     const onState = (s: GameState & { matchId?: string }) => {
       // Only consume events for this match
       if (s.matchId && s.matchId !== matchId) return;
+      freshness.current++;
       setState(s);
     };
     const onEnd = (info: {
@@ -113,19 +131,23 @@ export default function MatchPage() {
       payout: number;
     }) => {
       if (info.matchId && info.matchId !== matchId) return;
-      setState(info.state);
-      setEndInfo({ winnerId: info.winnerId, draw: info.draw, payout: info.payout });
-      mutateUser();
+      finish(info);
+    };
+    // The opponent accepted or declined
+    const onChanged = (info: { matchId?: string }) => {
+      if (info.matchId === matchId) load();
     };
 
     channel.bind("match:state", onState);
     channel.bind("match:end", onEnd);
+    channel.bind("match:changed", onChanged);
 
     return () => {
       channel.unbind("match:state", onState);
       channel.unbind("match:end", onEnd);
+      channel.unbind("match:changed", onChanged);
     };
-  }, [match, user, matchId, mutateUser]);
+  }, [userId, matchId, finish, load]);
 
   async function sendMove(move: RPSMove | number | Side) {
     if (busy) return;
@@ -137,7 +159,19 @@ export default function MatchPage() {
         body: JSON.stringify({ move }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) toast.error(d.error || "Алдаа гарлаа");
+      if (!res.ok) {
+        toast.error(d.error || "Алдаа гарлаа");
+        load();
+        return;
+      }
+      if (d.done) {
+        finish(d.result);
+      } else {
+        freshness.current++;
+        setState(d.state);
+      }
+    } catch {
+      toast.error("Сүлжээний алдаа");
     } finally {
       setBusy(false);
     }
@@ -172,7 +206,7 @@ export default function MatchPage() {
     );
   }
 
-  if (match.status === "COMPLETED" || match.status === "CANCELLED") {
+  if (!endInfo && (match.status === "COMPLETED" || match.status === "CANCELLED")) {
     const won = match.winnerId === user.id;
     return (
       <>

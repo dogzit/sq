@@ -11,7 +11,7 @@ export async function PUT(
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
   const { lobbyId } = await params;
-  const { characterClass } = await request.json();
+  const { characterClass } = await request.json().catch(() => ({}));
 
   if (!["TANK", "MAGE", "CLOWN"].includes(characterClass)) {
     return NextResponse.json({ error: "Буруу класс" }, { status: 400 });

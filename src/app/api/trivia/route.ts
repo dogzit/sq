@@ -38,20 +38,20 @@ export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
-  const body = await req.json();
+  const body = (await req.json().catch(() => null)) ?? {};
   const { question, options, correctIndex, coinReward, xpReward } = body;
 
   if (typeof question !== "string" || question.trim().length < 5) {
     return NextResponse.json({ error: "Асуулт хэт богино байна" }, { status: 400 });
   }
-  if (!Array.isArray(options) || options.length !== 4 || options.some((o) => !o?.trim())) {
+  if (!Array.isArray(options) || options.length !== 4 || options.some((o) => typeof o !== "string" || !o.trim())) {
     return NextResponse.json({ error: "4 сонголт бүрэн оруулна уу" }, { status: 400 });
   }
-  if (typeof correctIndex !== "number" || correctIndex < 0 || correctIndex > 3) {
+  if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex > 3) {
     return NextResponse.json({ error: "Зөв хариулт сонгоно уу" }, { status: 400 });
   }
-  const coin = Math.min(Math.max(Number(coinReward) || 10, 1), 100);
-  const xp = Math.min(Math.max(Number(xpReward) || 20, 1), 200);
+  const coin = Math.min(Math.max(Math.round(Number(coinReward)) || 10, 1), 100);
+  const xp = Math.min(Math.max(Math.round(Number(xpReward)) || 20, 1), 200);
 
   const trimmedQuestion = question.trim();
   const created = await prisma.triviaQuestion.create({

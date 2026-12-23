@@ -19,3 +19,8 @@ export function isValidDays(days: unknown): days is number {
     days <= SAFE_MODE_MAX_DAYS
   );
 }
+
+/** On a camping pass right now? The daily cron clears `isSafeMode` late, so the expiry decides. */
+export function isCamping(user: { isSafeMode: boolean; safeModeExpires: Date | null }): boolean {
+  return user.isSafeMode && !!user.safeModeExpires && user.safeModeExpires > new Date();
+}

@@ -33,8 +33,12 @@ export async function POST(req: NextRequest) {
   if (description.length > 500) return NextResponse.json({ error: "Тайлбар 500 тэмдэгтээс ихгүй" }, { status: 400 });
 
   const cap = REWARD_CAPS[difficulty];
-  const xpReward = Math.min(Math.max(Number(body.xpReward) || 50, 5), cap.xp);
-  const coinReward = Math.min(Math.max(Number(body.coinReward) || 15, 0), cap.coins);
+  const whole = (value: unknown, fallback: number) => {
+    const n = Math.round(Number(value ?? fallback));
+    return Number.isFinite(n) ? n : fallback;
+  };
+  const xpReward = Math.min(Math.max(whole(body.xpReward, 50), 5), cap.xp);
+  const coinReward = Math.min(Math.max(whole(body.coinReward, 15), 0), cap.coins);
 
   const created = await prisma.questTemplate.create({
     data: {

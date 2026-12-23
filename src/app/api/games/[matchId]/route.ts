@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { expireStaleMatches } from "@/lib/games";
 import { GameState, initState, viewForPlayer } from "@/lib/games-engine";
 
 export async function GET(
@@ -11,6 +12,7 @@ export async function GET(
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
   const { matchId } = await params;
+  await expireStaleMatches(user.id);
   const match = await prisma.gameMatch.findUnique({
     where: { id: matchId },
     include: {

@@ -1,16 +1,15 @@
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
-
-const jwtSecret = process.env.JWT_SECRET;
-if (!jwtSecret && process.env.NODE_ENV === "production") {
-  throw new Error("JWT_SECRET environment variable is required in production");
-}
-const secret = new TextEncoder().encode(jwtSecret || "fallback-secret-dev-only");
+import { getJwtSecret } from "@/lib/jwt-secret";
 
 export interface JWTPayload {
   userId: string;
   username: string;
+  /** User.sessionVersion at login. Tokens from before a password reset no longer match. */
+  sv?: number;
 }
+
+const SESSION_SECONDS = 60 * 60 * 24 * 7;
 
 export async function hashPassword(password: string) {
   return bcrypt.hash(password, 12);
@@ -24,16 +23,34 @@ export async function createToken(payload: JWTPayload) {
   return new SignJWT(payload as unknown as Record<string, unknown>)
     .setProtectedHeader({ alg: "HS256" })
     .setExpirationTime("7d")
-    .sign(secret);
+    .sign(getJwtSecret());
 }
 
 export async function verifyToken(token: string): Promise<JWTPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, secret);
+    const { payload } = await jwtVerify(token, getJwtSecret());
     return payload as unknown as JWTPayload;
   } catch {
     return null;
   }
+}
+
+/** Sign a token for this user and store it in the login cookie. */
+export async function startSession(user: { id: string; username: string; sessionVersion: number }) {
+  const { cookies } = await import("next/headers");
+  const token = await createToken({
+    userId: user.id,
+    username: user.username,
+    sv: user.sessionVersion,
+  });
+  const cookieStore = await cookies();
+  cookieStore.set("token", token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: SESSION_SECONDS,
+    path: "/",
+  });
 }
 
 export async function getCurrentUser() {
@@ -70,8 +87,12 @@ export async function getCurrentUser() {
       safeModeExpires: true,
       isAdmin: true,
       equippedFrameValue: true,
+      sessionVersion: true,
     },
   });
+  if (!user) return null;
 
-  return user;
+  const { sessionVersion, ...current } = user;
+  if ((payload.sv ?? 0) !== sessionVersion) return null;
+  return current;
 }

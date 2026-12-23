@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { isBirthdayOn, mongoliaDateKey } from "@/lib/mongolia-time";
 
 const BIRTHDAY_COINS = 100;
 
@@ -14,25 +15,32 @@ export async function POST() {
   });
   if (!full?.birthDate) return NextResponse.json({ error: "Төрсөн өдөр бүртгэгдээгүй" }, { status: 400 });
 
-  const bd = new Date(full.birthDate);
-  const today = new Date();
-  const isBirthday = bd.getMonth() === today.getMonth() && bd.getDate() === today.getDate();
+  // Birth dates are stored at 00:00Z, so their UTC day is the day the user picked
+  const today = mongoliaDateKey();
+  const isBirthday = isBirthdayOn(full.birthDate, today);
   if (!isBirthday) return NextResponse.json({ error: "Өнөөдөр таны төрсөн өдөр биш" }, { status: 400 });
 
-  const yearKey = `birthday_${today.getFullYear()}`;
+  const yearKey = `birthday_${today.slice(0, 4)}`;
 
-  // Serializable isolation prevents concurrent requests from both seeing
-  // "no notification yet" and double-granting coins.
+  const year = Number(today.slice(0, 4));
+
   const granted = await prisma.$transaction(async (tx) => {
+    // Gifts paid before `birthdayRewardYear` existed left only a notification
     const existing = await tx.notification.findFirst({
       where: { userId: user.id, type: yearKey },
     });
     if (existing) return false;
 
-    await tx.user.update({
-      where: { id: user.id },
-      data: { coins: { increment: BIRTHDAY_COINS } },
+    // One conditional update, so two requests at once cannot both be paid
+    const claim = await tx.user.updateMany({
+      where: {
+        id: user.id,
+        OR: [{ birthdayRewardYear: null }, { birthdayRewardYear: { lt: year } }],
+      },
+      data: { birthdayRewardYear: year, coins: { increment: BIRTHDAY_COINS } },
     });
+    if (claim.count === 0) return false;
+
     await tx.notification.create({
       data: {
         userId: user.id,
@@ -42,13 +50,6 @@ export async function POST() {
       },
     });
     return true;
-  }, { isolationLevel: "Serializable" }).catch((e) => {
-    // Postgres returns 40001 (serialization failure) when concurrent txs conflict.
-    // That means the other one won — treat as already-granted.
-    if (typeof e === "object" && e && "code" in e && (e as { code: string }).code === "P2034") {
-      return false;
-    }
-    throw e;
   });
 
   if (!granted) return NextResponse.json({ alreadyGranted: true });

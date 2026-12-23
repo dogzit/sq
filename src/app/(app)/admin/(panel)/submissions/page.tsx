@@ -58,7 +58,7 @@ export default function AdminSubmissionsPage() {
   }
 
   async function remove(id: string) {
-    if (!confirm("Submission устгах уу?")) return;
+    if (!confirm("Submission устгах уу? Олгосон XP, coin буцаагдана.")) return;
     setActing(id);
     try {
       const r = await fetch("/api/admin/submissions", {

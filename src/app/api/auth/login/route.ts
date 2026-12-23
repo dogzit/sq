@@ -1,14 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { verifyPassword, createToken } from "@/lib/auth";
-import { sendOtpEmail } from "@/lib/email";
-import { rateLimitByIp } from "@/lib/rate-limit";
+import { startSession, verifyPassword } from "@/lib/auth";
+import { findUserByEmail, issueUserOtp, normalizeEmail } from "@/lib/otp";
+import { rateLimit, rateLimitByIp } from "@/lib/rate-limit";
 import { loginSchema } from "@/lib/validations";
-import { cookies } from "next/headers";
-
-function generateCode(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString();
-}
 
 export async function POST(request: Request) {
   try {
@@ -22,7 +17,11 @@ export async function POST(request: Request) {
     }
     const { email, password } = parsed.data;
 
-    const user = await prisma.user.findUnique({ where: { email } });
+    // Per account as well as per IP, so many IPs cannot guess one password
+    const perEmail = rateLimit(`login:${normalizeEmail(email)}`, { maxRequests: 20, windowMs: 15 * 60_000 });
+    if (!perEmail.success) return NextResponse.json({ error: "Хэт олон оролдлого. Түр хүлээнэ үү." }, { status: 429 });
+
+    const user = await findUserByEmail(email);
     if (!user) {
       return NextResponse.json({ error: "Имэйл эсвэл нууц үг буруу байна" }, { status: 401 });
     }
@@ -34,19 +33,7 @@ export async function POST(request: Request) {
 
     // If email not verified, send OTP and require verification
     if (!user.emailVerified) {
-      const code = generateCode();
-      await prisma.otpCode.updateMany({
-        where: { userId: user.id, used: false },
-        data: { used: true },
-      });
-      await prisma.otpCode.create({
-        data: {
-          code,
-          userId: user.id,
-          expiresAt: new Date(Date.now() + 5 * 60 * 1000),
-        },
-      });
-      await sendOtpEmail(email, code);
+      await issueUserOtp(user);
 
       return NextResponse.json({
         needsVerification: true,
@@ -59,15 +46,7 @@ export async function POST(request: Request) {
       data: { lastActiveAt: new Date() },
     });
 
-    const token = await createToken({ userId: user.id, username: user.username });
-    const cookieStore = await cookies();
-    cookieStore.set("token", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 7,
-      path: "/",
-    });
+    await startSession(user);
 
     return NextResponse.json({
       user: {

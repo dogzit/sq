@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
+import { getJwtSecret } from "@/lib/jwt-secret";
 
-const secret = new TextEncoder().encode(
-  process.env.JWT_SECRET || "fallback-secret-dev-only"
-);
 
 const publicPaths = [
   "/login",
@@ -57,6 +55,8 @@ export default async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
+  // Read outside the try: a missing secret is a server fault, not a bad token.
+  const secret = getJwtSecret();
   try {
     const { payload } = await jwtVerify(token, secret);
     const headers = new Headers(request.headers);

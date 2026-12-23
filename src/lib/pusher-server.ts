@@ -1,4 +1,5 @@
 import Pusher from "pusher";
+import { keepAlive } from "@/lib/keep-alive";
 
 let _pusher: Pusher | null = null;
 
@@ -18,12 +19,11 @@ export function getPusherServer(): Pusher | null {
 }
 
 /** Fire-and-forget trigger. Safe to call without await. */
-export function pushTo(channel: string, event: string, payload: unknown): void {
+export function pushTo(channel: string | string[], event: string, payload: unknown): void {
   const p = getPusherServer();
-  if (!p) return;
-  p.trigger(channel, event, payload).catch(() => {
-    /* swallow — caller's DB write already succeeded, polling will catch up */
-  });
+  if (!p || channel.length === 0) return;
+  // On failure the caller's DB write already succeeded, so polling will catch up.
+  keepAlive(p.trigger(channel, event, payload));
 }
 
 export function userChannel(userId: string): string {

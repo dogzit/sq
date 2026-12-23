@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { isUniqueViolation } from "@/lib/db-errors";
+import { addReward } from "@/lib/economy";
+
+/** The author earns this for every correct answer to their question. */
+const CREATOR_COINS = 1;
 
 export async function POST(
   req: NextRequest,
@@ -10,10 +15,9 @@ export async function POST(
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
   const { id } = await params;
-  const body = await req.json();
-  const { selectedIndex } = body;
+  const { selectedIndex } = await req.json().catch(() => ({}));
 
-  if (typeof selectedIndex !== "number") {
+  if (!Number.isInteger(selectedIndex) || selectedIndex < 0 || selectedIndex > 3) {
     return NextResponse.json({ error: "Сонголт буруу байна" }, { status: 400 });
   }
 
@@ -38,11 +42,15 @@ export async function POST(
 
   const isCorrect = selectedIndex === question.correctIndex;
   const coinsEarned = isCorrect ? question.coinReward : 0;
-  const xpEarned = isCorrect ? question.xpReward : 0;
+  // MAGE players (in any lobby) learn faster: +25% XP
+  const isMage =
+    isCorrect &&
+    (await prisma.lobbyMember.count({ where: { userId: user.id, characterClass: "MAGE" } })) > 0;
+  const xpEarned = isCorrect ? Math.round(question.xpReward * (isMage ? 1.25 : 1)) : 0;
 
   try {
-    await prisma.$transaction([
-      prisma.userTriviaAnswer.create({
+    await prisma.$transaction(async (tx) => {
+      await tx.userTriviaAnswer.create({
         data: {
           userId: user.id,
           questionId: id,
@@ -51,19 +59,20 @@ export async function POST(
           coinsEarned,
           xpEarned,
         },
-      }),
-      ...(isCorrect
-        ? [
-            prisma.user.update({
-              where: { id: user.id },
-              data: { coins: { increment: coinsEarned }, xp: { increment: xpEarned } },
-            }),
-          ]
-        : []),
-    ]);
+      });
+      if (isCorrect) {
+        const rewards = [
+          { userId: user.id, amount: { xp: xpEarned, coins: coinsEarned } },
+          { userId: question.creatorId, amount: { xp: 0, coins: CREATOR_COINS } },
+        ];
+        // Always lock users in the same order, so two people answering each other cannot deadlock
+        rewards.sort((a, b) => (a.userId < b.userId ? -1 : 1));
+        for (const r of rewards) await addReward(tx, r.userId, r.amount);
+      }
+    });
   } catch (e) {
     // Unique (userId, questionId) → another concurrent answer landed first.
-    if (typeof e === "object" && e && "code" in e && (e as { code: string }).code === "P2002") {
+    if (isUniqueViolation(e)) {
       return NextResponse.json({ error: "Та энэ асуултанд хариулсан байна" }, { status: 409 });
     }
     throw e;

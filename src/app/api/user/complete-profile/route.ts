@@ -2,25 +2,25 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { checkAchievements } from "@/lib/achievements";
+import { completeProfileSchema } from "@/lib/validations";
 
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
-  const body = await req.json();
-  const { birthDate, phone, interests, bio } = body;
-
-  if (!birthDate || !Array.isArray(interests)) {
-    return NextResponse.json({ error: "Шаардлагатай талбарууд дутуу байна" }, { status: 400 });
+  const parsed = completeProfileSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
   }
+  const { birthDate, phone, interests, bio } = parsed.data;
 
   const updated = await prisma.user.update({
     where: { id: user.id },
     data: {
-      birthDate: new Date(birthDate),
-      phone: phone ?? null,
+      birthDate,
+      phone: phone || null,
       interests,
-      bio: bio ?? null,
+      bio: bio || null,
       isProfileComplete: true,
     },
     select: {

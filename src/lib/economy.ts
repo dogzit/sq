@@ -1,78 +1,37 @@
 import { prisma } from "@/lib/db";
-import { checkAchievements } from "@/lib/achievements";
+import { Prisma } from "@/generated/prisma/client";
+import { mongoliaDateKey, previousDateKey } from "@/lib/mongolia-time";
+import { calculateLevel } from "@/lib/utils";
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  LEVELING — Quadratic curve (RPG-style)
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+export { xpForLevel, calculateLevel, xpToNextLevel, levelProgress } from "@/lib/utils";
 
-/** Cumulative XP needed to reach a given level */
-export function xpForLevel(level: number): number {
-  if (level <= 1) return 0;
-  return 50 * (level - 1) * level;
-  // Level 2: 100, Level 3: 300, Level 5: 1000, Level 10: 4500, Level 20: 19000
-}
-
-/** Calculate level from total XP */
-export function calculateLevel(totalXp: number): number {
-  let level = 1;
-  while (xpForLevel(level + 1) <= totalXp) level++;
-  return level;
-}
-
-/** XP remaining to reach next level */
-export function xpToNextLevel(totalXp: number): number {
-  const currentLevel = calculateLevel(totalXp);
-  return xpForLevel(currentLevel + 1) - totalXp;
-}
-
-/** Progress fraction (0-1) within current level */
-export function levelProgress(totalXp: number): number {
-  const currentLevel = calculateLevel(totalXp);
-  const currentLevelXp = xpForLevel(currentLevel);
-  const nextLevelXp = xpForLevel(currentLevel + 1);
-  const range = nextLevelXp - currentLevelXp;
-  if (range <= 0) return 0;
-  return (totalXp - currentLevelXp) / range;
-}
+/** A Prisma client bound to an open transaction. */
+export type Tx = Prisma.TransactionClient;
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 //  STREAK — Consecutive days, resets on miss
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-function getMongoliaDate(date?: Date): string {
-  // Mongolia is UTC+8
-  const d = date || new Date();
-  const utc = d.getTime() + d.getTimezoneOffset() * 60000;
-  const mongolia = new Date(utc + 8 * 3600000);
-  return mongolia.toISOString().split("T")[0]; // "YYYY-MM-DD"
-}
-
-function getPreviousDay(dateStr: string): string {
-  const d = new Date(dateStr + "T00:00:00Z");
-  d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().split("T")[0];
-}
 
 /** Returns { newStreak, lastStreakDate } */
 export function updateStreak(currentStreak: number, lastStreakDate: Date | null): {
   newStreak: number;
   lastStreakDate: Date;
 } {
-  const today = getMongoliaDate();
+  const today = mongoliaDateKey();
   const todayDate = new Date(today + "T00:00:00Z");
 
   if (!lastStreakDate) {
     return { newStreak: 1, lastStreakDate: todayDate };
   }
 
-  const lastDate = getMongoliaDate(lastStreakDate);
+  const lastDate = mongoliaDateKey(lastStreakDate);
 
   if (lastDate === today) {
     // Already counted today — no change
     return { newStreak: currentStreak, lastStreakDate };
   }
 
-  if (lastDate === getPreviousDay(today)) {
+  if (lastDate === previousDateKey(today)) {
     // Yesterday — continue streak
     return { newStreak: currentStreak + 1, lastStreakDate: todayDate };
   }
@@ -120,25 +79,63 @@ const DIFFICULTY_COIN_BONUS: Record<string, number> = {
   LEGENDARY: 20,
 };
 
-/** Calculate coin reward from a quest */
-export function questCoinReward(baseXp: number, difficulty: string, multiplier: number): number {
+/**
+ * Coins paid for a quest. A quest with its own coin reward pays that amount;
+ * older quests without one fall back to a share of the XP plus a difficulty bonus.
+ */
+export function questCoinReward(
+  baseXp: number,
+  difficulty: string,
+  multiplier: number,
+  coinReward = 0,
+): number {
+  if (coinReward > 0) return Math.round(coinReward * multiplier);
   const bonus = DIFFICULTY_COIN_BONUS[difficulty] || 0;
   return Math.round(baseXp * 0.3 * multiplier) + bonus;
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  AWARD QUEST XP — Unified function
+//  REWARDS — every XP change goes through addReward so `level` stays correct
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/**
+ * Add (or, with negative numbers, remove) XP and coins, and store the matching level.
+ * Must run inside a transaction: the first update locks the row for the second.
+ */
+export async function addReward(
+  tx: Tx,
+  userId: string,
+  reward: { xp?: number; coins?: number },
+  extra: Prisma.UserUpdateInput = {},
+): Promise<{ xp: number; level: number; coins: number }> {
+  const user = await tx.user.update({
+    where: { id: userId },
+    data: {
+      ...extra,
+      xp: { increment: reward.xp ?? 0 },
+      coins: { increment: reward.coins ?? 0 },
+    },
+    select: { xp: true, level: true, coins: true },
+  });
+  const xp = Math.max(0, user.xp);
+  const level = calculateLevel(xp);
+  if (xp !== user.xp || level !== user.level) {
+    await tx.user.update({ where: { id: userId }, data: { xp, level } });
+  }
+  return { xp, level, coins: user.coins };
+}
 
 interface AwardQuestXPParams {
   userId: string;
-  questId: string;
-  questXpReward: number;
-  questDifficulty: string;
-  lobbyId?: string | null;
+  quest: {
+    xpReward: number;
+    coinReward: number;
+    difficulty: string;
+    lobbyId: string | null;
+    bonusClass: string | null;
+  };
   /** 1.0 for full, 0.4 for no-votes expired, 0.5 for partial expired */
   xpPercentage?: number;
-  isEmergencyQuest?: boolean;
 }
 
 interface AwardQuestXPResult {
@@ -148,97 +145,60 @@ interface AwardQuestXPResult {
   newStreak: number;
 }
 
-export async function awardQuestXP(params: AwardQuestXPParams): Promise<AwardQuestXPResult> {
-  const { userId, questId, questXpReward, questDifficulty, lobbyId, xpPercentage = 1.0, isEmergencyQuest = false } = params;
+/** Pay a completed quest. Runs inside the caller's transaction. */
+export async function awardQuestXP(tx: Tx, params: AwardQuestXPParams): Promise<AwardQuestXPResult> {
+  const { userId, quest, xpPercentage = 1.0 } = params;
+  const now = new Date();
 
-  // 1. Get user with current streak info
-  const user = await prisma.user.findUnique({
+  const user = await tx.user.findUnique({
     where: { id: userId },
-    select: { xp: true, streak: true, lastStreakDate: true },
+    select: { streak: true, lastStreakDate: true },
   });
   if (!user) throw new Error("User not found");
 
-  // 2. Gather active effects (time-based, NOT consumed)
+  // Active effects are time-based and are not consumed
   let multiplier = xpPercentage;
-
-  const effects = await prisma.activeEffect.findMany({
-    where: { targetId: userId, expiresAt: { gt: new Date() } },
+  const effects = await tx.activeEffect.findMany({
+    where: { targetId: userId, expiresAt: { gt: now } },
   });
-  for (const effect of effects) {
-    multiplier *= effect.multiplier;
-  }
+  for (const effect of effects) multiplier *= effect.multiplier;
 
-  // 3. Character class bonus (AI-аар тогтоосон bonusClass)
-  if (lobbyId) {
-    const member = await prisma.lobbyMember.findUnique({
-      where: { userId_lobbyId: { userId, lobbyId } },
+  // Character class bonus (AI-аар тогтоосон bonusClass)
+  if (quest.lobbyId && quest.bonusClass) {
+    const member = await tx.lobbyMember.findUnique({
+      where: { userId_lobbyId: { userId, lobbyId: quest.lobbyId } },
+      select: { characterClass: true },
     });
-    if (member) {
-      const quest = await prisma.quest.findUnique({
-        where: { id: questId },
-        select: { bonusClass: true },
-      });
-      if (quest?.bonusClass && quest.bonusClass === member.characterClass) {
-        multiplier *= 1.25;
-      }
-    }
+    if (member?.characterClass === quest.bonusClass) multiplier *= 1.25;
   }
 
-  // 4. Streak multiplier
-  const streakMult = streakMultiplier(user.streak);
-  multiplier *= streakMult;
+  multiplier *= streakMultiplier(user.streak);
 
-  // 5. Calculate rewards
-  const xpAwarded = Math.round(questXpReward * multiplier);
-  const coinsAwarded = questCoinReward(questXpReward, questDifficulty, multiplier);
-  const newXp = user.xp + xpAwarded;
-  const newLevel = calculateLevel(newXp);
-
-  // 6. Update streak
+  const xpAwarded = Math.round(quest.xpReward * multiplier);
+  const coinsAwarded = questCoinReward(quest.xpReward, quest.difficulty, multiplier, quest.coinReward);
   const { newStreak, lastStreakDate } = updateStreak(user.streak, user.lastStreakDate);
 
-  // 7. Extend location visibility (max of existing or now+1hr)
-  const oneHourFromNow = new Date(Date.now() + 60 * 60 * 1000);
-  const existingLocation = await prisma.userLocation.findUnique({
+  const { level: newLevel } = await addReward(
+    tx,
+    userId,
+    { xp: xpAwarded, coins: coinsAwarded },
+    { streak: newStreak, lastStreakDate },
+  );
+
+  if (quest.lobbyId) {
+    await tx.lobbyMember.updateMany({
+      where: { userId, lobbyId: quest.lobbyId },
+      data: { xpInLobby: { increment: xpAwarded } },
+    });
+  }
+
+  // Clear the fog of war for one hour. A new row has no real position, so it must not be shared.
+  const visibleUntil = new Date(now.getTime() + 60 * 60 * 1000);
+  await tx.userLocation.upsert({
     where: { userId },
-    select: { visibleUntil: true },
+    update: { visibleUntil },
+    create: { userId, latitude: 0, longitude: 0, sharing: false, visibleUntil },
   });
-  const newVisibleUntil = existingLocation?.visibleUntil && existingLocation.visibleUntil > oneHourFromNow
-    ? existingLocation.visibleUntil
-    : oneHourFromNow;
-
-  // 8. Execute all updates in a transaction
-  await prisma.$transaction([
-    prisma.user.update({
-      where: { id: userId },
-      data: {
-        xp: newXp,
-        coins: { increment: coinsAwarded },
-        level: newLevel,
-        streak: newStreak,
-        lastStreakDate,
-      },
-    }),
-    ...(lobbyId
-      ? [prisma.lobbyMember.updateMany({
-          where: { userId, lobbyId },
-          data: { xpInLobby: { increment: xpAwarded } },
-        })]
-      : []),
-    prisma.userLocation.upsert({
-      where: { userId },
-      update: { visibleUntil: newVisibleUntil },
-      create: { userId, latitude: 0, longitude: 0, visibleUntil: newVisibleUntil },
-    }),
-  ]);
-
-  // 9. Check achievements (non-blocking)
-  checkAchievements(userId, {
-    questCompleted: true,
-    isEmergencyQuest,
-    newLevel,
-    newStreak,
-  }).catch(() => {}); // don't block on achievement check
 
   return { xpAwarded, coinsAwarded, newLevel, newStreak };
 }

@@ -1,0 +1,44 @@
+import { z } from "zod";
+
+const whole = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
+const POSTGRES_INT_MAX = 2_147_483_647;
+const difficulty = z.enum(["EASY", "MEDIUM", "HARD", "LEGENDARY"]);
+
+/** `level` is not editable: it always follows XP. */
+export const adminUserUpdateSchema = z.object({
+  id: z.string().min(1),
+  xp: whole(0, 100_000_000).optional(),
+  coins: whole(-POSTGRES_INT_MAX, POSTGRES_INT_MAX).optional(),
+  streak: whole(0, 100_000).optional(),
+});
+
+export const adminQuestStatusSchema = z.object({
+  id: z.string().min(1),
+  status: z.enum(["ACTIVE", "COMPLETED", "EXPIRED"]),
+});
+
+export const adminQuestCreateSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  description: z.string().trim().min(1).max(1000),
+  xpReward: whole(1, 10_000).default(50),
+  coinReward: whole(0, 10_000).default(0),
+  difficulty: difficulty.default("MEDIUM"),
+  questType: z.enum(["DAILY", "EMERGENCY"]).default("DAILY"),
+  lobbyId: z.string().min(1, "Lobby сонгоно уу"),
+  bonusClass: z.enum(["TANK", "MAGE", "CLOWN", "NONE"]).nullish(),
+  expiresInHours: z.coerce.number().positive().max(24 * 90).default(24),
+});
+
+export const adminShopItemSchema = z
+  .object({
+    name: z.string().trim().min(1).max(60),
+    description: z.string().trim().min(1).max(300),
+    price: whole(1, 1_000_000),
+    itemType: z.enum(["TITLE", "BUFF", "DEBUFF", "XP_BOOST", "QUEST_REROLL", "AVATAR_FRAME"]),
+    value: z.string().trim().min(1).max(100),
+    iconEmoji: z.string().trim().max(16).optional(),
+  })
+  .refine(
+    (i) => !["BUFF", "DEBUFF", "XP_BOOST"].includes(i.itemType) || Number(i.value) > 0,
+    "Buff/Debuff-ийн value нь 0-ээс их тоо байх ёстой (жишээ нь 1.25)",
+  );

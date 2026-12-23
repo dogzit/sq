@@ -77,7 +77,7 @@ const themeScript = `
 (function(){
   try {
     var t = localStorage.getItem('theme');
-    if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+    if (t === 'dark' || ((!t || t === 'system') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
       document.documentElement.classList.add('dark');
     }
   } catch(e) {}
@@ -103,8 +103,9 @@ if ('serviceWorker' in navigator) {
         });
       });
     });
-    // When the active SW changes, reload once to load fresh bundles
-    var reloaded = false;
+    // When the active SW changes, reload once to load fresh bundles.
+    // Not on the first visit: there is no old bundle, and a reload would clear a half-filled form.
+    var reloaded = !navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', function() {
       if (reloaded) return;
       reloaded = true;

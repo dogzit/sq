@@ -134,7 +134,6 @@ export type DeleteTarget = {
 export type UserUpdatePayload = {
   xp: number;
   coins: number;
-  level: number;
   streak: number;
 };
 

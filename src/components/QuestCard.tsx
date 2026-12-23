@@ -125,6 +125,9 @@ export default function QuestCard({ quest }: { quest: any }) {
               <span className="pill bg-secondary text-muted-foreground">
                 {formatTimeLeft(quest.expiresAt)}
               </span>
+              {!quest.lobbyId && (
+                <span className="text-[10px] text-muted-foreground truncate">· 🌍 Нийтийн</span>
+              )}
               {quest.lobby?.name && (
                 <span className="text-[10px] text-muted-foreground truncate">
                   · 👥 {quest.lobby.name}

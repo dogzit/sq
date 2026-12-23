@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { canAccessQuest } from "@/lib/access";
 
 export async function GET(
   _request: Request,
@@ -22,9 +23,10 @@ export async function GET(
     },
   });
 
-  if (!quest) {
+  if (!quest || !(await canAccessQuest(user, quest))) {
     return NextResponse.json({ error: "Quest олдсонгүй" }, { status: 404 });
   }
 
-  return NextResponse.json({ quest });
+  const isOpen = quest.status === "ACTIVE" && quest.expiresAt > new Date();
+  return NextResponse.json({ quest: { ...quest, isOpen } });
 }

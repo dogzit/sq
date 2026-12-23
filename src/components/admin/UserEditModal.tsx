@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { AdminUser, UserUpdatePayload } from "@/lib/admin/types";
 import { fieldInput, fieldLabel } from "@/lib/admin/styles";
+import { calculateLevel } from "@/lib/utils";
 
 export default function UserEditModal({
   user,
@@ -15,7 +16,6 @@ export default function UserEditModal({
 }) {
   const [xp, setXp] = useState(String(user.xp));
   const [coins, setCoins] = useState(String(user.coins ?? 0));
-  const [level, setLevel] = useState(String(user.level));
   const [streak, setStreak] = useState(String(user.streak));
 
   return (
@@ -32,7 +32,7 @@ export default function UserEditModal({
 
         <div className="space-y-3">
           <div className="space-y-1">
-            <label className={fieldLabel}>XP</label>
+            <label className={fieldLabel}>XP (Level {calculateLevel(Number(xp) || 0)})</label>
             <input
               type="number"
               value={xp}
@@ -46,15 +46,6 @@ export default function UserEditModal({
               type="number"
               value={coins}
               onChange={(e) => setCoins(e.target.value)}
-              className={fieldInput}
-            />
-          </div>
-          <div className="space-y-1">
-            <label className={fieldLabel}>Level</label>
-            <input
-              type="number"
-              value={level}
-              onChange={(e) => setLevel(e.target.value)}
               className={fieldInput}
             />
           </div>
@@ -76,7 +67,6 @@ export default function UserEditModal({
               onSave(user.id, {
                 xp: Number(xp),
                 coins: Number(coins),
-                level: Number(level),
                 streak: Number(streak),
               })
             }

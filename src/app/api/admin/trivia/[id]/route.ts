@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/admin";
-import { calculateLevel } from "@/lib/economy";
+import { addReward } from "@/lib/economy";
 
 export async function PATCH(
   req: NextRequest,
@@ -15,8 +15,8 @@ export async function PATCH(
   }
 
   const { id } = await params;
-  const body = await req.json();
-  const { action, rejectReason } = body;
+  const body = await req.json().catch(() => null);
+  const { action, rejectReason } = body ?? {};
 
   if (action !== "APPROVE" && action !== "REJECT") {
     return NextResponse.json({ error: "action нь APPROVE/REJECT байх" }, { status: 400 });
@@ -33,25 +33,9 @@ export async function PATCH(
 
   const isApprove = action === "APPROVE";
 
-  let creatorReward: { xp: number; coins: number } | null = null;
-  if (isApprove) {
-    const creator = await prisma.user.findUnique({
-      where: { id: existing.creatorId },
-      select: { xp: true },
-    });
-    if (creator) {
-      const newXp = creator.xp + existing.xpReward;
-      await prisma.user.update({
-        where: { id: existing.creatorId },
-        data: {
-          xp: newXp,
-          coins: { increment: existing.coinReward },
-          level: calculateLevel(newXp),
-        },
-      });
-      creatorReward = { xp: existing.xpReward, coins: existing.coinReward };
-    }
-  }
+  const creatorReward = isApprove
+    ? { xp: existing.xpReward, coins: existing.coinReward }
+    : null;
 
   const notifBody = isApprove
     ? `"${existing.question.slice(0, 60)}…" асуулт нийтэд харагдах боллоо.${
@@ -59,25 +43,32 @@ export async function PATCH(
       }`
     : `"${existing.question.slice(0, 60)}…" асуулт татгалзагдсан${rejectReason ? `: ${rejectReason}` : "."}`;
 
-  await prisma.$transaction([
-    prisma.triviaQuestion.update({
-      where: { id },
+  const claimed = await prisma.$transaction(async (tx) => {
+    // Claim the question first. A second click matches nothing and pays nothing.
+    const claim = await tx.triviaQuestion.updateMany({
+      where: { id, status: "PENDING" },
       data: {
         status: isApprove ? "APPROVED" : "REJECTED",
         rejectReason: isApprove ? null : (typeof rejectReason === "string" ? rejectReason : null),
         reviewedAt: new Date(),
         reviewedById: user.id,
       },
-    }),
-    prisma.notification.create({
+    });
+    if (claim.count === 0) return false;
+    if (creatorReward) await addReward(tx, existing.creatorId, creatorReward);
+    await tx.notification.create({
       data: {
         userId: existing.creatorId,
         type: isApprove ? "TRIVIA_APPROVED" : "TRIVIA_REJECTED",
         title: isApprove ? "✅ Trivia батлагдлаа" : "❌ Trivia татгалзагдлаа",
         body: notifBody,
       },
-    }),
-  ]);
+    });
+    return true;
+  });
+  if (!claimed) {
+    return NextResponse.json({ error: "Аль хэдийн шийдэгдсэн байна" }, { status: 409 });
+  }
 
   return NextResponse.json({ success: true, action, creatorReward });
 }
@@ -93,6 +84,7 @@ export async function DELETE(
   }
 
   const { id } = await params;
-  await prisma.triviaQuestion.delete({ where: { id } });
+  const { count } = await prisma.triviaQuestion.deleteMany({ where: { id } });
+  if (count === 0) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
   return NextResponse.json({ success: true });
 }

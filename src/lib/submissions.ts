@@ -1,0 +1,170 @@
+import { prisma } from "@/lib/db";
+import { addReward, awardQuestXP, type Tx } from "@/lib/economy";
+import { checkAchievements } from "@/lib/achievements";
+import { createNotification } from "@/lib/notifications";
+import { keepAlive } from "@/lib/keep-alive";
+
+export const VOTE_WINDOW_MS = 3 * 60 * 60 * 1000;
+
+type Status = "PENDING" | "APPROVED" | "REJECTED";
+type Outcome = {
+  submissionId: string;
+  userId: string;
+  questId: string;
+  questType: string;
+  status: Status;
+  /** False when the submission already had this status. */
+  changed: boolean;
+  xpAwarded: number;
+  coinsAwarded: number;
+  newLevel?: number;
+  newStreak?: number;
+};
+
+/** Lock one submission until the transaction ends, so verdicts cannot race each other. */
+export async function lockSubmission(tx: Tx, id: string) {
+  await tx.$queryRaw`SELECT "id" FROM "QuestSubmission" WHERE "id" = ${id} FOR UPDATE`;
+  return tx.questSubmission.findUnique({ where: { id }, include: { quest: true } });
+}
+
+type Locked = NonNullable<Awaited<ReturnType<typeof lockSubmission>>>;
+
+/**
+ * Move a locked submission to a new status. Rewards follow the status:
+ * entering APPROVED pays them once, leaving APPROVED takes the same amount back.
+ */
+export async function applyVerdict(
+  tx: Tx,
+  sub: Locked,
+  status: Status,
+  opts: { xpPercentage?: number; vetoDeadline?: Date | null } = {},
+): Promise<Outcome> {
+  const base = {
+    submissionId: sub.id,
+    userId: sub.userId,
+    questId: sub.questId,
+    questType: sub.quest.questType,
+    status,
+  };
+  const deadline = opts.vetoDeadline === undefined ? {} : { vetoDeadline: opts.vetoDeadline };
+
+  if (sub.vetoStatus === status) {
+    if (opts.vetoDeadline !== undefined) {
+      await tx.questSubmission.update({ where: { id: sub.id }, data: deadline });
+    }
+    return { ...base, changed: false, xpAwarded: sub.xpAwarded, coinsAwarded: sub.coinsAwarded };
+  }
+
+  if (sub.vetoStatus === "APPROVED") await revertReward(tx, sub);
+
+  const award =
+    status === "APPROVED"
+      ? await awardQuestXP(tx, {
+          userId: sub.userId,
+          quest: sub.quest,
+          xpPercentage: opts.xpPercentage,
+        })
+      : null;
+  const paid = { xpAwarded: award?.xpAwarded ?? 0, coinsAwarded: award?.coinsAwarded ?? 0 };
+
+  await tx.questSubmission.update({
+    where: { id: sub.id },
+    data: { vetoStatus: status, ...paid, ...deadline },
+  });
+
+  return { ...base, changed: true, ...paid, newLevel: award?.newLevel, newStreak: award?.newStreak };
+}
+
+/** Take back what an approved submission paid. The streak stays as it is. */
+export async function revertReward(tx: Tx, sub: Locked): Promise<void> {
+  if (sub.xpAwarded === 0 && sub.coinsAwarded === 0) return;
+  await addReward(tx, sub.userId, { xp: -sub.xpAwarded, coins: -sub.coinsAwarded });
+  if (sub.quest.lobbyId) {
+    await tx.lobbyMember.updateMany({
+      where: { userId: sub.userId, lobbyId: sub.quest.lobbyId },
+      data: { xpInLobby: { decrement: sub.xpAwarded } },
+    });
+  }
+}
+
+/** Notifications and achievements for a finished verdict. Call after the transaction commits. */
+export function announceVerdict(outcome: Outcome): void {
+  if (!outcome.changed || outcome.status === "PENDING") return;
+  const { submissionId, questId, userId, xpAwarded, coinsAwarded } = outcome;
+
+  if (outcome.status === "REJECTED") {
+    keepAlive(
+      createNotification({
+        userId,
+        type: "submission_rejected",
+        title: "Submission татгалзагдлаа",
+        body: "Таны submission татгалзагдлаа",
+        metadata: { submissionId, questId },
+      }),
+    );
+    return;
+  }
+
+  keepAlive(
+    createNotification({
+      userId,
+      type: "submission_approved",
+      title: "Submission зөвшөөрөгдлөө!",
+      body: `+${xpAwarded} XP, +${coinsAwarded} coins авлаа`,
+      metadata: { submissionId, questId, xpAwarded, coinsAwarded },
+    }),
+  );
+  keepAlive(
+    checkAchievements(userId, {
+      questCompleted: true,
+      isEmergencyQuest: outcome.questType === "EMERGENCY",
+      newLevel: outcome.newLevel,
+      newStreak: outcome.newStreak,
+    }),
+  );
+}
+
+/** Share of the reward once the vote window closes without a majority. */
+export function expiredVotePercentage(approveCount: number, rejectCount: number): number {
+  if (approveCount + rejectCount === 0) return 0.4;
+  return rejectCount > approveCount ? 0 : 0.5;
+}
+
+/** Settle submissions whose vote window has closed. Safe to run at the same time as votes. */
+export async function resolveExpiredSubmissions(
+  scope: { questId?: string; userId?: string } = {},
+  limit = 25,
+): Promise<number> {
+  const due = await prisma.questSubmission.findMany({
+    where: { ...scope, vetoStatus: "PENDING", vetoDeadline: { lt: new Date() } },
+    select: { id: true },
+    orderBy: { vetoDeadline: "asc" },
+    take: limit,
+  });
+
+  let settled = 0;
+  for (const { id } of due) {
+    const outcome = await prisma.$transaction(async (tx) => {
+      const sub = await lockSubmission(tx, id);
+      if (!sub || sub.vetoStatus !== "PENDING") return null;
+      if (!sub.vetoDeadline || sub.vetoDeadline >= new Date()) return null;
+      const pct = expiredVotePercentage(sub.approveCount, sub.rejectCount);
+      return applyVerdict(tx, sub, pct === 0 ? "REJECTED" : "APPROVED", { xpPercentage: pct });
+    });
+    if (outcome) {
+      announceVerdict(outcome);
+      settled++;
+    }
+  }
+  return settled;
+}
+
+/** Status a submission has while its vote window is open. A tie at the threshold rejects. */
+export function statusFromVotes(
+  votes: { approveCount: number; rejectCount: number },
+  eligibleVoters: number,
+): Status {
+  const threshold = Math.ceil(Math.max(eligibleVoters, 1) / 2);
+  if (votes.approveCount + votes.rejectCount < threshold) return "PENDING";
+  return votes.approveCount > votes.rejectCount ? "APPROVED" : "REJECTED";
+}

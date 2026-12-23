@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { sendEmergencyQuestEmail } from "@/lib/email";
+import { joinLobby } from "@/lib/lobbies";
+import { createNotification } from "@/lib/notifications";
 import { z } from "zod";
 
 const inviteSchema = z.object({
   lobbyId: z.string().min(1),
-  username: z.string().min(1),
+  // The input shows "@username", so accept the @ as well
+  username: z.string().trim().transform((v) => v.replace(/^@/, "")).pipe(z.string().min(1)),
 });
 
 const respondSchema = z.object({
@@ -19,7 +21,7 @@ export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
   const parsed = inviteSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
 
@@ -45,7 +47,7 @@ export async function POST(request: Request) {
 
   // Check existing pending invite
   const existingInvite = await prisma.lobbyInvite.findFirst({
-    where: { receiverId: target.id, lobbyId, status: "PENDING" },
+    where: { receiverId: target.id, lobbyId, status: "PENDING", expiresAt: { gt: new Date() } },
   });
   if (existingInvite) return NextResponse.json({ error: "Урилга аль хэдийн илгээсэн байна" }, { status: 409 });
 
@@ -62,6 +64,14 @@ export async function POST(request: Request) {
     },
   });
 
+  createNotification({
+    userId: target.id,
+    type: "lobby_invite",
+    title: "📩 Lobby урилга",
+    body: `${user.displayName} таныг "${invite.lobby.name}" lobby-д урьлаа`,
+    metadata: { inviteId: invite.id, lobbyId },
+  }).catch(() => {});
+
   return NextResponse.json({ invite }, { status: 201 });
 }
 
@@ -70,7 +80,7 @@ export async function PUT(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
   const parsed = respondSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
 
@@ -78,7 +88,6 @@ export async function PUT(request: Request) {
 
   const invite = await prisma.lobbyInvite.findUnique({
     where: { id: inviteId },
-    include: { lobby: { include: { _count: { select: { members: true } } } } },
   });
 
   if (!invite || invite.receiverId !== user.id) {
@@ -99,15 +108,14 @@ export async function PUT(request: Request) {
     return NextResponse.json({ status: "declined" });
   }
 
-  // Accept
-  if (invite.lobby._count.members >= invite.lobby.maxMembers) {
+  // Accept (joinLobby also marks the invite as accepted)
+  const result = await joinLobby(user.id, invite.lobbyId);
+  if (result === "not-found") {
+    return NextResponse.json({ error: "Lobby олдсонгүй" }, { status: 404 });
+  }
+  if (result === "full") {
     return NextResponse.json({ error: "Lobby дүүрсэн байна" }, { status: 400 });
   }
-
-  await prisma.$transaction([
-    prisma.lobbyInvite.update({ where: { id: inviteId }, data: { status: "ACCEPTED" } }),
-    prisma.lobbyMember.create({ data: { userId: user.id, lobbyId: invite.lobbyId } }),
-  ]);
 
   return NextResponse.json({ status: "accepted", lobbyId: invite.lobbyId });
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { isUniqueViolation } from "@/lib/db-errors";
 import { profileUpdateSchema } from "@/lib/validations";
 
 export async function PUT(request: Request) {
@@ -36,8 +37,8 @@ export async function PUT(request: Request) {
       },
     });
     return NextResponse.json({ user: updated });
-  } catch (e: any) {
-    if (e.code === "P2002") {
+  } catch (e) {
+    if (isUniqueViolation(e)) {
       return NextResponse.json({ error: "Хэрэглэгчийн нэр бүртгэлтэй байна" }, { status: 409 });
     }
     throw e;

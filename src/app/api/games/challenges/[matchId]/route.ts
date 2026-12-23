@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { escrowBet } from "@/lib/games";
 import { createNotification } from "@/lib/notifications";
+import { pushToUser, pushToUsers } from "@/lib/realtime";
 
 // PATCH /api/games/challenges/:matchId  body: { action: "ACCEPT" | "DECLINE" }
 export async function PATCH(
@@ -36,6 +37,7 @@ export async function PATCH(
     if (flip.count === 0) {
       return NextResponse.json({ error: "Аль хэдийн шийдвэрлэгдсэн" }, { status: 409 });
     }
+    pushToUser(match.hostId, "match:changed", { matchId });
     createNotification({
       userId: match.hostId,
       type: "game_declined",
@@ -59,6 +61,9 @@ export async function PATCH(
       await escrowBet(tx, match.hostId, match.guestId, match.betAmount);
       return tx.gameMatch.findUnique({ where: { id: matchId } });
     });
+    // An open "waiting" page of the host reloads the match
+    pushToUser(match.hostId, "match:changed", { matchId });
+    pushToUsers([match.hostId, match.guestId], "coins:changed", {});
     createNotification({
       userId: match.hostId,
       type: "game_accepted",

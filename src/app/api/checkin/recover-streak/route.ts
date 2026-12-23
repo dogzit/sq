@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { mongoliaDateKey } from "@/lib/mongolia-time";
 
 const MAX_DAYS_MISSED = 3; // beyond this, no recovery
 const MAX_PRICE = 500;
 
 function getMongoliaDate(d = new Date()): Date {
-  const utc = d.getTime() + d.getTimezoneOffset() * 60000;
-  const mn = new Date(utc + 8 * 3600000);
-  return new Date(mn.toISOString().split("T")[0] + "T00:00:00Z");
+  return new Date(mongoliaDateKey(d) + "T00:00:00Z");
 }
 
 function daysBetween(later: Date, earlier: Date): number {

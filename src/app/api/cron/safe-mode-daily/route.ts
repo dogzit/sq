@@ -1,27 +1,26 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+import { isAdmin } from "@/lib/admin";
+import { isCronRequest } from "@/lib/cron-auth";
+import { addReward } from "@/lib/economy";
+import { mongoliaDateKey, mongoliaStartOfDay } from "@/lib/mongolia-time";
 import { SAFE_MODE_DAILY_XP } from "@/lib/safe-mode";
 
 // Vercel Cron-аас өдөр бүр (UTC+8 08:00) дуудна
 // Эсвэл админ ажиллуулна
 
 export async function GET(request: Request) {
-  const authHeader = request.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isCronRequest(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   return processSafeMode();
 }
 
-export async function POST(request: Request) {
-  const userId = request.headers.get("x-user-id");
-  if (!userId) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
-
-  const firstUser = await prisma.user.findFirst({
-    orderBy: { createdAt: "asc" },
-    select: { id: true },
-  });
-  if (firstUser?.id !== userId) {
+export async function POST() {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
+  if (!(await isAdmin(user.id))) {
     return NextResponse.json({ error: "Хандах эрхгүй байна" }, { status: 403 });
   }
   return processSafeMode();
@@ -29,8 +28,8 @@ export async function POST(request: Request) {
 
 async function processSafeMode() {
   const now = new Date();
-  const todayMidnight = new Date(now);
-  todayMidnight.setUTCHours(0, 0, 0, 0);
+  // Same form as economy.updateStreak stores: the Mongolian day at 00:00Z
+  const todayMidnight = new Date(`${mongoliaDateKey(now)}T00:00:00Z`);
 
   // ── 1. Expire-сэн SafeMode хэрэглэгчдийг унтрааx ──
   const expiredResult = await prisma.user.updateMany({
@@ -49,13 +48,7 @@ async function processSafeMode() {
       isSafeMode: true,
       safeModeExpires: { gt: now },
     },
-    select: {
-      id: true,
-      xp: true,
-      streak: true,
-      lastStreakDate: true,
-      safeModeExpires: true,
-    },
+    select: { id: true },
   });
 
   if (activeUsers.length === 0) {
@@ -69,17 +62,17 @@ async function processSafeMode() {
 
   // ── 3. Хэрэглэгч тус бүрд +10 XP, streak царцаах ──
   const ops = activeUsers.map((u) =>
-    prisma.$transaction([
-      prisma.user.update({
-        where: { id: u.id },
-        data: {
-          xp: { increment: SAFE_MODE_DAILY_XP },
-          // Streak-ийг өнөөдрийн огноогоор update хийж царцаана —
-          // дараа өдөр streak логик "ѳчигдөр" гэж үзнэ
-          lastStreakDate: todayMidnight,
-        },
-      }),
-      prisma.notification.create({
+    prisma.$transaction(async (tx) => {
+      // Claim today first, so running the job twice pays once
+      const claimed = await tx.notification.count({
+        where: { userId: u.id, type: "SAFE_MODE_DAILY_XP", createdAt: { gte: mongoliaStartOfDay(now) } },
+      });
+      if (claimed > 0) return false;
+
+      // Streak-ийг өнөөдрийн огноогоор update хийж царцаана —
+      // дараа өдөр streak логик "ѳчигдөр" гэж үзнэ
+      await addReward(tx, u.id, { xp: SAFE_MODE_DAILY_XP }, { lastStreakDate: todayMidnight });
+      await tx.notification.create({
         data: {
           userId: u.id,
           type: "SAFE_MODE_DAILY_XP",
@@ -87,19 +80,22 @@ async function processSafeMode() {
           body: `Safe Mode-д +${SAFE_MODE_DAILY_XP} XP олголоо. Streak тань хадгалагдсан.`,
           metadata: { xpAwarded: SAFE_MODE_DAILY_XP },
         },
-      }),
-    ])
+      });
+      return true;
+    }, { isolationLevel: "Serializable" })
   );
 
   // Зэрэгцээ ажиллуулна
-  await Promise.all(ops);
+  const settled = await Promise.allSettled(ops);
+  for (const r of settled) if (r.status === "rejected") console.error("Safe mode XP failed:", r.reason);
+  const paid = settled.filter((r) => r.status === "fulfilled" && r.value).length;
 
   return NextResponse.json({
     success: true,
     expired: expiredResult.count,
-    processed: activeUsers.length,
+    processed: paid,
     xpPerUser: SAFE_MODE_DAILY_XP,
-    totalXpAwarded: activeUsers.length * SAFE_MODE_DAILY_XP,
+    totalXpAwarded: paid * SAFE_MODE_DAILY_XP,
     processedAt: now.toISOString(),
   });
 }

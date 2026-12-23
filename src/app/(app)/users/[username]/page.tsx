@@ -19,7 +19,8 @@ interface ProfileData {
     level: number;
     streak: number;
     createdAt: string;
-    birthDate: string | null;
+    age: number | null;
+    isCamping: boolean;
     interests: string[];
     isProfileComplete: boolean;
     _count: { submissions: number; achievements: number };
@@ -35,17 +36,6 @@ interface ProfileData {
     createdAt: string;
     quest: { title: string };
   }>;
-}
-
-function calcAge(birthDate: string | null): number | null {
-  if (!birthDate) return null;
-  const b = new Date(birthDate);
-  if (isNaN(b.getTime())) return null;
-  const now = new Date();
-  let age = now.getFullYear() - b.getFullYear();
-  const m = now.getMonth() - b.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < b.getDate())) age--;
-  return age >= 0 ? age : null;
 }
 
 export default function PublicProfilePage() {
@@ -121,7 +111,7 @@ export default function PublicProfilePage() {
 
   async function unfriend() {
     if (!data?.friendship) return;
-    if (!confirm("Найзаас хасах уу?")) return;
+    if (data.friendship.status === "ACCEPTED" && !confirm("Найзаас хасах уу?")) return;
     setBusy(true);
     try {
       const res = await fetch(`/api/friendships/${data.friendship.id}`, { method: "DELETE" });
@@ -196,6 +186,9 @@ export default function PublicProfilePage() {
                 <div className="font-display text-xl font-bold">{user.displayName}</div>
                 <div className="text-xs text-muted-foreground">@{user.username}</div>
               </div>
+              {user.isCamping && (
+                <span className="pill bg-secondary text-muted-foreground text-xs">🏕️ Offline / Camping</span>
+              )}
               {user.bio && (
                 <p className="text-sm text-center text-muted-foreground max-w-[260px] line-clamp-3">
                   {user.bio}
@@ -290,18 +283,15 @@ export default function PublicProfilePage() {
         </AnimatedItem>
 
         {/* Profile details */}
-        {user.isProfileComplete && (user.interests?.length > 0 || user.birthDate) && (
+        {user.isProfileComplete && (user.interests?.length > 0 || user.age !== null) && (
           <AnimatedItem>
             <div className="game-card p-4 space-y-3">
-              {user.birthDate && (() => {
-                const age = calcAge(user.birthDate);
-                return age !== null ? (
-                  <div className="flex items-center gap-2 text-sm">
-                    <span className="text-base">🎂</span>
-                    <span className="text-muted-foreground">{age} нас</span>
-                  </div>
-                ) : null;
-              })()}
+              {user.age !== null && (
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="text-base">🎂</span>
+                  <span className="text-muted-foreground">{user.age} нас</span>
+                </div>
+              )}
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-base">📅</span>
                 <span className="text-muted-foreground">
