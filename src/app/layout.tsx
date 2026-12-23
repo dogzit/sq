@@ -68,6 +68,8 @@ const themeScript = `
     if (!t || t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
       document.documentElement.classList.add('dark');
     }
+    var a = localStorage.getItem('accent');
+    if (a) document.documentElement.dataset.accent = a;
   } catch(e) {}
 })();
 `;

@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { appBaseUrl } from "@/lib/app-url";
 
 let _transporter: nodemailer.Transporter | null = null;
 
@@ -63,16 +64,6 @@ export async function sendNotificationEmail(params: {
       <p style="margin:0;color:#D6D2E6;font-size:16px;line-height:1.55;">${escape(params.body)}</p>
       ${url ? button(url, "Нээх") : ""}`),
   });
-}
-
-/** Public address of this site for links in emails, or null when none is configured. */
-function appBaseUrl(): string | null {
-  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  const base =
-    process.env.NEXT_PUBLIC_APP_URL ||
-    (vercel ? `https://${vercel}` : null) ||
-    process.env.NEXTAUTH_URL;
-  return base ? base.replace(/\/+$/, "") : null;
 }
 
 function escape(s: string): string {

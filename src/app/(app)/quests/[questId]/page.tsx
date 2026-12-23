@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import TopBar from "@/components/TopBar";
 import { motion } from "framer-motion";
-import { Camera, Check, Clock, Coins, Dices, Hourglass, ImagePlus, Pencil, Send, Timer, Trash2, Users, Globe, X, Zap } from "lucide-react";
+import { Camera, Check, Clock, Coins, Dices, Hourglass, ImagePlus, Pencil, Send, Sparkles, Timer, Trash2, Users, Globe, X, Zap } from "lucide-react";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
 import PillarIcon from "@/components/PillarIcon";
 import { Difficulty, formatTimeLeft, splitLeadingEmoji } from "@/components/QuestCard";
@@ -27,6 +27,7 @@ interface Quest {
   difficulty: string;
   expiresAt: string;
   lobbyId: string | null;
+  forUserId: string | null;
   coinReward: number;
   bonusClass: "TANK" | "MAGE" | "CLOWN" | null;
   pillar: string | null;
@@ -279,7 +280,7 @@ export default function QuestDetailPage() {
       if (data.pending) {
         toast.success("Илгээлээ! Одоо найзууд чинь батална.");
       } else {
-        toast.success(`Quest биелэгдлээ! +${data.submission.xpAwarded} XP`);
+        toast.success(quest?.forUserId ? "Хийчихлээ! Энэ мөч чинийх" : `Quest биелэгдлээ! +${data.submission.xpAwarded} XP`);
       }
       loadSubmissions();
     } catch (e) {
@@ -531,7 +532,7 @@ export default function QuestDetailPage() {
             <h2 className="mt-3 font-display text-[1.65rem] font-extrabold leading-[1.1] [text-wrap:balance]">{rest || quest.title}</h2>
             <p className="mt-2.5 max-w-prose text-base font-medium leading-snug">{quest.description}</p>
             <div className="relative mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 font-display text-sm font-bold tnum">
-              <span className="inline-flex items-center gap-1"><Zap size={17} fill="currentColor" aria-hidden="true" /> {quest.xpReward} XP</span>
+              {!quest.forUserId && <span className="inline-flex items-center gap-1"><Zap size={17} fill="currentColor" aria-hidden="true" /> {quest.xpReward} XP</span>}
               {quest.coinReward > 0 && (
                 <span className="inline-flex items-center gap-1"><Coins size={17} aria-hidden="true" /> {quest.coinReward}</span>
               )}
@@ -542,8 +543,8 @@ export default function QuestDetailPage() {
             </div>
             <p className="relative mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-semibold">
               <span className="inline-flex items-center gap-1">
-                {quest.lobbyId ? <Users size={15} aria-hidden="true" /> : <Globe size={15} aria-hidden="true" />}
-                {quest.lobbyId ? "Багийн quest" : "Нийтийн quest"}
+                {quest.forUserId ? <Sparkles size={15} aria-hidden="true" /> : quest.lobbyId ? <Users size={15} aria-hidden="true" /> : <Globe size={15} aria-hidden="true" />}
+                {quest.forUserId ? "Зөвхөн чамд. XP байхгүй, дурсамж үлдэнэ" : quest.lobbyId ? "Багийн quest" : "Нийтийн quest"}
               </span>
               {quest.bonusClass && <span>{CLASS_INFO[quest.bonusClass].emoji} {CLASS_INFO[quest.bonusClass].mn} бол XP +25%</span>}
             </p>

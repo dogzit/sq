@@ -1,3 +1,4 @@
+import AccentGuard from "@/components/AccentGuard";
 import BottomNav from "@/components/BottomNav";
 import InstallPrompt from "@/components/InstallPrompt";
 import ProfileCompleteModal from "@/components/ProfileCompleteModal";
@@ -13,6 +14,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <ProfileCompleteModal />
       <BirthdayPopup />
       <RealtimeProvider />
+      <AccentGuard />
     </div>
   );
 }

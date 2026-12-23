@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Clock, Globe, Hourglass, Timer, Users, X, Zap } from "lucide-react";
+import { Check, Clock, Globe, Hourglass, Sparkles, Timer, Users, X, Zap } from "lucide-react";
 import PillarIcon from "@/components/PillarIcon";
 import { DIFFICULTY_BOLTS, DIFFICULTY_MN, PILLAR_INFO, pillarOf } from "@/lib/pillars";
 
@@ -81,7 +81,7 @@ export default function QuestCard({ quest }: { quest: any }) {
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
               <h3 className="text-[15px] font-bold leading-snug">{rest || quest.title}</h3>
-              <span className="pillar-text flex-shrink-0 font-display text-sm font-bold tnum">+{quest.xpReward}</span>
+              {!quest.forUserId && <span className="pillar-text flex-shrink-0 font-display text-sm font-bold tnum">+{quest.xpReward}</span>}
             </div>
             <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">{quest.description}</p>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-muted-foreground">
@@ -98,8 +98,8 @@ export default function QuestCard({ quest }: { quest: any }) {
                 <Clock size={13} aria-hidden="true" /> {formatTimeLeft(quest.expiresAt)}
               </span>
               {quest.lobby !== undefined && <span className="inline-flex min-w-0 items-center gap-1">
-                {quest.lobby?.name ? <Users size={13} aria-hidden="true" /> : <Globe size={13} aria-hidden="true" />}
-                <span className="max-w-32 truncate">{quest.lobby?.name ?? "Нийтийн"}</span>
+                {quest.forUserId ? <Sparkles size={13} aria-hidden="true" /> : quest.lobby?.name ? <Users size={13} aria-hidden="true" /> : <Globe size={13} aria-hidden="true" />}
+                <span className="max-w-32 truncate">{quest.forUserId ? "Зөвхөн чамд" : quest.lobby?.name ?? "Нийтийн"}</span>
               </span>}
             </div>
             {(status || votesToCast > 0 || quest.questType === "EMERGENCY") && (

@@ -4,6 +4,7 @@ import { deleteUser } from "@/lib/admin-delete";
 import { getCurrentUser, verifyPassword } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { keepAlive } from "@/lib/keep-alive";
+import { isActive } from "@/lib/plus";
 import { rateLimit } from "@/lib/rate-limit";
 import { deleteMedia, listUserMedia } from "@/lib/user-media";
 
@@ -18,7 +19,7 @@ export async function GET() {
   });
 
   return NextResponse.json({
-    user: { ...user, unclaimedAchievements },
+    user: { ...user, plusActive: isActive(user.plusUntil), unclaimedAchievements },
   });
 }
 

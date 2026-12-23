@@ -222,3 +222,16 @@ export function useWeather() {
   const { data } = useSWR("/api/weather", fetcher, { ...defaultConfig, dedupingInterval: 900_000, revalidateIfStale: false });
   return { weather: (data?.weather ?? null) as DayWeather | null, occasion: (data?.occasion ?? null) as string | null };
 }
+
+export interface PlusInfo {
+  paymentsOn: boolean;
+  plus: { active: boolean; until: string | null };
+  personal: { left: boolean; nextAt: string; quest: any | null };
+  lobbies: { id: string; name: string; canManage: boolean; active: boolean; until: string | null; questTheme: string | null; bossLook: string | null }[];
+}
+
+/** Plus, the personal quest and the party choices. */
+export function usePlus() {
+  const { data, error, isLoading, mutate } = useSWR<PlusInfo>("/api/plus", fetcher, defaultConfig);
+  return { info: data, isLoading, isError: error, mutate };
+}

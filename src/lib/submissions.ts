@@ -14,6 +14,7 @@ type Outcome = {
   questId: string;
   questType: string;
   lobbyId: string | null;
+  personal: boolean;
   /** Base XP of the quest, which is also the damage it does to the lobby's boss. */
   questXp: number;
   status: Status;
@@ -49,6 +50,7 @@ export async function applyVerdict(
     questId: sub.questId,
     questType: sub.quest.questType,
     lobbyId: sub.quest.lobbyId,
+    personal: !!sub.quest.forUserId,
     questXp: sub.quest.xpReward,
     status,
   };
@@ -118,7 +120,9 @@ export function announceVerdict(outcome: Outcome): void {
       title: "Quest батлагдлаа!",
       body: lobbyId
         ? `Boss-д ${outcome.questXp} цохилт өглөө. +${xpAwarded} XP, +${coinsAwarded} coin`
-        : `+${xpAwarded} XP, +${coinsAwarded} coin`,
+        : outcome.personal
+          ? "Энэ чинийх байлаа. Маргааш ч бас нэгийг хий"
+          : `+${xpAwarded} XP, +${coinsAwarded} coin`,
       metadata: {
         submissionId,
         questId,

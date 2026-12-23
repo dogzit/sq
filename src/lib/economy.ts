@@ -133,6 +133,7 @@ interface AwardQuestXPParams {
     difficulty: string;
     lobbyId: string | null;
     bonusClass: string | null;
+    forUserId?: string | null;
   };
   /** 1.0 for full, 0.4 for no-votes expired, 0.5 for partial expired */
   xpPercentage?: number;
@@ -174,8 +175,10 @@ export async function awardQuestXP(tx: Tx, params: AwardQuestXPParams): Promise<
 
   multiplier *= streakMultiplier(user.streak);
 
-  const xpAwarded = Math.round(quest.xpReward * multiplier);
-  const coinsAwarded = questCoinReward(quest.xpReward, quest.difficulty, multiplier, quest.coinReward);
+  // A personal quest pays nothing: more of them come with Plus, and money must not buy XP
+  const personal = !!quest.forUserId;
+  const xpAwarded = personal ? 0 : Math.round(quest.xpReward * multiplier);
+  const coinsAwarded = personal ? 0 : questCoinReward(quest.xpReward, quest.difficulty, multiplier, quest.coinReward);
   const { newStreak, lastStreakDate } = updateStreak(user.streak, user.lastStreakDate);
 
   const { level: newLevel } = await addReward(

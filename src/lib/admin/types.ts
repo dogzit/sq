@@ -71,6 +71,7 @@ export type AdminUser = {
   streak: number;
   createdAt: string;
   emailVerified: string | null;
+  plusUntil: string | null;
 };
 
 export type AdminQuest = {
@@ -112,6 +113,7 @@ export type AdminLobby = {
   name: string;
   code: string;
   isActive: boolean;
+  passUntil: string | null;
   owner: { displayName: string; username: string };
   _count: { members: number; quests: number };
 };

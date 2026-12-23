@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Camera, ChevronRight, CircleHelp, History, Images, LogOut, Medal, PencilLine, Play, Tent, Trophy, Users } from "lucide-react";
+import { Camera, ChevronRight, CircleHelp, History, Images, LogOut, Medal, PencilLine, Play, Sparkles, Tent, Trophy, Users } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Sheet from "@/components/Sheet";
 import PlayerCard, { PillarMix } from "@/components/PlayerCard";
@@ -26,6 +26,7 @@ interface FriendshipRow {
 type SuggestedUser = Person & { friendship: FriendshipState };
 
 const LINKS = [
+  { href: "/plus", label: "Plus ба багийн пасс", icon: Sparkles },
   { href: "/achievements", label: "Цол, шагнал", icon: Medal },
   { href: "/leaderboard", label: "Чансаа", icon: Trophy },
   { href: "/feed", label: "Найзуудын долоо хоног", icon: Users },

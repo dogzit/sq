@@ -156,6 +156,9 @@ model Lobby {
   quests     Quest[]
   /// Party Pass is active until this moment. Null = never bought.
   passUntil  DateTime?
+  /// Party Pass choices, keys from src/lib/plans.ts
+  questTheme String?
+  bossLook   String?
   bossClaims BossClaim[]
   payments   Payment[]
 

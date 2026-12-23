@@ -11,6 +11,7 @@ import {
 } from "@/lib/admin-schemas";
 import { isNotFound, isUniqueViolation } from "@/lib/db-errors";
 import { calculateLevel } from "@/lib/economy";
+import { grant } from "@/lib/plus";
 
 /** First problem of a failed parse as a 400 answer. */
 function invalid(error: { issues: { message: string; path: PropertyKey[] }[] }) {
@@ -57,7 +58,7 @@ export async function GET() {
   const recentUsers = await prisma.user.findMany({
     take: 50,
     orderBy: { createdAt: "desc" },
-    select: { id: true, username: true, displayName: true, email: true, xp: true, coins: true, level: true, streak: true, createdAt: true, emailVerified: true },
+    select: { id: true, username: true, displayName: true, email: true, xp: true, coins: true, level: true, streak: true, createdAt: true, emailVerified: true, plusUntil: true },
   });
 
   const activeQuests = await prisma.quest.findMany({
@@ -222,6 +223,12 @@ export async function PUT(request: Request) {
         const { id, status } = parsed.data;
         const updated = await prisma.quest.update({ where: { id }, data: { status } });
         return NextResponse.json({ updated });
+      }
+      case "PLUS_30":
+      case "PARTY_PASS_30": {
+        if (typeof body.id !== "string") return NextResponse.json({ error: "id шаардлагатай" }, { status: 400 });
+        await prisma.$transaction((tx) => grant(tx, type, { userId: body.id, lobbyId: body.id }));
+        return NextResponse.json({ granted: true });
       }
       case "shopItem": {
         if (typeof body.id !== "string") {

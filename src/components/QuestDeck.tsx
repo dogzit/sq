@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "framer-motion";
-import { Check, Coins, Shuffle, Timer, Zap } from "lucide-react";
+import { Check, Coins, Shuffle, Sparkles, Timer, Zap } from "lucide-react";
 import PillarIcon from "@/components/PillarIcon";
 import { Difficulty, splitLeadingEmoji } from "@/components/QuestCard";
 import { buzz } from "@/lib/haptics";
@@ -31,12 +31,20 @@ export function QuestFace({ quest, lang = "mn" }: { quest: any; lang?: "mn" | "e
       <h3 className="mt-4 font-display text-[1.3rem] font-extrabold leading-[1.15] [text-wrap:balance]">{rest || quest.title}</h3>
       <p className="mt-2 line-clamp-4 text-[15px] font-medium leading-snug">{quest.description}</p>
       <div className="mt-auto flex items-center gap-4 pt-3 font-display text-[13px] font-bold tnum">
-        <span className="inline-flex items-center gap-1">
-          <Zap size={16} fill="currentColor" aria-hidden="true" /> {quest.xpReward} XP
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <Coins size={16} aria-hidden="true" /> {quest.coinReward}
-        </span>
+        {quest.forUserId ? (
+          <span className="inline-flex items-center gap-1">
+            <Sparkles size={16} aria-hidden="true" /> Зөвхөн чамд
+          </span>
+        ) : (
+          <>
+            <span className="inline-flex items-center gap-1">
+              <Zap size={16} fill="currentColor" aria-hidden="true" /> {quest.xpReward} XP
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Coins size={16} aria-hidden="true" /> {quest.coinReward}
+            </span>
+          </>
+        )}
         <span className="inline-flex items-center gap-1">
           <Timer size={16} aria-hidden="true" /> {quest.minutes ?? 20} {lang === "en" ? "min" : "мин"}
         </span>

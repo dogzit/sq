@@ -86,6 +86,7 @@ export async function getCurrentUser() {
       isSafeMode: true,
       safeModeExpires: true,
       isAdmin: true,
+      plusUntil: true,
       equippedFrameValue: true,
       sessionVersion: true,
     },

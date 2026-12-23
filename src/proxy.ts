@@ -16,6 +16,8 @@ const publicPaths = [
   "/api/auth/otp",
   "/api/auth/forgot-password",
   "/api/auth/reset-password",
+  // QPay has no session. The route checks every payment with QPay itself.
+  "/api/payments/callback",
 ];
 
 // Static file extensions that should never go through proxy

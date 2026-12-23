@@ -4,6 +4,7 @@ import { GoogleGenerativeAI, SchemaType, type Schema } from "@google/generative-
 import { z } from "zod";
 import { PILLARS, PILLAR_INFO, type Pillar } from "@/lib/pillars";
 import { describeDay, getDayContext, type DayContext } from "@/lib/quest-context";
+import { MOODS, QUEST_THEMES, type Mood, type QuestTheme } from "@/lib/plans";
 import { pickFromPool, QUEST_POOL } from "@/lib/quest-pool";
 
 export type DifficultyType = "EASY" | "MEDIUM" | "HARD" | "LEGENDARY";
@@ -28,6 +29,11 @@ export interface QuestBrief {
   /** Titles from the last days, so the AI does not repeat itself. */
   recentTitles?: string[];
   interests?: string[];
+  /** Theme the party picked for its daily quests. */
+  theme?: QuestTheme;
+  /** Personal quest only: how the person feels, and how long they have. */
+  mood?: Mood;
+  maxMinutes?: number;
   ctx?: DayContext;
 }
 
@@ -78,6 +84,9 @@ function buildRequest(count: number, brief: QuestBrief, ctx: DayContext): string
     personal ? "Нэг хүний хувийн quest." : `Баг: ${brief.members} хүн.`,
     brief.classes?.length ? `Багийн class: ${brief.classes.join(", ")}.` : null,
     brief.interests?.length ? `Сонирхол: ${brief.interests.slice(0, 8).join(", ")}.` : null,
+    brief.mood ? MOODS[brief.mood].brief : null,
+    brief.maxMinutes ? `Хамгийн ихдээ ${brief.maxMinutes} минут зав байна. minutes үүнээс хэтрэхгүй.` : null,
+    brief.theme ? `Багийн сонгосон сэдэв: ${QUEST_THEMES[brief.theme].brief} Quest-ийн тал орчим нь энэ сэдэвтэй байна.` : null,
     brief.recentTitles?.length
       ? `Сүүлийн үеийн quest (эдэнтэй төстэй зүйл бүү гарга): ${brief.recentTitles.slice(0, 40).join("; ")}.`
       : null,
@@ -85,8 +94,12 @@ function buildRequest(count: number, brief: QuestBrief, ctx: DayContext): string
     `Яг ${count} quest зохио. Бүгд өөр чиглэлтэй байна${count > PILLARS.length ? " (чиглэл давтагдаж болно)" : ""}.`,
     count >= 5 && !personal
       ? "Хүндрэл: 2 EASY, 1-2 MEDIUM, 1 HARD, 1 LEGENDARY. LEGENDARY нь баг хамтдаа хийх том үйл явдал байна."
-      : "Хүндрэл нь янз бүр байна.",
-    "Дор хаяж нэг нь тухайн өдрийн цаг агаар, гараг эсвэл баяртай шууд холбоотой байна.",
+      : personal
+        ? "Ганцаараа эхлүүлж болох, бэлтгэл шаардахгүй байна. EASY эсвэл MEDIUM."
+        : "Хүндрэл нь янз бүр байна.",
+    personal
+      ? "Өнөөдрийн цаг агаар, гарагт тохирсон байна."
+      : "Дор хаяж нэг нь тухайн өдрийн цаг агаар, гараг эсвэл баяртай шууд холбоотой байна.",
   ];
   return lines.filter((l) => l !== null).join("\n");
 }
@@ -218,7 +231,9 @@ export async function generateQuests(count: number, brief: QuestBrief): Promise<
   ].filter((w) => w !== null);
   for (const ask of writers) {
     try {
-      good = keepGood(await ask(prompt), ctx, recent).slice(0, count);
+      good = keepGood(await ask(prompt), ctx, recent)
+        .filter((q) => !brief.maxMinutes || q.minutes <= brief.maxMinutes)
+        .slice(0, count);
       if (good.length > 0) break;
     } catch (err) {
       console.error("AI quest writer failed:", err instanceof Error ? err.message : err);
@@ -234,7 +249,9 @@ export async function generateQuests(count: number, brief: QuestBrief): Promise<
         harsh: ctx.harsh,
         winter: ctx.season === "өвөл",
         avoid: [...recent, ...good.map((q) => q.title)],
-        pillars: open.length >= missing ? open : undefined,
+        pillars: brief.mood ? [...MOODS[brief.mood].pillars] : open.length >= missing ? open : undefined,
+        solo: brief.members <= 1,
+        maxMinutes: brief.maxMinutes,
       }),
     );
   }

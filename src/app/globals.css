@@ -37,6 +37,7 @@
   --volt: #C8FF3D;
   --volt-edge: #86B514;
   --volt-ink: #4B7300;
+  --lime-ink: #4B7300;
   --neon-blue: #3DD9FF;
   --neon-blue-ink: #006E8C;
   --neon-gold: #FFC83D;
@@ -97,6 +98,7 @@
   --ring: #C8FF3D;
 
   --volt-ink: var(--volt);
+  --lime-ink: #C8FF3D;
   --neon-blue-ink: var(--neon-blue);
   --neon-gold-ink: var(--neon-gold);
   --neon-green-ink: var(--neon-green);
@@ -227,6 +229,13 @@ input, textarea, [contenteditable] {
    BROWSER SURFACES
    ═══════════════════════════════════════════ */
 
+/* App colours for Plus members. The pillars and the boss keep their own colours. */
+:root[data-accent="pink"]   { --volt: #FF7AB2; --volt-edge: #B93D74; --volt-ink: #A8195A; --ring: #FF7AB2; }
+:root[data-accent="cyan"]   { --volt: #5BE1FF; --volt-edge: #1D94B0; --volt-ink: #00647C; --ring: #5BE1FF; }
+:root[data-accent="gold"]   { --volt: #FFC83D; --volt-edge: #B98610; --volt-ink: #7A5600; --ring: #FFC83D; }
+:root[data-accent="violet"] { --volt: #B79CFF; --volt-edge: #7657C9; --volt-ink: #5B35BE; --ring: #B79CFF; }
+:root.dark[data-accent] { --volt-ink: var(--volt); }
+
 ::selection { background: var(--volt); color: var(--ink); }
 input, textarea { caret-color: var(--volt-ink); }
 input[type="range"] { accent-color: var(--volt); }
@@ -341,7 +350,7 @@ input[type="range"] { accent-color: var(--volt); }
   .btn-game-outline:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
   /* Pillar tint: set data-pillar on any element, then use --pillar and --pillar-ink */
-  [data-pillar="MOVE"]    { --pillar: var(--volt);        --pillar-ink: var(--volt-ink); }
+  [data-pillar="MOVE"]    { --pillar: #C8FF3D;            --pillar-ink: var(--lime-ink); }
   [data-pillar="CREATE"]  { --pillar: var(--neon-pink);   --pillar-ink: var(--neon-pink-ink); }
   [data-pillar="CONNECT"] { --pillar: var(--neon-blue);   --pillar-ink: var(--neon-blue-ink); }
   [data-pillar="KIND"]    { --pillar: var(--neon-gold);   --pillar-ink: var(--neon-gold-ink); }

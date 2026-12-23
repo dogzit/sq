@@ -31,6 +31,14 @@ export default function AdminUsersPage() {
     }
   }
 
+  async function grantPlus(id: string) {
+    const res = await adminMutate("PUT", { type: "PLUS_30", id }).catch(() => null);
+    if (!res?.ok) return void toast.error("Болсонгүй. Дахин оролдоно уу");
+    toast.success("Plus 30 хоног нэмлээ");
+    setEditingUser(null);
+    reload();
+  }
+
   return (
     <>
       {editingUser && (
@@ -38,6 +46,7 @@ export default function AdminUsersPage() {
           user={editingUser}
           onClose={() => setEditingUser(null)}
           onSave={handleUpdateUser}
+          onGrantPlus={grantPlus}
         />
       )}
 

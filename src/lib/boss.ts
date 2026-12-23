@@ -2,6 +2,8 @@ import { prisma } from "@/lib/db";
 import { bossOfWeek } from "@/lib/bosses";
 import { addReward } from "@/lib/economy";
 import { notifyLobbyMembers } from "@/lib/notifications";
+import { dressBoss } from "@/lib/plans";
+import { isActive } from "@/lib/plus";
 import { mongoliaWeekKey, weekBounds } from "@/lib/mongolia-time";
 
 const HP_PER_MEMBER = 300;
@@ -25,6 +27,8 @@ export async function getBoss(lobbyId: string, userId: string, now = new Date())
       select: {
         id: true,
         name: true,
+        passUntil: true,
+        bossLook: true,
         members: {
           select: {
             userId: true,
@@ -56,7 +60,7 @@ export async function getBoss(lobbyId: string, userId: string, now = new Date())
   const defeated = damage >= maxHp;
   return {
     lobby: { id: lobby.id, name: lobby.name },
-    boss: bossOfWeek(week),
+    boss: dressBoss(bossOfWeek(week), isActive(lobby.passUntil) ? lobby.bossLook : null),
     week,
     endsAt: end,
     maxHp,
@@ -79,7 +83,8 @@ export type BossState = NonNullable<Awaited<ReturnType<typeof getBoss>>>;
 export async function announceBossDefeat(lobbyId: string, damage: number): Promise<void> {
   const week = mongoliaWeekKey();
   const { start, end } = weekBounds(week);
-  const [members, hits] = await Promise.all([
+  const [lobby, members, hits] = await Promise.all([
+    prisma.lobby.findUnique({ where: { id: lobbyId }, select: { passUntil: true, bossLook: true } }),
     prisma.lobbyMember.count({ where: { lobbyId } }),
     prisma.questSubmission.findMany({
       where: { vetoStatus: "APPROVED", createdAt: { gte: start, lt: end }, quest: { lobbyId } },
@@ -89,10 +94,11 @@ export async function announceBossDefeat(lobbyId: string, damage: number): Promi
   const total = hits.reduce((sum, h) => sum + h.quest.xpReward, 0);
   const maxHp = bossMaxHp(members);
   if (total < maxHp || total - damage >= maxHp) return;
+  const boss = dressBoss(bossOfWeek(week), lobby && isActive(lobby.passUntil) ? lobby.bossLook : null);
   await notifyLobbyMembers({
     lobbyId,
     type: "boss_defeated",
-    title: `${bossOfWeek(week).name} уналаа!`,
+    title: `${boss.name} уналаа!`,
     body: "Баг чинь энэ долоо хоногийн boss-ыг яллаа. Шагналаа аваарай",
     metadata: { lobbyId, week },
   });

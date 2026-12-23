@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   const finalExtraMediaUrls = mediaType === "VIDEO" ? [] : extraMediaUrls;
 
   const quest = await prisma.quest.findUnique({ where: { id: questId } });
-  if (!quest || quest.status !== "ACTIVE") {
+  if (!quest || quest.status !== "ACTIVE" || (quest.forUserId && quest.forUserId !== user.id)) {
     return NextResponse.json({ error: "Quest олдсонгүй эсвэл идэвхгүй" }, { status: 404 });
   }
   if (quest.lobbyId && !(await isLobbyMember(user.id, quest.lobbyId))) {

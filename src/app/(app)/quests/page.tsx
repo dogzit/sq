@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronRight, PenLine } from "lucide-react";
+import { ChevronRight, PenLine, Sparkles } from "lucide-react";
 import PillarIcon from "@/components/PillarIcon";
 import QuestCard, { questRank, sortQuestsByDoneLast } from "@/components/QuestCard";
 import { SkeletonList } from "@/components/Skeleton";
@@ -37,6 +37,14 @@ export default function QuestsPage() {
       />
 
       <div className="mx-auto max-w-2xl px-4 py-4">
+        <Link href="/quests/for-me" className="press mb-4 flex items-center gap-4 rounded-3xl bg-volt p-4 text-ink">
+          <Sparkles size={32} className="flex-shrink-0" aria-hidden="true" />
+          <span className="flex-1">
+            <span className="block font-display text-lg font-extrabold leading-tight">Яг одоо юу хийх вэ?</span>
+            <span className="block text-sm font-medium">Чамд зориулж нэгийг зохиоё</span>
+          </span>
+          <ChevronRight size={22} aria-hidden="true" />
+        </Link>
         <div role="group" aria-label="Чиглэлээр шүүх" className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           <button
             onClick={() => setFilter(null)}
