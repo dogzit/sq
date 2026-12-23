@@ -1,17 +1,23 @@
 "use client";
 
-import TopBar from "@/components/TopBar";
-import PushPermissionPrompt from "@/components/PushPermissionPrompt";
-import { SkeletonCard, SkeletonProfile } from "@/components/Skeleton";
-import { AnimatedList, AnimatedItem, FadeIn } from "@/components/AnimatedList";
 import { useState } from "react";
-import { fetchJson, useCheckIn, useQuests, useUser } from "@/lib/swr";
-import useSWR from "swr";
-import { xpForLevel, calculateLevel, levelProgress, xpToNextLevel } from "@/lib/utils";
 import Link from "next/link";
+import useSWR from "swr";
+import { motion } from "framer-motion";
+import confetti from "canvas-confetti";
 import { toast } from "sonner";
+import { Check, ChevronRight, Coins, Dumbbell, Flame, Gift, Vote } from "lucide-react";
+import TopBar from "@/components/TopBar";
+import BossStage from "@/components/boss/BossStage";
+import CountUp from "@/components/CountUp";
+import PulseCard from "@/components/PulseCard";
+import PushPermissionPrompt from "@/components/PushPermissionPrompt";
+import QuestCard, { questRank, sortQuestsByDoneLast } from "@/components/QuestCard";
+import QuestDeck from "@/components/QuestDeck";
 import UserAvatar from "@/components/UserAvatar";
-import QuestCard, { sortQuestsByDoneLast } from "@/components/QuestCard";
+import { buzz } from "@/lib/haptics";
+import { fetchJson, useCheckIn, useQuests, useUser } from "@/lib/swr";
+import { calculateLevel, levelProgress, xpToNextLevel } from "@/lib/utils";
 
 interface PushupStatusLite {
   unlocked: boolean;
@@ -19,339 +25,247 @@ interface PushupStatusLite {
   coinsPerRep: number;
 }
 
-const pushupFetcher = (url: string) => fetchJson(url);
+const getJson = (url: string) => fetchJson(url);
+const WEEK = [1, 2, 3, 4, 5, 6, 7];
 
-export default function DashboardPage() {
-  const { user, isLoading: userLoading, mutate: mutateUser } = useUser();
-  const { quests, isLoading: questsLoading } = useQuests();
-  const { checkedInToday, pendingReward, pendingXpReward, streak, nextMilestone, mutate: mutateCheckIn } = useCheckIn();
-  const { data: pushupStatus } = useSWR<PushupStatusLite>(
-    "/api/pushups/status",
-    pushupFetcher,
+/** Level, streak and coins on one line. */
+function PlayerBar({ user }: { user: any }) {
+  const level = calculateLevel(user.xp);
+  const share = levelProgress(user.xp);
+  return (
+    <Link href="/profile" className="press flex items-center gap-3.5">
+      <UserAvatar user={user} size={50} linkToProfile={false} ring />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="truncate text-[15px] font-bold">{user.displayName}</span>
+          <span className="flex-shrink-0 text-xs font-medium text-muted-foreground tnum">
+            {level + 1}-р түвшин хүртэл {xpToNextLevel(user.xp)} XP
+          </span>
+        </div>
+        <div className="mt-1.5 flex items-center gap-2">
+          <span className="flex h-6 min-w-6 items-center justify-center rounded-lg bg-volt px-1 font-display text-xs font-extrabold text-[#14170A] tnum">{level}</span>
+          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-secondary">
+            <motion.div
+              className="h-full origin-left rounded-full bg-volt"
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: share }}
+              transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+            />
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-shrink-0 flex-col items-end gap-1 font-display text-[13px] font-bold">
+        <span className="inline-flex items-center gap-1 text-neon-gold">
+          <Coins size={15} aria-hidden="true" /> <CountUp value={user.coins ?? 0} from={user.coins ?? 0} />
+        </span>
+        <span className={`inline-flex items-center gap-1 tnum ${user.streak > 0 ? "text-neon-orange" : "text-muted-foreground"}`}>
+          <Flame size={15} fill={user.streak > 0 ? "currentColor" : "none"} aria-hidden="true" /> {user.streak}
+          <span className="sr-only">хоног дараалсан</span>
+        </span>
+      </div>
+    </Link>
   );
-  const { data: recovery, mutate: mutateRecovery } = useSWR<{
+}
+
+function CheckIn() {
+  const { mutate: mutateUser } = useUser();
+  const { checkedInToday, pendingReward, pendingXpReward, streak, isLoading, mutate } = useCheckIn();
+  const [busy, setBusy] = useState(false);
+  if (isLoading) return <div className="skeleton-shimmer h-[7.4rem] rounded-[1.25rem]" />;
+
+  const filled = Math.min(streak, 7);
+  // The day that is claimed next. From day 8 on, the last slot stays the live one.
+  const next = checkedInToday ? 0 : Math.min(filled + 1, 7);
+
+  async function claim() {
+    setBusy(true);
+    try {
+      const data = await fetchJson("/api/checkin", { method: "POST" });
+      buzz([15, 30, 15]);
+      confetti({ particleCount: 50, spread: 70, startVelocity: 28, origin: { y: 0.6 }, colors: ["#FFC83D", "#C8FF3D"], disableForReducedMotion: true });
+      toast.success(`+${data.reward} coin, +${data.xpReward} XP`);
+      mutate();
+      mutateUser();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Сүлжээний алдаа гарлаа");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="game-card p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-[15px] font-bold">{streak > 0 ? `${streak} хоног дараалсан` : "Өдрийн бэлэг"}</h2>
+          <p className="text-[13px] text-muted-foreground">
+            {checkedInToday ? "Өнөөдрийнхийг авсан. Маргааш дахин ирээрэй" : `Өнөөдөр: ${pendingReward} coin, ${pendingXpReward} XP`}
+          </p>
+        </div>
+        {!checkedInToday && (
+          <button onClick={claim} disabled={busy} className="btn-game btn-gold inline-flex flex-shrink-0 items-center gap-1.5 !px-4 !py-3">
+            <Gift size={18} aria-hidden="true" /> Авах
+          </button>
+        )}
+      </div>
+      <ol className="mt-3.5 grid grid-cols-7 gap-1.5" aria-hidden="true">
+        {WEEK.map((d) => {
+          const on = d <= filled && d !== next;
+          return (
+            <li
+              key={d}
+              className={`relative flex h-9 items-center justify-center rounded-xl font-display text-xs font-bold ${
+                on ? "bg-neon-gold text-[#241800]" : d === next ? "bg-secondary text-neon-gold ring-2 ring-neon-gold" : "bg-secondary text-muted-foreground"
+              }`}
+            >
+              {on ? (
+                <motion.span initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 500, damping: 18, delay: d * 0.03 }}>
+                  <Check size={17} strokeWidth={3.5} />
+                </motion.span>
+              ) : d === 7 ? (
+                <Gift size={16} />
+              ) : (
+                d
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function StreakRescue() {
+  const { mutate: mutateUser } = useUser();
+  const { mutate: mutateCheckIn } = useCheckIn();
+  const { data: recovery, mutate } = useSWR<{
     eligible: boolean;
     streak?: number;
     daysMissed?: number;
     price?: number;
     canAfford?: boolean;
-  }>("/api/checkin/recover-streak", pushupFetcher);
-  const [checkingIn, setCheckingIn] = useState(false);
-  const [recovering, setRecovering] = useState(false);
+  }>("/api/checkin/recover-streak", getJson);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!recovery?.eligible) return null;
 
-  async function handleRecoverStreak() {
-    if (!recovery?.price) return;
-    if (!confirm(`Streak-ээ ${recovery.price} 🪙-ээр сэргээх үү?`)) return;
-    setRecovering(true);
+  async function rescue() {
+    setBusy(true);
     try {
-      const res = await fetch("/api/checkin/recover-streak", { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error || "Сэргээж чадсангүй");
-        return;
-      }
-      toast.success(`Streak ${data.streak} хоног сэргэлээ!`);
-      mutateRecovery();
+      const data = await fetchJson("/api/checkin/recover-streak", { method: "POST" });
+      toast.success(`${data.streak} хоног сэргэлээ!`);
+      mutate();
       mutateUser();
       mutateCheckIn();
-    } catch {
-      toast.error("Сүлжээний алдаа");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Сэргээж чадсангүй");
     } finally {
-      setRecovering(false);
+      setBusy(false);
+      setAsking(false);
     }
   }
-
-  async function handleCheckIn() {
-    setCheckingIn(true);
-    try {
-      const res = await fetch("/api/checkin", { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error || "Check-in хийж чадсангүй");
-        return;
-      }
-      toast.success(
-        `+${data.reward} 🪙 · +${data.xpReward} XP! Streak: ${data.streak} хоног`,
-      );
-      mutateCheckIn();
-      mutateUser();
-    } catch {
-      toast.error("Сүлжээний алдаа гарлаа");
-    } finally {
-      setCheckingIn(false);
-    }
-  }
-
-  const userXp = user?.xp || 0;
-  const currentLevel = user ? calculateLevel(userXp) : 1;
-  const xpProgress = user ? levelProgress(userXp) : 0;
-  const xpRemaining = user ? xpToNextLevel(userXp) : 0;
-  const currentLevelXp = xpForLevel(currentLevel);
-  const nextLevelXp = xpForLevel(currentLevel + 1);
 
   return (
-    <>
-      <TopBar
-        title="SideQuest"
-        rightAction={
-          userLoading ? (
-            <div className="h-4 w-16 skeleton-shimmer rounded-lg" />
-          ) : (
-            <Link href="/profile" className="relative flex items-center gap-2 group">
-              <UserAvatar user={user ?? {}} size={28} linkToProfile={false} ring />
-              {(user?.unclaimedAchievements ?? 0) > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-neon-red text-[9px] font-bold text-white flex items-center justify-center ring-2 ring-background">
-                  {user!.unclaimedAchievements > 9 ? "9+" : user!.unclaimedAchievements}
-                </span>
-              )}
-            </Link>
-          )
-        }
-      />
-
-      <AnimatedList className="px-4 py-4 space-y-4 max-w-2xl mx-auto">
-        {/* Stats Card */}
-        <AnimatedItem>
-          {userLoading ? (
-            <SkeletonProfile />
-          ) : (
-            <div className="game-card p-5 relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-volt/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
-              <div className="relative flex items-center justify-between mb-4">
-                <div>
-                  <h2 className="font-display text-lg font-bold text-foreground">
-                    {user?.displayName}
-                  </h2>
-                  <p className="text-xs text-muted-foreground">Level {currentLevel}</p>
-                </div>
-                <div className="text-right">
-                  <div className="font-mono text-xl font-bold text-neon-gold text-glow-gold">
-                    {user?.xp} <span className="text-xs font-sans font-normal text-muted-foreground">XP</span>
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {user?.streak} day streak
-                  </div>
-                </div>
-              </div>
-
-              <div className="w-full bg-secondary rounded-full h-2 overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-700 ease-out"
-                  style={{
-                    width: `${xpProgress * 100}%`,
-                    background: "linear-gradient(90deg, #C8FF3D, #2DD4FF)",
-                    boxShadow: "0 0 12px rgba(200,255,61, 0.4)",
-                  }}
-                />
-              </div>
-              <p className="text-[11px] text-muted-foreground mt-1.5">
-                {userXp - currentLevelXp} / {nextLevelXp - currentLevelXp} XP to Level {currentLevel + 1}
-                {user && user.streak > 0 && (
-                  <span className="ml-2 text-neon-orange">+{Math.min(user.streak, 30)}% streak</span>
-                )}
-              </p>
-            </div>
-          )}
-        </AnimatedItem>
-
-        {/* Daily Check-In */}
-        <AnimatedItem>
-          <div className={`game-card p-4 flex items-center justify-between ${!checkedInToday ? "ring-1 ring-neon-gold/30 bg-gradient-to-r from-neon-gold/5 to-transparent" : ""}`}>
-            <div className="flex items-center gap-3">
-              <div className={`emoji-ring ${!checkedInToday ? "animate-wiggle" : ""}`}>
-                {checkedInToday ? "✅" : "🎁"}
-              </div>
-              <div>
-                <div className="text-sm font-semibold">Daily Check-In</div>
-                <div className="text-[11px] text-muted-foreground">
-                  {checkedInToday
-                    ? "Claimed today!"
-                    : `+${pendingReward} 🪙 · +${pendingXpReward} XP${nextMilestone ? ` · ${nextMilestone} day milestone soon` : ""}`
-                  }
-                </div>
-              </div>
-            </div>
-            {!checkedInToday && (
-              <button
-                onClick={handleCheckIn}
-                disabled={checkingIn}
-                className="btn-game text-xs px-4 py-2 animate-sparkle-pop"
-              >
-                {checkingIn ? "..." : "Claim"}
-              </button>
-            )}
-          </div>
-        </AnimatedItem>
-
-        {/* Streak Recovery */}
-        {recovery?.eligible && (
-          <AnimatedItem>
-            <div className="game-card p-4 flex items-center justify-between ring-1 ring-neon-orange/30">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="emoji-ring">🔥</div>
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold">
-                    {recovery.streak} хоногийн streak алдах гэж байна
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {recovery.daysMissed} өдөр check-in алгассан · {recovery.price} 🪙-аар сэргээ
-                  </div>
-                </div>
-              </div>
-              <button
-                onClick={handleRecoverStreak}
-                disabled={recovering || !recovery.canAfford}
-                className={`text-xs px-4 py-2 rounded-xl font-semibold transition ${
-                  recovery.canAfford
-                    ? "bg-neon-orange/15 text-neon-orange hover:bg-neon-orange/25"
-                    : "bg-secondary text-muted-foreground cursor-not-allowed"
-                } disabled:opacity-40`}
-              >
-                {recovering ? "..." : recovery.canAfford ? "Сэргээх" : "Coin дутуу"}
-              </button>
-            </div>
-          </AnimatedItem>
-        )}
-
-        {/* Quick Actions */}
-        <AnimatedItem>
-          <div className="grid grid-cols-2 gap-3">
-            <Link href="/lobbies" className="game-card p-4 text-center group">
-              <div className="emoji-ring mx-auto mb-2">👥</div>
-              <div className="text-sm font-semibold text-foreground group-hover:text-volt transition-colors">Party Up</div>
-              <div className="text-[11px] text-muted-foreground">Join or create lobby</div>
-            </Link>
-            <Link href="/quests" className="game-card p-4 text-center group">
-              <div className="emoji-ring mx-auto mb-2">⚡</div>
-              <div className="text-sm font-semibold text-foreground group-hover:text-neon-blue transition-colors">Daily Quests</div>
-              <div className="text-[11px] text-muted-foreground">
-                {questsLoading ? "..." : `${quests.length} active`}
-              </div>
-            </Link>
-            <Link href="/trivia" className="game-card p-4 text-center group">
-              <div className="emoji-ring mx-auto mb-2">🧠</div>
-              <div className="text-sm font-semibold text-foreground group-hover:text-volt transition-colors">Trivia</div>
-              <div className="text-[11px] text-muted-foreground">Хариулж шагнал ав</div>
-            </Link>
-            <Link href="/safe-mode" className="game-card p-4 text-center group">
-              <div className="emoji-ring mx-auto mb-2">🏕️</div>
-              <div className="text-sm font-semibold text-foreground group-hover:text-neon-green transition-colors">Camping</div>
-              <div className="text-[11px] text-muted-foreground">
-                {user?.isSafeMode ? "Идэвхтэй" : "Streak царца"}
-              </div>
-            </Link>
-            <Link href="/feed" className="game-card p-4 text-center group">
-              <div className="emoji-ring mx-auto mb-2">📡</div>
-              <div className="text-sm font-semibold text-foreground group-hover:text-neon-pink transition-colors">Feed</div>
-              <div className="text-[11px] text-muted-foreground">Найзуудын идэвхжил</div>
-            </Link>
-            <Link href="/leaderboard" className="game-card p-4 text-center group">
-              <div className="emoji-ring mx-auto mb-2">🏅</div>
-              <div className="text-sm font-semibold text-foreground group-hover:text-neon-gold transition-colors">Leaderboard</div>
-              <div className="text-[11px] text-muted-foreground">XP ranking</div>
-            </Link>
-          </div>
-        </AnimatedItem>
-
-        {/* Pushups challenge */}
-        <AnimatedItem>
-          {pushupStatus ? (
-            pushupStatus.unlocked ? (
-              <Link
-                href="/pushups"
-                className="game-card p-4 flex items-center justify-between bg-gradient-to-r from-volt/10 to-cyan-500/10 border-volt/40 group"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="emoji-ring">💪</div>
-                  <div>
-                    <div className="text-sm font-semibold text-foreground group-hover:text-volt transition-colors">
-                      AI Push-up Challenge
-                    </div>
-                    <div className="text-[11px] text-muted-foreground">
-                      Идэвхтэй · бүр {pushupStatus.coinsPerRep}🪙 шагнал
-                    </div>
-                  </div>
-                </div>
-                <span className="pill bg-emerald-500/15 text-emerald-400 font-mono animate-pulse">
-                  ● OPEN
-                </span>
-              </Link>
-            ) : (
-              <div className="game-card p-4 flex items-center justify-between opacity-80">
-                <div className="flex items-center gap-3">
-                  <div className="emoji-ring grayscale">🔒</div>
-                  <div>
-                    <div className="text-sm font-semibold text-muted-foreground">
-                      AI Push-up Challenge
-                    </div>
-                    <div className="text-[11px] text-muted-foreground">
-                      <span className="font-mono text-volt font-bold">
-                        {pushupStatus.daysLeft} хоног
-                      </span>
-                      -ийн дараа нээгдэнэ
-                    </div>
-                  </div>
-                </div>
-                <span className="pill bg-muted text-muted-foreground font-mono">
-                  🔒 LOCKED
-                </span>
-              </div>
-            )
-          ) : null}
-        </AnimatedItem>
-
-        {/* Active Quests (todo-first, done-last) */}
-        <AnimatedItem>
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="font-display text-sm font-semibold text-foreground">
-              Active Quests
-            </h3>
-            <Link href="/quests" className="text-xs text-volt font-medium hover:underline">
-              View all
-            </Link>
-          </div>
-
-          {questsLoading ? (
-            <div className="space-y-3">
-              <SkeletonCard />
-              <SkeletonCard />
-            </div>
-          ) : quests.length === 0 ? (
-            <div className="game-card p-8 text-center">
-              <div className="text-4xl mb-3">🌙</div>
-              <p className="font-display text-sm font-semibold text-foreground mb-1">No active quests</p>
-              <p className="text-xs text-muted-foreground">Join a lobby to generate quests</p>
-            </div>
-          ) : (
-            (() => {
-              const undone = sortQuestsByDoneLast(
-                quests.filter(
-                  (q: any) => q.submissions?.[0]?.vetoStatus !== "APPROVED",
-                ),
-              ).slice(0, 3);
-              return undone.length === 0 ? (
-                <div className="game-card p-8 text-center">
-                  <div className="text-4xl mb-3">🎉</div>
-                  <p className="font-display text-sm font-semibold text-foreground mb-1">
-                    All caught up!
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    No pending quests — tap View all to revisit.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {undone.map((quest: any) => (
-                    <QuestCard key={quest.id} quest={quest} />
-                  ))}
-                </div>
-              );
-            })()
-          )}
-        </AnimatedItem>
-      </AnimatedList>
-      <PushPermissionPrompt />
-    </>
+    <section className="game-card flex items-center gap-3 !border-neon-orange/60 p-4">
+      <Flame size={30} className="flex-shrink-0 text-neon-orange" aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        <h2 className="text-[15px] font-bold">{recovery.streak} хоног чинь унтарч байна</h2>
+        <p className="text-[13px] text-muted-foreground">
+          {recovery.daysMissed} өдөр алгассан. {recovery.price} coin-оор сэргээнэ
+        </p>
+      </div>
+      <button
+        onClick={() => (asking ? rescue() : setAsking(true))}
+        disabled={busy || !recovery.canAfford}
+        className="btn-game-outline flex-shrink-0 !px-4 !py-3"
+      >
+        {!recovery.canAfford ? "Coin дутуу" : asking ? `${recovery.price} coin төлөх` : "Сэргээх"}
+      </button>
+    </section>
   );
 }
 
+export default function DashboardPage() {
+  const { user } = useUser();
+  const { quests, isLoading: questsLoading } = useQuests();
+  const { data: pushups } = useSWR<PushupStatusLite>("/api/pushups/status", getJson);
+
+  const open = quests.filter((q: any) => questRank(q) === 0);
+  const waiting = sortQuestsByDoneLast(quests.filter((q: any) => questRank(q) === 1));
+  const toVote = quests.filter((q: any) => (q._count?.submissions ?? 0) > 0);
+  const votes = toVote.reduce((n: number, q: any) => n + q._count.submissions, 0);
+
+  return (
+    <div className="relative">
+      <TopBar overlay title="SideQuest" />
+      <BossStage linked />
+
+      <div className="mx-auto max-w-2xl space-y-7 px-4 py-5">
+        {user ? <PlayerBar user={user} /> : <div className="skeleton-shimmer h-[3.1rem] rounded-2xl" />}
+
+        {votes > 0 && (
+          <Link
+            href={toVote.length === 1 ? `/quests/${toVote[0].id}` : "/quests"}
+            className="press flex items-center gap-3 rounded-[1.25rem] bg-neon-pink p-4 text-[#22000E]"
+          >
+            <Vote size={26} className="flex-shrink-0" aria-hidden="true" />
+            <span className="flex-1 text-[15px] font-bold leading-snug">{votes} найз чиний саналыг хүлээж байна</span>
+            <ChevronRight size={20} aria-hidden="true" />
+          </Link>
+        )}
+
+        <section>
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="font-display text-lg font-bold">Өнөөдөр юу хийх вэ?</h2>
+            <Link href="/quests" className="-my-2 py-2 text-sm font-semibold text-volt">
+              Бүгд
+            </Link>
+          </div>
+          {questsLoading ? (
+            <div className="skeleton-shimmer h-[19rem] rounded-[1.75rem]" />
+          ) : open.length > 0 ? (
+            <QuestDeck quests={open} />
+          ) : (
+            <div className="game-card p-6 text-center">
+              <h3 className="font-display text-base font-bold">{quests.length > 0 ? "Өнөөдрийнхийг дуусгалаа" : "Quest алга байна"}</h3>
+              <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted-foreground">
+                {quests.length > 0 ? "Маргааш өглөө шинэ quest ирнэ. Одоо утсаа тавиад амар." : "Багтай болмогц өдөр бүр шинэ quest ирнэ."}
+              </p>
+              <Link href={quests.length > 0 ? "/feed" : "/lobbies"} className="btn-game mt-4">
+                {quests.length > 0 ? "Найзууд юу хийсэн бэ?" : "Багтай болох"}
+              </Link>
+            </div>
+          )}
+        </section>
+
+        <CheckIn />
+        <StreakRescue />
+
+        {waiting.length > 0 && (
+          <section>
+            <h2 className="mb-3 font-display text-lg font-bold">Батлагдахыг хүлээж буй</h2>
+            <div className="space-y-2.5">
+              {waiting.slice(0, 3).map((q: any) => (
+                <QuestCard key={q.id} quest={q} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        <PulseCard />
+
+        {pushups?.unlocked && (
+          <Link href="/pushups" className="game-card flex items-center gap-3 p-4">
+            <Dumbbell size={28} className="flex-shrink-0 text-volt" aria-hidden="true" />
+            <span className="flex-1">
+              <span className="block text-[15px] font-bold">Камер тоолдог суниалт</span>
+              <span className="block text-[13px] text-muted-foreground">Нэг суниалт {pushups.coinsPerRep} coin</span>
+            </span>
+            <ChevronRight size={20} className="text-muted-foreground" aria-hidden="true" />
+          </Link>
+        )}
+      </div>
+      <PushPermissionPrompt />
+    </div>
+  );
+}

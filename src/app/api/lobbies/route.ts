@@ -21,7 +21,7 @@ export async function GET() {
           user: { select: { id: true, username: true, displayName: true, avatarUrl: true, xp: true, equippedFrameValue: true } },
         },
       },
-      _count: { select: { quests: true } },
+      _count: { select: { quests: { where: { status: "ACTIVE", expiresAt: { gt: new Date() } } } } },
     },
     orderBy: { updatedAt: "desc" },
   });

@@ -5,7 +5,11 @@ import { useParams, useRouter } from "next/navigation";
 import TopBar from "@/components/TopBar";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
 import Link from "next/link";
+import { motion } from "framer-motion";
+import { Brain, ChevronRight, Copy, Crown, LogOut, PenLine, Share2, Siren, Sparkles, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
+import BossStage from "@/components/boss/BossStage";
+import QuestCard from "@/components/QuestCard";
 import LobbyChat from "@/components/LobbyChat";
 import UserAvatar from "@/components/UserAvatar";
 import { CLASS_INFO, CLASS_KEYS, type CharacterClassKey } from "@/lib/character-class";
@@ -37,6 +41,9 @@ interface LobbyDetail {
   quests: {
     id: string;
     title: string;
+    description: string;
+    pillar: string | null;
+    minutes: number;
     xpReward: number;
     difficulty: string;
     questType: "DAILY" | "EMERGENCY";
@@ -53,7 +60,7 @@ export default function LobbyDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [lobby, setLobby] = useState<LobbyDetail | null>(null);
-  const [tab, setTab] = useState<"members" | "chat" | "quests" | "trivia">("members");
+  const [tab, setTab] = useState<"members" | "chat" | "quests" | "trivia">("quests");
   const [generating, setGenerating] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
   const [inviteUsername, setInviteUsername] = useState("");
@@ -93,7 +100,7 @@ export default function LobbyDetailPage() {
     setGenerating(true);
     const ok = await send("/api/quests/generate", "POST", { lobbyId });
     if (ok) {
-      toast.success("Quest-үүд амжилттай үүслээ!");
+      toast.success("Шинэ quest ирлээ!");
       setTab("quests");
       await load();
     }
@@ -101,10 +108,10 @@ export default function LobbyDetailPage() {
   }
 
   async function startEmergency() {
-    if (!confirm("15 минутын EMERGENCY quest эхлүүлэх үү? Бүх гишүүнд мэдэгдэл, имэйл очно.")) return;
+    if (!confirm("15 минутын яаралтай quest эхлүүлэх үү? Бүх гишүүнд мэдэгдэл, имэйл очно.")) return;
     setBusy(true);
     if (await send("/api/quests/emergency", "POST", { lobbyId })) {
-      toast.success("⚡ Emergency quest эхэллээ!");
+      toast.success("Яаралтай quest эхэллээ!");
       setTab("quests");
       await load();
     }
@@ -114,14 +121,14 @@ export default function LobbyDetailPage() {
   async function chooseClass(characterClass: CharacterClassKey) {
     setBusy(true);
     if (await send(`/api/lobbies/${lobbyId}/class`, "PUT", { characterClass })) {
-      toast.success(`${CLASS_INFO[characterClass].emoji} ${characterClass} сонголоо`);
+      toast.success(`${CLASS_INFO[characterClass].emoji} ${CLASS_INFO[characterClass].mn} сонголоо`);
       await load();
     }
     setBusy(false);
   }
 
   async function removeMember(userId: string, displayName: string) {
-    if (!confirm(`${displayName}-г lobby-оос хасах уу? Энэ lobby дахь XP нь устана.`)) return;
+    if (!confirm(`${displayName}-г багаас хасах уу? Энэ баг дахь XP нь устана.`)) return;
     setBusy(true);
     if (await send(`/api/lobbies/${lobbyId}/members/${userId}`, "DELETE")) {
       toast.success("Гишүүнийг хаслаа");
@@ -132,12 +139,12 @@ export default function LobbyDetailPage() {
 
   async function leave(myId: string, isLast: boolean) {
     const question = isLast
-      ? "Та сүүлийн гишүүн. Гарвал lobby хаагдана. Гарах уу?"
-      : "Lobby-оос гарах уу? Энэ lobby дахь XP, title тань устана.";
+      ? "Чи сүүлийн гишүүн. Гарвал баг хаагдана. Гарах уу?"
+      : "Багаас гарах уу? Энэ баг дахь XP, цол чинь устана.";
     if (!confirm(question)) return;
     setBusy(true);
     if (await send(`/api/lobbies/${lobbyId}/members/${myId}`, "DELETE")) {
-      toast.success("Lobby-оос гарлаа");
+      toast.success("Багаас гарлаа");
       mutateLobbies();
       router.replace("/lobbies");
       return;
@@ -149,7 +156,7 @@ export default function LobbyDetailPage() {
     const username = inviteUsername.trim().replace(/^@/, "");
     if (!username) return;
     if (await send("/api/lobbies/invite", "POST", { lobbyId, username })) {
-      toast.success(`@${username} урилга илгээлээ!`);
+      toast.success(`@${username} руу урилга явлаа`);
       setInviteUsername("");
       setShowInvite(false);
     }
@@ -160,17 +167,24 @@ export default function LobbyDetailPage() {
     toast.success("Код хуулагдлаа!");
   }
 
+  /** The phone's own share sheet, or the clipboard where there is none. */
+  async function shareCode() {
+    if (!lobby) return;
+    const text = `SideQuest дээр "${lobby.name}" багт нэгдээрэй. Код: ${lobby.code}`;
+    if (!navigator.share) return copyCode();
+    await navigator.share({ text, url: `${window.location.origin}/lobbies` }).catch(() => {});
+  }
+
   if (!lobby && error) {
     return (
       <>
-        <TopBar title="Lobby" showBack />
+        <TopBar title="Баг" showBack />
         <div className="px-4 py-10 max-w-md mx-auto">
-          <div className="game-card p-8 text-center space-y-4">
-            <div className="text-3xl">🚪</div>
-            <p className="text-sm text-muted-foreground">{error}</p>
-            <div className="flex gap-2 justify-center">
-              <button onClick={load} className="btn-game-outline text-sm px-4">Дахин оролдох</button>
-              <Link href="/lobbies" className="btn-game text-sm px-4">Lobby жагсаалт</Link>
+          <div className="game-card p-7 text-center">
+            <p className="text-[15px] font-semibold">{error}</p>
+            <div className="mt-4 flex justify-center gap-3">
+              <button onClick={load} className="btn-game-outline">Дахин оролдох</button>
+              <Link href="/lobbies" className="btn-game">Миний баг</Link>
             </div>
           </div>
         </div>
@@ -180,9 +194,10 @@ export default function LobbyDetailPage() {
 
   if (!lobby) {
     return (
-      <div className="flex items-center justify-center min-h-dvh">
-        <div className="text-muted-foreground animate-pulse font-display">Loading...</div>
-      </div>
+      <>
+        <TopBar title="Баг" showBack />
+        <div className="skeleton-shimmer h-[30rem]" />
+      </>
     );
   }
 
@@ -194,130 +209,75 @@ export default function LobbyDetailPage() {
     (me?.role === "OWNER" || (me?.role === "ADMIN" && m.role === "MEMBER"));
 
   const tabs = [
-    { key: "members", label: "Members", count: lobby.members.length },
-    { key: "chat", label: "Chat", count: null },
-    { key: "quests", label: "Quests", count: lobby.quests.length },
+    { key: "quests", label: "Quest", count: lobby.quests.length },
+    { key: "chat", label: "Чат", count: null },
+    { key: "members", label: "Гишүүд", count: lobby.members.length },
     { key: "trivia", label: "Trivia", count: null },
   ] as const;
 
   return (
     <>
-      <TopBar title={lobby.name} showBack />
+      <div className="relative">
+        <TopBar overlay title={lobby.name} showBack />
+        <BossStage lobbyId={lobbyId} />
+      </div>
 
-      <AnimatedList className="px-4 py-4 space-y-4 max-w-2xl mx-auto">
+      <AnimatedList className="px-4 py-5 space-y-5 max-w-2xl mx-auto">
         {/* Invite Code */}
         <AnimatedItem>
-          <div className="game-card p-5 text-center relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-volt/5 to-neon-blue/5" />
-            <p className="relative text-xs text-muted-foreground mb-2">Invite Code</p>
-            <button onClick={copyCode} className="relative font-mono text-3xl font-bold tracking-[0.4em] text-foreground hover:text-volt transition-colors">
-              {lobby.code}
+          <div className="flex items-stretch gap-2.5">
+            <button onClick={copyCode} aria-label={`Код ${lobby.code}, хуулах`} className="press flex min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-secondary px-4 py-2.5">
+              <span className="text-left">
+                <span className="block text-xs text-muted-foreground">Багийн код</span>
+                <span className="block font-mono text-xl font-bold tracking-[0.18em]">{lobby.code}</span>
+              </span>
+              <Copy size={18} className="flex-shrink-0 text-muted-foreground" aria-hidden="true" />
             </button>
-            <p className="relative text-xs text-muted-foreground mt-1">Tap to copy</p>
-          </div>
-        </AnimatedItem>
-
-        {/* Actions */}
-        <AnimatedItem>
-          <div className="grid grid-cols-3 gap-2">
-            <button onClick={generateQuests} disabled={generating} className="btn-game text-xs text-center disabled:opacity-50">
-              {generating ? "..." : "⚡ Quests"}
+            <button onClick={shareCode} aria-label="Код илгээх" className="btn-game flex w-14 items-center justify-center !px-0">
+              <Share2 size={21} aria-hidden="true" />
             </button>
-            <Link href="/trivia" className="btn-game-outline text-xs text-center">
-              🧠 Trivia
-            </Link>
-            <button onClick={() => setShowInvite(!showInvite)} className="btn-game-outline text-xs text-center">
-              📨 Invite
-            </button>
-          </div>
-        </AnimatedItem>
-
-        {canManage && (
-          <AnimatedItem>
             <button
-              onClick={startEmergency}
-              disabled={busy}
-              className="w-full game-card p-3.5 flex items-center gap-3 text-left border-neon-red/30 hover:border-neon-red/60 transition-colors disabled:opacity-50"
+              onClick={() => setShowInvite(!showInvite)}
+              aria-expanded={showInvite}
+              aria-label="Нэрээр нь урих"
+              className="btn-game-outline flex w-14 items-center justify-center !px-0"
             >
-              <div className="emoji-ring">🚨</div>
-              <div className="flex-1">
-                <div className="text-sm font-semibold text-neon-red">Emergency quest эхлүүлэх</div>
-                <div className="text-[11px] text-muted-foreground">
-                  15 минут · өндөр XP · өдөрт 3 удаа
-                </div>
-              </div>
+              <UserPlus size={21} aria-hidden="true" />
             </button>
-          </AnimatedItem>
-        )}
+          </div>
 
-        {me && (
-          <AnimatedItem>
-            <div className="game-card p-4 space-y-3">
-              <div>
-                <h3 className="font-display text-sm font-semibold">Таны class</h3>
-                <p className="text-[11px] text-muted-foreground">
-                  Class тань quest-ийн bonus class-тай таарвал +25% XP
-                </p>
-              </div>
-              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Class сонгох">
-                {CLASS_KEYS.map((key) => {
-                  const active = me.characterClass === key;
-                  return (
-                    <button
-                      key={key}
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => !active && chooseClass(key)}
-                      disabled={busy}
-                      className={`py-2.5 px-1 rounded-xl text-center border transition-all disabled:opacity-60 ${
-                        active
-                          ? "bg-volt/15 border-volt/60"
-                          : "bg-secondary border-border hover:border-volt/30"
-                      }`}
-                    >
-                      <div className="text-xl">{CLASS_INFO[key].emoji}</div>
-                      <div className={`text-xs font-semibold ${active ? "text-volt" : ""}`}>{key}</div>
-                      <div className="text-[10px] text-muted-foreground">{CLASS_INFO[key].hint}</div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </AnimatedItem>
-        )}
-
-        {showInvite && (
-          <AnimatedItem>
-            <div className="game-card p-4 space-y-3">
-              <h3 className="font-display text-sm font-semibold">Invite by Username</h3>
+          {showInvite && (
+            <form onSubmit={(e) => { e.preventDefault(); sendInvite(); }} className="mt-3 flex gap-2.5">
               <input
+                autoFocus
                 value={inviteUsername}
                 onChange={(e) => setInviteUsername(e.target.value)}
                 placeholder="@username"
-                className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 transition-all placeholder:text-muted-foreground/50"
+                aria-label="Найзын username"
+                autoCapitalize="none"
+                className="min-w-0 flex-1 rounded-xl border border-border bg-secondary px-4 py-3 focus:outline-none focus:ring-2 focus:ring-volt/40 placeholder:text-muted-foreground"
               />
-              <div className="flex gap-2">
-                <button onClick={sendInvite} className="btn-game flex-1 text-sm">Send Invite</button>
-                <button onClick={() => setShowInvite(false)} className="btn-game-outline text-sm px-4">Cancel</button>
-              </div>
-            </div>
-          </AnimatedItem>
-        )}
+              <button type="submit" className="btn-game">Урих</button>
+            </form>
+          )}
+        </AnimatedItem>
 
         {/* Tabs */}
         <AnimatedItem>
-          <div className="flex border-b border-border">
+          <div role="tablist" className="grid grid-cols-4 gap-1 rounded-2xl bg-secondary p-1">
             {tabs.map((t) => (
               <button
                 key={t.key}
+                role="tab"
+                aria-selected={tab === t.key}
                 onClick={() => setTab(t.key)}
-                className={`flex-1 py-3 text-xs font-medium tracking-wide transition-all ${
-                  tab === t.key
-                    ? "text-volt border-b-2 border-volt"
-                    : "text-muted-foreground"
-                }`}
+                className={`relative isolate min-h-11 rounded-xl text-[13px] font-bold transition-colors ${tab === t.key ? "text-ink" : "text-muted-foreground"}`}
               >
-                {t.label}{t.count != null && ` (${t.count})`}
+                {tab === t.key && (
+                  <motion.span layoutId="lobby-tab" className="absolute inset-0 -z-10 rounded-xl bg-volt" transition={{ type: "spring", stiffness: 500, damping: 38 }} />
+                )}
+                {t.label}
+                {t.count != null && <span className="ml-1 font-medium tnum">{t.count}</span>}
               </button>
             ))}
           </div>
@@ -326,43 +286,67 @@ export default function LobbyDetailPage() {
         {/* Tab Content */}
         <AnimatedItem>
           {tab === "members" && (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
+              {me && (
+                <div className="pb-3">
+                  <h3 className="font-display text-base font-bold">Чиний дүр</h3>
+                  <p className="text-[13px] text-muted-foreground">Дүртэй чинь таарсан quest XP +25%</p>
+                  <div className="mt-3 grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Дүр сонгох">
+                    {CLASS_KEYS.map((key) => {
+                      const active = me.characterClass === key;
+                      return (
+                        <button
+                          key={key}
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => !active && chooseClass(key)}
+                          disabled={busy}
+                          className={`press rounded-2xl px-1 py-3 text-center disabled:opacity-60 ${active ? "bg-volt text-ink" : "bg-secondary"}`}
+                        >
+                          <span className="block text-3xl">{CLASS_INFO[key].emoji}</span>
+                          <span className="mt-1 block text-[15px] font-bold">{CLASS_INFO[key].mn}</span>
+                          <span className={`block text-xs ${active ? "" : "text-muted-foreground"}`}>{CLASS_INFO[key].hint}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               {lobby.members.map((m, i) => (
                 <div key={m.user.id} className="game-card p-3.5 flex items-center gap-3">
                   <div className="relative">
                     <UserAvatar user={m.user} size={40} />
                     {i === 0 && (
-                      <span className="absolute -top-1 -right-1 text-base leading-none">👑</span>
+                      <Crown size={18} fill="currentColor" className="absolute -right-1 -top-2 rotate-12 text-neon-gold" aria-label="Тэргүүлэгч" />
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-sm font-semibold">{m.user.displayName}</span>
-                      <span title={m.characterClass}>{CLASS_INFO[m.characterClass].emoji}</span>
+                      <span title={CLASS_INFO[m.characterClass].mn}>{CLASS_INFO[m.characterClass].emoji}</span>
                       {m.role !== "MEMBER" && (
-                        <span className="pill bg-neon-gold/10 text-neon-gold text-[10px]">{m.role}</span>
+                        <span className="text-xs font-semibold text-neon-gold">{m.role === "OWNER" ? "Ахлагч" : "Админ"}</span>
                       )}
                     </div>
                     {m.customTitle && (
-                      <div className="text-[11px] font-semibold text-volt">{m.customTitle}</div>
+                      <div className="text-xs font-semibold text-volt">{m.customTitle}</div>
                     )}
                     <div className="text-xs text-muted-foreground">
-                      @{m.user.username} · Lvl {m.user.level}
-                      {m.user.isCamping && " · 🏕️ Offline / Camping"}
+                      {m.user.level}-р түвшин{m.user.isCamping && ", аялалд яваа"}
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-mono text-sm font-bold text-neon-gold">{m.xpInLobby}</div>
-                    <div className="text-[10px] text-muted-foreground">XP</div>
+                    <div className="font-display text-base font-bold text-volt tnum">{m.xpInLobby}</div>
+                    <div className="text-xs text-muted-foreground">XP</div>
                   </div>
                   {canKick(m) && (
                     <button
                       onClick={() => removeMember(m.user.id, m.user.displayName)}
                       disabled={busy}
                       aria-label={`${m.user.displayName}-г хасах`}
-                      className="w-8 h-8 rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50"
+                      className="-mr-2 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-destructive disabled:opacity-50"
                     >
-                      ✕
+                      <X size={18} aria-hidden="true" />
                     </button>
                   )}
                 </div>
@@ -371,9 +355,9 @@ export default function LobbyDetailPage() {
                 <button
                   onClick={() => leave(me.user.id, lobby.members.length === 1)}
                   disabled={busy}
-                  className="w-full py-3 text-xs font-medium text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
+                  className="flex min-h-12 w-full items-center justify-center gap-2 text-sm font-semibold text-muted-foreground hover:text-destructive disabled:opacity-50"
                 >
-                  Lobby-оос гарах
+                  <LogOut size={17} aria-hidden="true" /> Багаас гарах
                 </button>
               )}
             </div>
@@ -382,78 +366,42 @@ export default function LobbyDetailPage() {
           {tab === "chat" && <LobbyChat lobbyId={lobby.id} />}
 
           {tab === "quests" && (
-            <div className="space-y-2">
-              {lobby.quests.length === 0 ? (
-                <div className="game-card p-8 text-center">
-                  <p className="text-muted-foreground">No active quests</p>
-                  <p className="text-xs text-muted-foreground mt-1">Tap &quot;⚡ Quests&quot; to generate!</p>
-                </div>
-              ) : (
-                lobby.quests.map((q) => (
-                  <Link key={q.id} href={`/quests/${q.id}`}>
-                    <div className="game-card p-3.5">
-                      <div className="flex items-center justify-between">
-                        <div className="text-sm font-semibold">{q.title}</div>
-                        <span className="pill bg-neon-gold/10 text-neon-gold">⚡ {q.xpReward}</span>
-                      </div>
-                      <div className="text-xs text-muted-foreground mt-1">
-                        {q.questType === "EMERGENCY" && "🚨 EMERGENCY · "}
-                        {q.difficulty} · Expires {new Date(q.expiresAt).toLocaleTimeString()}
-                        {q.bonusClass && ` · ${CLASS_INFO[q.bonusClass].emoji} +25%`}
-                      </div>
-                    </div>
-                  </Link>
-                ))
+            <div className="space-y-2.5">
+              {lobby.quests.length === 0 && (
+                <p className="py-4 text-center text-[15px] text-muted-foreground">Идэвхтэй quest алга. Шинийг гаргаад үз.</p>
               )}
+              {lobby.quests.map((q) => (
+                <QuestCard key={q.id} quest={q} />
+              ))}
+              <div className="flex gap-3 pt-2">
+                <button onClick={generateQuests} disabled={generating} className="btn-game inline-flex flex-1 items-center justify-center gap-2">
+                  <Sparkles size={18} aria-hidden="true" /> {generating ? "Зохиож байна..." : "Шинэ quest"}
+                </button>
+                {canManage && (
+                  <button onClick={startEmergency} disabled={busy} className="btn-game btn-pink inline-flex flex-1 items-center justify-center gap-2">
+                    <Siren size={18} aria-hidden="true" /> Яаралтай
+                  </button>
+                )}
+              </div>
+              {canManage && <p className="text-center text-[13px] text-muted-foreground">Яаралтай quest 15 минут үргэлжилнэ, өдөрт 3 удаа.</p>}
             </div>
           )}
 
           {tab === "trivia" && (
-            <div className="space-y-2">
-              <Link href="/trivia" className="game-card p-4 flex items-center gap-3 group">
-                <div className="emoji-ring">🧠</div>
-                <div className="flex-1">
-                  <div className="text-sm font-semibold group-hover:text-volt transition-colors">
-                    Тоглох
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    Хариулж шагнал ав (Coin + XP)
-                  </div>
-                </div>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted-foreground">
-                  <path d="m9 18 6-6-6-6" />
-                </svg>
-              </Link>
-
-              <Link href="/trivia/create" className="game-card p-4 flex items-center gap-3 group">
-                <div className="emoji-ring">✍️</div>
-                <div className="flex-1">
-                  <div className="text-sm font-semibold group-hover:text-volt transition-colors">
-                    Асуулт үүсгэх
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    Шинэ trivia илгээх — Админ батална
-                  </div>
-                </div>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted-foreground">
-                  <path d="m9 18 6-6-6-6" />
-                </svg>
-              </Link>
-
-              <Link href="/trivia/mine" className="game-card p-4 flex items-center gap-3 group">
-                <div className="emoji-ring">📝</div>
-                <div className="flex-1">
-                  <div className="text-sm font-semibold group-hover:text-volt transition-colors">
-                    Миний Trivia
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    Өөрийн илгээсэн асуултуудын статус
-                  </div>
-                </div>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted-foreground">
-                  <path d="m9 18 6-6-6-6" />
-                </svg>
-              </Link>
+            <div className="space-y-2.5">
+              {[
+                { href: "/trivia", icon: Brain, title: "Тоглох", text: "Зөв хариулж coin, XP ав" },
+                { href: "/trivia/create", icon: PenLine, title: "Асуулт зохиох", text: "Админ батлаад бүгдэд гарна" },
+              ].map(({ href, icon: Icon, title, text }) => (
+                <Link key={href} href={href} className="game-card flex items-center gap-3 p-4">
+                  <Icon size={26} className="flex-shrink-0 text-volt" aria-hidden="true" />
+                  <span className="flex-1">
+                    <span className="block text-[15px] font-bold">{title}</span>
+                    <span className="block text-[13px] text-muted-foreground">{text}</span>
+                  </span>
+                  <ChevronRight size={20} className="text-muted-foreground" aria-hidden="true" />
+                </Link>
+              ))}
             </div>
           )}
         </AnimatedItem>

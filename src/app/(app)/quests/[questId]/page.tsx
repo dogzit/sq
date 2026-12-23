@@ -3,7 +3,13 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import TopBar from "@/components/TopBar";
+import { motion } from "framer-motion";
+import { Camera, Check, Clock, Coins, Dices, Hourglass, ImagePlus, Pencil, Send, Timer, Trash2, Users, Globe, X, Zap } from "lucide-react";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
+import PillarIcon from "@/components/PillarIcon";
+import { Difficulty, formatTimeLeft, splitLeadingEmoji } from "@/components/QuestCard";
+import { buzz } from "@/lib/haptics";
+import { PILLAR_INFO, pillarOf } from "@/lib/pillars";
 import { ApiError, fetchJson, useUser } from "@/lib/swr";
 import { CLASS_INFO } from "@/lib/character-class";
 import { toast } from "sonner";
@@ -23,6 +29,8 @@ interface Quest {
   lobbyId: string | null;
   coinReward: number;
   bonusClass: "TANK" | "MAGE" | "CLOWN" | null;
+  pillar: string | null;
+  minutes: number;
   isOpen: boolean;
 }
 
@@ -45,7 +53,7 @@ interface Submission {
   approveCount: number;
   rejectCount: number;
   createdAt: string;
-  user: { id: string; username: string; displayName: string; avatarUrl: string | null };
+  user: { id: string; username: string; displayName: string; avatarUrl: string | null; equippedFrameValue?: string | null };
   votes: {
     verdict: "APPROVE" | "REJECT";
     voterId: string;
@@ -105,7 +113,7 @@ export default function QuestDetailPage() {
       })
       // The quest request below reports missing access; anything else keeps the old list
       .catch((e) => {
-        if (!(e instanceof ApiError && e.status === 404)) toast.error("Submission-уудыг уншиж чадсангүй");
+        if (!(e instanceof ApiError && e.status === 404)) toast.error("Нотолгоог уншиж чадсангүй");
       });
   }, [questId]);
 
@@ -269,7 +277,7 @@ export default function QuestDetailPage() {
       clearPreview();
       setCaption("");
       if (data.pending) {
-        toast.success("Илгээлээ! Lobby гишүүд vote хийхийг хүлээж байна.");
+        toast.success("Илгээлээ! Одоо найзууд чинь батална.");
       } else {
         toast.success(`Quest биелэгдлээ! +${data.submission.xpAwarded} XP`);
       }
@@ -302,7 +310,7 @@ export default function QuestDetailPage() {
     e.target.value = "";
     if (files.length === 0) return;
     if (mySubmission?.mediaType === "VIDEO") {
-      toast.error("Видео submission-д зураг нэмэх боломжгүй");
+      toast.error("Видеон дээр зураг нэмэх боломжгүй");
       return;
     }
 
@@ -374,7 +382,7 @@ export default function QuestDetailPage() {
         toast.error(data.error || "Засварлаж чадсангүй");
         return;
       }
-      toast.success(data.mediaChanged ? "Засварлалаа — vote дахин эхэллээ" : "Засварлалаа");
+      toast.success(data.mediaChanged ? "Засварлалаа. Санал хураалт дахин эхэллээ" : "Засварлалаа");
       cancelEditing();
       loadSubmissions();
     } catch (e) {
@@ -386,7 +394,7 @@ export default function QuestDetailPage() {
 
   async function deleteSubmission() {
     if (!mySubmission) return;
-    if (!confirm("Submission-аа устгахдаа итгэлтэй байна уу?")) return;
+    if (!confirm("Нотолгоогоо устгах уу?")) return;
     setDeleting(true);
     try {
       const res = await fetch(`/api/submissions/${mySubmission.id}`, { method: "DELETE" });
@@ -405,16 +413,16 @@ export default function QuestDetailPage() {
   }
 
   async function handleReroll() {
-    if (!confirm("Энэ quest-ийг reroll хийх үү? Reroll-ын нэгийг ашиглана.")) return;
+    if (!confirm("Энэ quest-ийг өөрөөр солих уу? Нэг Reroll зарцуулна.")) return;
     setRerolling(true);
     try {
       const res = await fetch(`/api/quests/${questId}/reroll`, { method: "POST" });
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data.error || "Reroll хийж чадсангүй");
+        toast.error(data.error || "Сольж чадсангүй");
         return;
       }
-      toast.success("Шинэ quest-руу шилжлээ!");
+      toast.success("Шинэ quest ирлээ!");
       router.replace(`/quests/${data.quest.id}`);
     } catch {
       toast.error("Сүлжээний алдаа");
@@ -460,7 +468,8 @@ export default function QuestDetailPage() {
         toast.error(data.error || "Саналаа өгөхөд алдаа гарлаа");
         return;
       }
-      toast.success(verdict === "APPROVE" ? "Зөвшөөрлөө!" : "Татгалзлаа!");
+      buzz(verdict === "APPROVE" ? [15, 30, 40] : 20);
+      toast.success(verdict === "APPROVE" ? "Баталлаа!" : "Татгалзлаа");
       loadSubmissions();
     } catch {
       toast.error("Сүлжээний алдаа гарлаа");
@@ -471,9 +480,13 @@ export default function QuestDetailPage() {
 
   if (questLoading) {
     return (
-      <div className="flex items-center justify-center min-h-dvh">
-        <div className="text-muted-foreground animate-pulse font-display">Loading...</div>
-      </div>
+      <>
+        <TopBar title="Quest" showBack />
+        <div className="mx-auto max-w-2xl space-y-4 px-4 py-4">
+          <div className="skeleton-shimmer h-72 rounded-3xl" />
+          <div className="skeleton-shimmer h-40 rounded-3xl" />
+        </div>
+      </>
     );
   }
 
@@ -482,70 +495,72 @@ export default function QuestDetailPage() {
       <>
         <TopBar title="Quest" showBack />
         <div className="px-4 py-10 max-w-2xl mx-auto">
-          <div className="game-card p-6 text-center space-y-2">
-            <div className="text-4xl">🫥</div>
-            <div className="font-display text-base font-semibold">Quest олдсонгүй</div>
-            <div className="text-sm text-muted-foreground">
+          <div className="game-card p-6 text-center">
+            <h2 className="font-display text-base font-bold">Quest олдсонгүй</h2>
+            <p className="mt-1.5 text-sm text-muted-foreground">
               {questError || "Энэ quest устсан эсвэл хандах эрхгүй байна."}
-            </div>
+            </p>
+            <Link href="/quests" className="btn-game mt-4">Бусад quest</Link>
           </div>
         </div>
       </>
     );
   }
 
+  const pillar = pillarOf(quest);
+  const { emoji, rest } = splitLeadingEmoji(quest.title);
+
   return (
     <>
       <TopBar title="Quest" showBack />
 
-      <AnimatedList className="px-4 py-4 space-y-4 max-w-2xl mx-auto pb-24">
+      <AnimatedList className="px-4 py-4 space-y-5 max-w-2xl mx-auto">
         <AnimatedItem>
-          <div className="game-card p-5 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-volt/5 rounded-full blur-2xl -translate-y-1/2 translate-x-1/2" />
-            <h2 className="font-display text-lg font-bold mb-2 relative">{quest.title}</h2>
-            <p className="text-sm text-muted-foreground mb-4 relative">{quest.description}</p>
-            <div className="flex items-center gap-2 relative flex-wrap">
-              <span className="pill bg-neon-gold/10 text-neon-gold font-mono">⚡ {quest.xpReward}</span>
-              {quest.coinReward > 0 && (
-                <span className="pill bg-neon-gold/10 text-neon-gold font-mono">🪙 {quest.coinReward}</span>
-              )}
-              <span className="pill bg-secondary text-muted-foreground">{quest.difficulty}</span>
-              {quest.bonusClass && (
-                <span className="pill bg-neon-blue/10 text-neon-blue">
-                  {CLASS_INFO[quest.bonusClass].emoji} {quest.bonusClass} +25%
-                </span>
-              )}
-              <span className="pill bg-volt/10 text-volt">
-                {quest.lobbyId ? "Lobby Quest" : "🌍 Нийтийн quest"}
+          <div
+            data-pillar={pillar}
+            className={`pillar-solid relative overflow-hidden rounded-3xl p-5 ${quest.difficulty === "LEGENDARY" ? "foil" : ""}`}
+          >
+            <PillarIcon pillar={pillar} size={230} strokeWidth={1.3} className="absolute -bottom-12 -right-12 opacity-[0.13]" />
+            <div className="flex items-center justify-between text-[13px] font-bold">
+              <span className="inline-flex items-center gap-1.5">
+                <PillarIcon pillar={pillar} size={17} /> {quest.pillar ? PILLAR_INFO[pillar].mn : "Чөлөөт"}
               </span>
-              {!quest.isOpen && (
-                <span className="pill bg-destructive/10 text-destructive">Хугацаа дууссан</span>
-              )}
-              {quest.lobbyId && quest.isOpen && !mySubmission && (
-                <button
-                  onClick={handleReroll}
-                  disabled={rerolling}
-                  className="ml-auto pill bg-neon-orange/10 text-neon-orange hover:bg-neon-orange/20 transition-colors disabled:opacity-40"
-                >
-                  {rerolling ? "..." : "🎲 Reroll"}
-                </button>
-              )}
+              <Difficulty level={quest.difficulty} size={15} />
             </div>
+            <div className="mt-4 text-[3.6rem] leading-none">{emoji ?? <PillarIcon pillar={pillar} size={54} />}</div>
+            <h2 className="mt-3 font-display text-[1.65rem] font-extrabold leading-[1.1] [text-wrap:balance]">{rest || quest.title}</h2>
+            <p className="mt-2.5 max-w-prose text-base font-medium leading-snug">{quest.description}</p>
+            <div className="relative mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 font-display text-sm font-bold tnum">
+              <span className="inline-flex items-center gap-1"><Zap size={17} fill="currentColor" aria-hidden="true" /> {quest.xpReward} XP</span>
+              {quest.coinReward > 0 && (
+                <span className="inline-flex items-center gap-1"><Coins size={17} aria-hidden="true" /> {quest.coinReward}</span>
+              )}
+              {quest.minutes > 0 && (
+                <span className="inline-flex items-center gap-1"><Timer size={17} aria-hidden="true" /> {quest.minutes} мин</span>
+              )}
+              <span className="inline-flex items-center gap-1"><Clock size={17} aria-hidden="true" /> {formatTimeLeft(quest.expiresAt)}</span>
+            </div>
+            <p className="relative mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-semibold">
+              <span className="inline-flex items-center gap-1">
+                {quest.lobbyId ? <Users size={15} aria-hidden="true" /> : <Globe size={15} aria-hidden="true" />}
+                {quest.lobbyId ? "Багийн quest" : "Нийтийн quest"}
+              </span>
+              {quest.bonusClass && <span>{CLASS_INFO[quest.bonusClass].emoji} {CLASS_INFO[quest.bonusClass].mn} бол XP +25%</span>}
+            </p>
           </div>
         </AnimatedItem>
 
         {!mySubmission && !quest.isOpen && (
           <AnimatedItem>
-            <div className="game-card p-5 text-center text-sm text-muted-foreground">
-              ⌛ Энэ quest-ийн хугацаа дууссан тул шинээр илгээх боломжгүй.
-            </div>
+            <p className="flex items-center justify-center gap-2 text-center text-sm text-muted-foreground">
+              <Hourglass size={17} aria-hidden="true" /> Энэ quest-ийн хугацаа дууссан.
+            </p>
           </AnimatedItem>
         )}
 
         {!mySubmission && quest.isOpen && (
           <AnimatedItem>
-            <div className="game-card p-5 space-y-4">
-              <h3 className="font-display text-sm font-semibold">Submit Proof</h3>
+            <div id="submit" className="scroll-mt-20 space-y-4">
               <input
                 ref={fileRef}
                 type="file"
@@ -570,36 +585,35 @@ export default function QuestDetailPage() {
                         <button
                           onClick={() => removePicked(p.id)}
                           disabled={uploading}
-                          className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/70 text-white text-xs flex items-center justify-center hover:bg-destructive transition-colors"
+                          className="absolute top-1 right-1 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-white"
                           aria-label="Устгах"
                         >
-                          ✕
+                          <X size={16} aria-hidden="true" />
                         </button>
-                        {p.type === "VIDEO" && (
-                          <span className="absolute bottom-1 left-1 pill bg-black/70 text-white text-[10px]">🎥</span>
-                        )}
                       </div>
                     ))}
                     {picked[0]?.type !== "VIDEO" && picked.length < MAX_PHOTOS && (
                       <button
                         onClick={() => fileRef.current?.click()}
                         disabled={uploading}
-                        className="aspect-square rounded-xl border-2 border-dashed border-border hover:border-volt/40 flex items-center justify-center text-2xl text-muted-foreground hover:text-volt transition-colors"
+                        className="aspect-square rounded-xl border-2 border-dashed border-border flex items-center justify-center text-muted-foreground"
                         aria-label="Зураг нэмэх"
                       >
-                        ＋
+                        <ImagePlus size={26} aria-hidden="true" />
                       </button>
                     )}
                   </div>
 
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-[13px] text-muted-foreground tnum">
                     {picked.length} / {MAX_PHOTOS} {picked[0]?.type === "VIDEO" ? "видео" : "зураг"}
                   </div>
 
                   <input
                     value={caption}
                     onChange={(e) => setCaption(e.target.value)}
-                    placeholder="Caption бичих..."
+                    placeholder="Юу болсон бэ? (заавал биш)"
+                    aria-label="Тайлбар"
+                    maxLength={300}
                     className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 transition-all placeholder:text-muted-foreground/50"
                   />
 
@@ -609,30 +623,32 @@ export default function QuestDetailPage() {
                       disabled={uploading}
                       className="btn-game flex-1 text-sm disabled:opacity-40"
                     >
-                      {uploading ? "Хуулж байна..." : "Илгээх"}
+                      {uploading ? "Илгээж байна..." : "Найзууддаа илгээх"}
                     </button>
                     <button
                       onClick={clearPreview}
                       disabled={uploading}
-                      className="btn-game-outline text-sm px-4"
+                      aria-label="Болих"
+                      className="btn-game-outline !px-4"
                     >
-                      ✕
+                      <X size={18} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
               ) : (
-                <button
-                  onClick={() => fileRef.current?.click()}
-                  className="w-full border-2 border-dashed border-border rounded-2xl py-10 text-center hover:border-volt/40 transition-all group"
-                >
-                  <div className="text-4xl mb-2">📸 🎥</div>
-                  <div className="text-sm font-semibold text-foreground group-hover:text-volt transition-colors">
-                    Камераар зураг/видео авах
-                  </div>
-                  <div className="text-[11px] text-muted-foreground mt-1">
-                    Зөвхөн өнөөдөр авсан зураг/видео · ≤10MB / ≤80MB
-                  </div>
-                </button>
+                <div className="text-center">
+                  <button onClick={() => fileRef.current?.click()} className="btn-game flex w-full items-center justify-center gap-2.5 !py-4 text-base">
+                    <Camera size={24} strokeWidth={2.4} aria-hidden="true" /> Хийсэн! Баталъя
+                  </button>
+                  <p className="mt-3 text-[13px] leading-snug text-muted-foreground">
+                    Зөвхөн өнөөдөр авсан зураг эсвэл видео. Зураг 10MB, видео 80MB хүртэл.
+                  </p>
+                  {quest.lobbyId && (
+                    <button onClick={handleReroll} disabled={rerolling} className="press mt-1 inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-semibold text-muted-foreground disabled:opacity-50">
+                      <Dices size={18} aria-hidden="true" /> {rerolling ? "Сольж байна" : "Өөр quest-ээр солих"}
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           </AnimatedItem>
@@ -640,46 +656,36 @@ export default function QuestDetailPage() {
 
         {mySubmission && !editing && (
           <AnimatedItem>
-            <div className={`game-card p-4 ring-1 ${
-              mySubmission.vetoStatus === "APPROVED" ? "ring-neon-green/30 glow-green" :
-              mySubmission.vetoStatus === "REJECTED" ? "ring-destructive/30" :
-              "ring-neon-gold/30"
-            }`}>
-              <div className="flex items-center gap-2 flex-wrap">
-                {mySubmission.vetoStatus === "APPROVED" && (
-                  <>
-                    <span className="text-neon-green font-semibold">Quest Complete!</span>
-                    <span className="pill bg-neon-gold/10 text-neon-gold font-mono">+{mySubmission.xpAwarded} XP</span>
-                  </>
-                )}
-                {mySubmission.vetoStatus === "PENDING" && (
-                  <>
-                    <span className="text-neon-gold font-semibold">Vote хүлээж байна...</span>
-                    <span className="pill bg-neon-green/10 text-neon-green">{mySubmission.approveCount}</span>
-                    <span className="pill bg-destructive/10 text-destructive">{mySubmission.rejectCount}</span>
-                  </>
-                )}
-                {mySubmission.vetoStatus === "REJECTED" && (
-                  <span className="text-destructive font-semibold">Rejected</span>
-                )}
-                {mySubmission.vetoStatus === "PENDING" && (
-                  <div className="ml-auto flex gap-2">
-                    <button
-                      onClick={startEditing}
-                      className="pill bg-volt/15 text-volt hover:bg-volt/25 transition-colors"
-                    >
-                      ✎ Засах
-                    </button>
-                    <button
-                      onClick={deleteSubmission}
-                      disabled={deleting}
-                      className="pill bg-destructive/15 text-destructive hover:bg-destructive/25 transition-colors disabled:opacity-40"
-                    >
-                      {deleting ? "..." : "🗑 Устгах"}
-                    </button>
-                  </div>
-                )}
+            <div className="game-card p-4">
+              <div className="flex items-center gap-3">
+                <span
+                  className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl ${
+                    mySubmission.vetoStatus === "APPROVED" ? "bg-neon-green text-[#00291A]" : mySubmission.vetoStatus === "REJECTED" ? "bg-neon-red text-[#2A0006]" : "bg-neon-gold text-[#241800]"
+                  }`}
+                >
+                  {mySubmission.vetoStatus === "APPROVED" ? <Check size={24} strokeWidth={3} aria-hidden="true" /> : mySubmission.vetoStatus === "REJECTED" ? <X size={24} strokeWidth={3} aria-hidden="true" /> : <Hourglass size={22} aria-hidden="true" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-[15px] font-bold">
+                    {mySubmission.vetoStatus === "APPROVED" ? `Батлагдлаа! +${mySubmission.xpAwarded} XP` : mySubmission.vetoStatus === "REJECTED" ? "Найзууд чинь татгалзсан" : "Найзуудын санал хүлээж байна"}
+                  </h3>
+                  {mySubmission.vetoStatus === "PENDING" && (
+                    <p className="text-[13px] text-muted-foreground tnum">
+                      {mySubmission.approveCount} баталсан, {mySubmission.rejectCount} татгалзсан
+                    </p>
+                  )}
+                </div>
               </div>
+              {mySubmission.vetoStatus === "PENDING" && (
+                <div className="mt-3 flex gap-2">
+                  <button onClick={startEditing} className="btn-game-outline inline-flex flex-1 items-center justify-center gap-1.5">
+                    <Pencil size={16} aria-hidden="true" /> Засах
+                  </button>
+                  <button onClick={deleteSubmission} disabled={deleting} className="btn-game-outline inline-flex items-center justify-center gap-1.5 text-destructive">
+                    <Trash2 size={16} aria-hidden="true" /> {deleting ? "..." : "Устгах"}
+                  </button>
+                </div>
+              )}
             </div>
           </AnimatedItem>
         )}
@@ -688,8 +694,8 @@ export default function QuestDetailPage() {
           <AnimatedItem>
             <div className="game-card p-5 space-y-4 ring-1 ring-volt/30">
               <div className="flex items-center justify-between">
-                <h3 className="font-display text-sm font-semibold">Submission засах</h3>
-                <span className="text-[11px] text-muted-foreground">Media өөрчилбөл vote дахин эхэлнэ</span>
+                <h3 className="font-display text-base font-bold">Нотолгоогоо засах</h3>
+                <span className="text-xs text-muted-foreground">Зураг солибол санал дахин эхэлнэ</span>
               </div>
 
               <input
@@ -714,9 +720,10 @@ export default function QuestDetailPage() {
                     <button
                       onClick={() => removeEditUrl(url)}
                       disabled={editSaving}
-                      className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/70 text-white text-xs flex items-center justify-center hover:bg-destructive transition-colors"
+                      aria-label="Зураг хасах"
+                      className="absolute top-1 right-1 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-white"
                     >
-                      ✕
+                      <X size={16} aria-hidden="true" />
                     </button>
                   </div>
                 ))}
@@ -724,13 +731,14 @@ export default function QuestDetailPage() {
                   <div key={p.id} className="relative aspect-square rounded-xl overflow-hidden border border-volt/40 bg-black">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={p.previewUrl} alt="" className="w-full h-full object-cover" />
-                    <span className="absolute bottom-1 left-1 pill bg-volt/80 text-white text-[10px]">шинэ</span>
+                    <span className="absolute bottom-1 left-1 pill bg-volt text-ink">шинэ</span>
                     <button
                       onClick={() => removeEditPicked(p.id)}
                       disabled={editSaving}
-                      className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/70 text-white text-xs flex items-center justify-center hover:bg-destructive transition-colors"
+                      aria-label="Зураг хасах"
+                      className="absolute top-1 right-1 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-white"
                     >
-                      ✕
+                      <X size={16} aria-hidden="true" />
                     </button>
                   </div>
                 ))}
@@ -739,9 +747,10 @@ export default function QuestDetailPage() {
                     <button
                       onClick={() => editFileRef.current?.click()}
                       disabled={editSaving}
-                      className="aspect-square rounded-xl border-2 border-dashed border-border hover:border-volt/40 flex items-center justify-center text-2xl text-muted-foreground hover:text-volt transition-colors"
+                      aria-label="Зураг нэмэх"
+                      className="aspect-square rounded-xl border-2 border-dashed border-border flex items-center justify-center text-muted-foreground"
                     >
-                      ＋
+                      <ImagePlus size={26} aria-hidden="true" />
                     </button>
                   )}
               </div>
@@ -749,7 +758,8 @@ export default function QuestDetailPage() {
               <input
                 value={editCaption}
                 onChange={(e) => setEditCaption(e.target.value)}
-                placeholder="Caption..."
+                placeholder="Юу болсон бэ?"
+                aria-label="Тайлбар"
                 className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 transition-all placeholder:text-muted-foreground/50"
               />
 
@@ -775,10 +785,8 @@ export default function QuestDetailPage() {
 
         {submissions.length > 0 && (
           <AnimatedItem>
-            <h3 className="font-display text-sm font-semibold mb-3">
-              Submissions ({submissions.length})
-            </h3>
-            <div className="space-y-3">
+            <h3 className="mb-3 font-display text-lg font-bold">Нотолгоо</h3>
+            <div className="space-y-6">
               {submissions.map((sub) => {
                 const isMine = sub.user.id === currentUserId;
                 const myVote = sub.votes.find((v) => v.voterId === currentUserId);
@@ -791,26 +799,20 @@ export default function QuestDetailPage() {
                 const allUrls = [sub.mediaUrl, ...(sub.extraMediaUrls ?? [])];
 
                 return (
-                  <div key={sub.id} className="game-card p-3.5">
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className="w-6 h-6 rounded-full bg-volt/15 flex items-center justify-center text-[10px] font-bold text-volt">
-                        {sub.user.displayName[0]}
+                  <article key={sub.id}>
+                    <div className="mb-2.5 flex items-center gap-2.5">
+                      <UserAvatar user={sub.user} size={38} />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[15px] font-bold leading-tight">{sub.user.displayName}</div>
+                        <div className="text-xs text-muted-foreground tnum">
+                          {new Date(sub.createdAt).toLocaleTimeString("mn-MN", { hour: "2-digit", minute: "2-digit" })}
+                        </div>
                       </div>
-                      <span className="text-sm font-medium">{sub.user.displayName}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {new Date(sub.createdAt).toLocaleTimeString()}
+                      <span className={`text-[13px] font-semibold ${sub.vetoStatus === "APPROVED" ? "text-neon-green" : sub.vetoStatus === "REJECTED" ? "text-neon-red" : "text-neon-gold"}`}>
+                        {sub.vetoStatus === "APPROVED" ? "Батлагдсан" : sub.vetoStatus === "REJECTED" ? "Татгалзсан" : "Хүлээж буй"}
                       </span>
-                      {/* Status badge */}
-                      {sub.vetoStatus === "PENDING" && (
-                        <span className="pill bg-neon-gold/10 text-neon-gold ml-auto">Pending</span>
-                      )}
-                      {sub.vetoStatus === "APPROVED" && (
-                        <span className="pill bg-neon-green/10 text-neon-green ml-auto">Approved</span>
-                      )}
-                      {sub.vetoStatus === "REJECTED" && (
-                        <span className="pill bg-destructive/10 text-destructive ml-auto">Rejected</span>
-                      )}
                     </div>
+                    <div className="relative">
                     {sub.mediaType === "VIDEO" ? (
                       <video
                         src={sub.mediaUrl}
@@ -836,19 +838,20 @@ export default function QuestDetailPage() {
                         ))}
                       </div>
                     )}
-                    {sub.caption && (
-                      <p className="text-sm text-muted-foreground mt-2">{sub.caption}</p>
+                    {myVote && (
+                      <motion.span
+                        key={myVote.verdict}
+                        initial={{ scale: 2.4, opacity: 0, rotate: 4 }}
+                        animate={{ scale: 1, opacity: 1, rotate: -12 }}
+                        transition={{ type: "spring", stiffness: 480, damping: 22 }}
+                        className={`pointer-events-none absolute bottom-4 right-3 rounded-xl border-[5px] bg-black/55 px-3 py-1 font-display text-xl font-black ${myVote.verdict === "APPROVE" ? "border-[#3DFFA2] text-[#3DFFA2]" : "border-[#FF6B79] text-[#FF6B79]"}`}
+                      >
+                        {myVote.verdict === "APPROVE" ? "БАТАЛСАН" : "ҮГҮЙ"}
+                      </motion.span>
                     )}
-
-                    {/* Vote counts */}
-                    {sub.vetoStatus === "PENDING" && (
-                      <div className="flex items-center gap-3 mt-3">
-                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <span className="text-neon-green font-mono">{sub.approveCount}</span> approve
-                          <span className="mx-1">·</span>
-                          <span className="text-destructive font-mono">{sub.rejectCount}</span> reject
-                        </div>
-                      </div>
+                    </div>
+                    {sub.caption && (
+                      <p className="mt-2.5 text-[15px] leading-snug">{sub.caption}</p>
                     )}
 
                     {/* Voter list — show WHO voted what */}
@@ -860,10 +863,8 @@ export default function QuestDetailPage() {
                           const isApprove = verdict === "APPROVE";
                           return (
                             <div key={verdict} className="flex items-center gap-2 flex-wrap">
-                              <span
-                                className={`pill ${isApprove ? "bg-neon-green/10 text-neon-green" : "bg-destructive/10 text-destructive"} font-mono text-[10px]`}
-                              >
-                                {isApprove ? "✓" : "✕"} {voters.length}
+                              <span className={`inline-flex items-center gap-1 text-[13px] font-bold tnum ${isApprove ? "text-neon-green" : "text-neon-red"}`}>
+                                {isApprove ? <Check size={15} strokeWidth={3} aria-label="Баталсан" /> : <X size={15} strokeWidth={3} aria-label="Татгалзсан" />} {voters.length}
                               </span>
                               <div className="flex flex-wrap gap-1.5">
                                 {voters.map((v) => (
@@ -874,7 +875,7 @@ export default function QuestDetailPage() {
                                     className="flex items-center gap-1 pl-1 pr-2 py-0.5 rounded-full bg-secondary hover:bg-secondary/70 transition-colors"
                                   >
                                     <UserAvatar user={v.voter} size={18} linkToProfile={false} />
-                                    <span className="text-[11px] font-medium truncate max-w-[80px]">
+                                    <span className="text-xs font-medium truncate max-w-[80px]">
                                       {v.voter.displayName}
                                     </span>
                                   </Link>
@@ -888,51 +889,36 @@ export default function QuestDetailPage() {
 
                     {/* Vote buttons — can change vote */}
                     {canVote && (
-                      <div className="flex gap-2 mt-3">
-                        <button
-                          onClick={() => handleVote(sub.id, "APPROVE")}
-                          disabled={votingId === sub.id || myVote?.verdict === "APPROVE"}
-                          className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-                            myVote?.verdict === "APPROVE"
-                              ? "bg-neon-green/25 text-neon-green ring-1 ring-neon-green/40"
-                              : "bg-neon-green/10 text-neon-green hover:bg-neon-green/20"
-                          }`}
-                        >
-                          {myVote?.verdict === "APPROVE" ? "Approved" : "Approve"}
-                        </button>
+                      <div className="mt-3 flex gap-3">
                         <button
                           onClick={() => handleVote(sub.id, "REJECT")}
                           disabled={votingId === sub.id || myVote?.verdict === "REJECT"}
-                          className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-                            myVote?.verdict === "REJECT"
-                              ? "bg-destructive/25 text-destructive ring-1 ring-destructive/40"
-                              : "bg-destructive/10 text-destructive hover:bg-destructive/20"
-                          }`}
+                          className="btn-game-outline inline-flex flex-1 items-center justify-center gap-1.5"
                         >
-                          {myVote?.verdict === "REJECT" ? "Rejected" : "Reject"}
+                          <X size={18} strokeWidth={2.8} aria-hidden="true" /> Үгүй ээ
+                        </button>
+                        <button
+                          onClick={() => handleVote(sub.id, "APPROVE")}
+                          disabled={votingId === sub.id || myVote?.verdict === "APPROVE"}
+                          className="btn-game inline-flex flex-[1.7] items-center justify-center gap-1.5"
+                        >
+                          <Check size={19} strokeWidth={3} aria-hidden="true" /> {myVote?.verdict === "APPROVE" ? "Баталсан" : "Үнэхээр хийсэн!"}
                         </button>
                       </div>
                     )}
 
                     {/* Comments */}
-                    <div className="mt-3 pt-3 border-t border-border/50 space-y-2">
+                    <div className="mt-3 space-y-2.5">
                       {sub.comments.length > 0 && (
                         <div className="space-y-2">
                           {sub.comments.map((c) => (
                             <div key={c.id} className="flex items-start gap-2">
-                              <div className="w-6 h-6 rounded-full bg-volt/15 flex items-center justify-center text-[10px] font-bold text-volt shrink-0 overflow-hidden">
-                                {c.user.avatarUrl ? (
-                                  // eslint-disable-next-line @next/next/no-img-element
-                                  <img src={c.user.avatarUrl} alt="" className="w-full h-full object-cover" />
-                                ) : (
-                                  c.user.displayName[0]
-                                )}
-                              </div>
+                              <UserAvatar user={c.user} size={28} />
                               <div className="flex-1 min-w-0">
                                 <div className="text-xs">
                                   <span className="font-semibold">{c.user.displayName}</span>
                                   <span className="text-muted-foreground/70 ml-2">
-                                    {new Date(c.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                    {new Date(c.createdAt).toLocaleTimeString("mn-MN", { hour: "2-digit", minute: "2-digit" })}
                                   </span>
                                 </div>
                                 <div className="text-sm break-words whitespace-pre-wrap">{c.body}</div>
@@ -957,18 +943,20 @@ export default function QuestDetailPage() {
                           placeholder="Сэтгэгдэл бичих..."
                           maxLength={300}
                           disabled={commentSubmitting === sub.id}
-                          className="flex-1 bg-secondary border border-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 placeholder:text-muted-foreground/50"
+                          aria-label="Сэтгэгдэл"
+                          className="min-h-11 min-w-0 flex-1 bg-secondary border border-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 placeholder:text-muted-foreground/50"
                         />
                         <button
                           onClick={() => submitComment(sub.id)}
                           disabled={commentSubmitting === sub.id || !(commentDrafts[sub.id] || "").trim()}
-                          className="pill bg-volt/15 text-volt hover:bg-volt/25 transition-colors disabled:opacity-40"
+                          aria-label="Сэтгэгдэл илгээх"
+                          className="press flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-volt text-ink disabled:bg-secondary disabled:text-muted-foreground"
                         >
-                          {commentSubmitting === sub.id ? "..." : "Илгээх"}
+                          <Send size={18} aria-hidden="true" />
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </article>
                 );
               })}
             </div>

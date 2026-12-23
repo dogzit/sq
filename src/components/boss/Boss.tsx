@@ -130,14 +130,14 @@ export default function Boss({
 
       {!beaten && <ellipse cx="120" cy="140" rx="130" ry="150" fill={`url(#aura-${uid})`} />}
 
-      <motion.g animate={body} style={{ transformOrigin: "120px 150px" }}>
+      <motion.g animate={body} style={{ originX: 0.5, originY: 0.5 }}>
         {/* Cable legs with plugs */}
         {CABLES.map((c, i) => (
           <motion.g
             key={i}
             animate={live ? { rotate: [i % 2 ? 7 : -7, i % 2 ? -7 : 7, i % 2 ? 7 : -7] } : { rotate: 0 }}
             transition={{ duration: 2.6 + i * 0.35, repeat: live ? Infinity : 0, ease: "easeInOut" }}
-            style={{ transformOrigin: "120px 232px" }}
+            style={{ originX: 0.5, originY: 0 }}
           >
             <path d={c.d} fill="none" stroke="#0C0A14" strokeWidth="11" strokeLinecap="round" />
             <path d={c.d} fill="none" stroke={beaten ? "#4A4458" : skin.rim} strokeWidth="6" strokeLinecap="round" />
@@ -208,7 +208,7 @@ export default function Boss({
               initial={false}
               animate={{ scaleY: lid }}
               transition={{ duration: 0.09 }}
-              style={{ transformOrigin: "120px 62px" }}
+              style={{ originX: 0.5, originY: 0 }}
             />
           )}
         </g>
@@ -231,7 +231,7 @@ export default function Boss({
           <motion.g
             animate={live ? { scaleY: [1, 1.22, 1] } : { scaleY: 1 }}
             transition={{ duration: 1.9, repeat: live ? Infinity : 0, ease: "easeInOut" }}
-            style={{ transformOrigin: "120px 152px" }}
+            style={{ originX: 0.5, originY: 0 }}
           >
             <path d="M80 152 Q120 140 160 152 Q160 198 120 202 Q80 198 80 152 Z" fill="#12040C" />
             <path d="M84 153 L92 168 L101 150 L110 167 L120 149 L130 167 L139 150 L148 168 L156 153 Q120 141 84 153 Z" fill="#FFF7FB" />
@@ -249,11 +249,10 @@ export default function Boss({
 
         {/* Notification badges stuck to the case */}
         {!beaten && (
-          <g fontFamily="var(--font-unbounded), sans-serif" fontWeight="700" textAnchor="middle" fill="#fff">
+          <g fontFamily="var(--font-tektur), sans-serif" fontWeight="700" textAnchor="middle" fill="#fff">
             <motion.g
               animate={live ? { scale: [1, 1.15, 1] } : { scale: 1 }}
               transition={{ duration: 1.3, repeat: live ? Infinity : 0 }}
-              style={{ transformOrigin: "184px 40px" }}
             >
               <circle cx="184" cy="40" r="19" fill="#FF2D46" stroke="#0C0A14" strokeWidth="4" />
               <text x="184" y="45" fontSize="12">99+</text>

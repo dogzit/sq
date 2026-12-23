@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Unbounded, Onest, JetBrains_Mono } from "next/font/google";
+import { Tektur, Onest, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
 
 // Ө and Ү live in the cyrillic-ext subset. Without it Mongolian text falls back to another font.
-const unbounded = Unbounded({
-  variable: "--font-unbounded",
+// Many display fonts lack these two letters even in that subset: check them before changing Tektur.
+const tektur = Tektur({
+  variable: "--font-tektur",
   subsets: ["latin", "cyrillic", "cyrillic-ext"],
 });
 
@@ -50,7 +51,7 @@ export const metadata: Metadata = {
   other: {
     "mobile-web-app-capable": "yes",
     "apple-mobile-web-app-capable": "yes",
-    "msapplication-TileColor": "#07070A",
+    "msapplication-TileColor": "#0B0A12",
     "msapplication-tap-highlight": "no",
   },
 };
@@ -58,8 +59,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   themeColor: "#0B0A12",
   viewportFit: "cover",
 };
@@ -114,7 +113,7 @@ export default function RootLayout({
   return (
     <html
       lang="mn"
-      className={`${unbounded.variable} ${onest.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${tektur.variable} ${onest.variable} ${jetbrainsMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>

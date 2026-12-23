@@ -1,80 +1,113 @@
 "use client";
 
-import TopBar from "@/components/TopBar";
-import { SkeletonList } from "@/components/Skeleton";
-import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
-import { useQuests } from "@/lib/swr";
+import { useState } from "react";
 import Link from "next/link";
-import QuestCard, { sortQuestsByDoneLast } from "@/components/QuestCard";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronRight, PenLine } from "lucide-react";
+import PillarIcon from "@/components/PillarIcon";
+import QuestCard, { questRank, sortQuestsByDoneLast } from "@/components/QuestCard";
+import { SkeletonList } from "@/components/Skeleton";
+import TopBar from "@/components/TopBar";
+import { PILLARS, PILLAR_INFO, type Pillar } from "@/lib/pillars";
+import { useQuests } from "@/lib/swr";
 
 export default function QuestsPage() {
   const { quests, isLoading } = useQuests();
+  const [filter, setFilter] = useState<Pillar | null>(null);
+
+  const list = sortQuestsByDoneLast(filter ? quests.filter((q: any) => q.pillar === filter) : quests);
+  const toVote = list.filter((q: any) => (q._count?.submissions ?? 0) > 0);
+  const open = list.filter((q: any) => !toVote.includes(q) && questRank(q) === 0);
+  const mine = list.filter((q: any) => !toVote.includes(q) && questRank(q) > 0);
+  const sections = [
+    { title: "Чиний санал хэрэгтэй", items: toVote },
+    { title: "Хийх", items: open },
+    { title: "Илгээсэн", items: mine },
+  ].filter((s) => s.items.length > 0);
 
   return (
     <>
       <TopBar
-        title="Quests"
-        showBack
+        title="Quest"
         rightAction={
-          <Link
-            href="/quests/mine"
-            className="text-xs px-3 py-1.5 rounded-full font-semibold bg-volt/15 text-volt"
-          >
-            Минийх
+          <Link href="/quests/mine" className="press flex h-11 items-center px-2 text-sm font-semibold text-volt">
+            Миний зохиосон
           </Link>
         }
       />
 
-      <div className="px-4 py-4 space-y-3 max-w-2xl mx-auto">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-sm font-semibold text-foreground">
-            Daily Challenges
-          </h2>
-          <span className="pill bg-volt/10 text-volt">
-            {isLoading ? "..." : `${quests.length} active`}
-          </span>
+      <div className="mx-auto max-w-2xl px-4 py-4">
+        <div role="group" aria-label="Чиглэлээр шүүх" className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          <button
+            onClick={() => setFilter(null)}
+            aria-pressed={filter === null}
+            className={`press min-h-11 flex-shrink-0 rounded-xl px-4 text-sm font-bold ${filter === null ? "bg-foreground text-background" : "bg-secondary"}`}
+          >
+            Бүгд
+          </button>
+          {PILLARS.map((p) => (
+            <button
+              key={p}
+              data-pillar={p}
+              onClick={() => setFilter(filter === p ? null : p)}
+              aria-pressed={filter === p}
+              className={`press inline-flex min-h-11 flex-shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold ${filter === p ? "pillar-solid" : "bg-secondary"}`}
+            >
+              <PillarIcon pillar={p} size={17} className={filter === p ? "" : "pillar-text"} /> {PILLAR_INFO[p].mn}
+            </button>
+          ))}
         </div>
 
-        <Link
-          href="/quests/create"
-          className="game-card p-3.5 flex items-center justify-between border-2 border-dashed border-border hover:border-volt/40 transition-all group"
-        >
-          <div className="flex items-center gap-3">
-            <div className="emoji-ring text-lg">➕</div>
-            <div>
-              <div className="text-sm font-semibold group-hover:text-volt transition-colors">
-                Өөрийн quest үүсгэх
-              </div>
-              <div className="text-[11px] text-muted-foreground">
-                Админ батлахад та өөрөө шагнал авна
-              </div>
+        <div className="mt-5 space-y-7">
+          {isLoading ? (
+            <SkeletonList count={4} />
+          ) : sections.length === 0 ? (
+            <div className="game-card p-7 text-center">
+              <h2 className="font-display text-base font-bold">{filter ? `"${PILLAR_INFO[filter].mn}" quest алга` : "Quest алга байна"}</h2>
+              <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted-foreground">
+                {filter ? "Өөр чиглэл сонгож үз." : "Багтай болмогц өдөр бүр шинэ quest ирнэ."}
+              </p>
+              {filter ? (
+                <button onClick={() => setFilter(null)} className="btn-game-outline mt-4">Бүгдийг харах</button>
+              ) : (
+                <Link href="/lobbies" className="btn-game mt-4">Багтай болох</Link>
+              )}
             </div>
-          </div>
-          <span className="text-muted-foreground group-hover:text-volt transition-colors">→</span>
-        </Link>
+          ) : (
+            sections.map((s) => (
+              <section key={s.title}>
+                <h2 className="mb-3 font-display text-base font-bold">
+                  {s.title} <span className="text-muted-foreground tnum">{s.items.length}</span>
+                </h2>
+                <div className="space-y-2.5">
+                  <AnimatePresence initial={false} mode="popLayout">
+                    {s.items.map((q: any) => (
+                      <motion.div
+                        key={q.id}
+                        layout
+                        initial={{ opacity: 0, scale: 0.96 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.96 }}
+                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                      >
+                        <QuestCard quest={q} />
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+                </div>
+              </section>
+            ))
+          )}
 
-        {isLoading ? (
-          <SkeletonList count={4} />
-        ) : quests.length === 0 ? (
-          <div className="game-card p-10 text-center">
-            <div className="emoji-ring mx-auto mb-4 w-16 h-16 text-2xl">🎯</div>
-            <h3 className="font-display text-base font-bold mb-1">No Active Quests</h3>
-            <p className="text-sm text-muted-foreground mb-4">
-              Join a lobby and generate quests to start earning XP!
-            </p>
-            <Link href="/lobbies" className="btn-game inline-block">
-              Find a Lobby
-            </Link>
-          </div>
-        ) : (
-          <AnimatedList className="space-y-2">
-            {sortQuestsByDoneLast(quests).map((quest: any) => (
-              <AnimatedItem key={quest.id}>
-                <QuestCard quest={quest} />
-              </AnimatedItem>
-            ))}
-          </AnimatedList>
-        )}
+          <Link href="/quests/create" className="press flex items-center gap-3 rounded-[1.25rem] border-2 border-dashed border-border p-4">
+            <PenLine size={24} className="flex-shrink-0 text-volt" aria-hidden="true" />
+            <span className="flex-1">
+              <span className="block text-[15px] font-bold">Өөрөө quest зохио</span>
+              <span className="block text-[13px] text-muted-foreground">Админ баталбал бүгд хийнэ, чи шагнал авна</span>
+            </span>
+            <ChevronRight size={20} className="text-muted-foreground" aria-hidden="true" />
+          </Link>
+        </div>
       </div>
     </>
   );

@@ -25,11 +25,11 @@ Pillars: MOVE volt, CREATE pink, CONNECT blue, KIND gold, EXPLORE violet.
 
 ## Type
 
-- **Unbounded** for display: titles, numbers that matter, boss names. Wide, so keep it at 28px or smaller on phones.
+- **Tektur** for display: titles, numbers that matter, boss names. Square, arcade-like shapes. Weights 700 to 900.
 - **Onest** for everything else.
 - **JetBrains Mono** for codes and timers only.
 
-All three carry the full Mongolian alphabet (Ө, Ү need the `cyrillic-ext` subset). A font without it must not be used.
+All three carry the full Mongolian alphabet (Ө, Ү need the `cyrillic-ext` subset). A font without them must not be used. Unbounded, Russo One and Dela Gothic One were tested and lack them.
 
 ## Components
 

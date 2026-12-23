@@ -1,4 +1,9 @@
 import useSWR, { type SWRConfiguration } from "swr";
+import type { BossState } from "@/lib/boss";
+import type { DayWeather } from "@/lib/weather";
+
+/** BossState after JSON: dates are strings. */
+export type BossBattle = Omit<BossState, "endsAt"> & { endsAt: string };
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
@@ -198,4 +203,22 @@ export function useLocations(lobbyId: string) {
     isError: error,
     mutate,
   };
+}
+
+/** The weekly boss of a lobby. Without a lobbyId the server picks the user's most active lobby. */
+export function useBoss(lobbyId?: string) {
+  const url = lobbyId ? `/api/boss?lobbyId=${lobbyId}` : "/api/boss";
+  const { data, error, isLoading, mutate } = useSWR(url, fetcher, defaultConfig);
+  return {
+    battle: (data?.battle ?? null) as BossBattle | null,
+    isLoading,
+    isError: error,
+    mutate,
+  };
+}
+
+/** City weather for the scene. Rarely changes, so one request per visit. */
+export function useWeather() {
+  const { data } = useSWR("/api/weather", fetcher, { ...defaultConfig, dedupingInterval: 900_000, revalidateIfStale: false });
+  return { weather: (data?.weather ?? null) as DayWeather | null, occasion: (data?.occasion ?? null) as string | null };
 }

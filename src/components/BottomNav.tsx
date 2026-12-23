@@ -1,150 +1,199 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { motion } from "framer-motion";
-import { useUser } from "@/lib/swr";
+import { AnimatePresence, motion, useDragControls } from "framer-motion";
+import {
+  Brain, Camera, Dumbbell, Gamepad2, Home, Images, LifeBuoy, Map as MapIcon, Newspaper, Plus,
+  Search, Shield, ShoppingBag, Tent, Trophy, User, Users, Zap, type LucideIcon,
+} from "lucide-react";
+import PillarIcon from "@/components/PillarIcon";
+import { splitLeadingEmoji } from "@/components/QuestCard";
+import { buzz } from "@/lib/haptics";
+import { pillarOf } from "@/lib/pillars";
+import { useQuests, useUser } from "@/lib/swr";
 
-const navItems = [
-  {
-    href: "/dashboard",
-    label: "Home",
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
-        <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-      </svg>
-    ),
-  },
-  {
-    href: "/quests",
-    label: "Quests",
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-      </svg>
-    ),
-  },
-  {
-    href: "/lobbies",
-    label: "Party",
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-      </svg>
-    ),
-  },
-  {
-    href: "/feed",
-    label: "Feed",
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4 11a9 9 0 0 1 9 9" />
-        <path d="M4 4a16 16 0 0 1 16 16" />
-        <circle cx="5" cy="19" r="1.5" fill="currentColor" />
-      </svg>
-    ),
-  },
-  {
-    href: "/users",
-    label: "Users",
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="11" cy="11" r="7" />
-        <path d="m20 20-3.5-3.5" />
-      </svg>
-    ),
-  },
-  {
-    href: "/shop",
-    label: "Shop",
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-        <line x1="3" x2="21" y1="6" y2="6" />
-        <path d="M16 10a4 4 0 0 1-8 0" />
-      </svg>
-    ),
-  },
-  {
-    href: "/profile",
-    label: "Profile",
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="8" r="5" />
-        <path d="M20 21a8 8 0 0 0-16 0" />
-      </svg>
-    ),
-  },
+const TABS: { href: string; label: string; icon: LucideIcon }[] = [
+  { href: "/dashboard", label: "Нүүр", icon: Home },
+  { href: "/quests", label: "Quest", icon: Zap },
+  { href: "/lobbies", label: "Баг", icon: Users },
+  { href: "/profile", label: "Би", icon: User },
 ];
 
-const adminItem = {
-  href: "/admin",
-  label: "Admin",
-  icon: (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-      <path d="m9 12 2 2 4-4" />
-    </svg>
-  ),
-};
+const PLACES: { href: string; label: string; icon: LucideIcon }[] = [
+  { href: "/feed", label: "Мэдээ", icon: Newspaper },
+  { href: "/leaderboard", label: "Чансаа", icon: Trophy },
+  { href: "/shop", label: "Дэлгүүр", icon: ShoppingBag },
+  { href: "/map", label: "Газрын зураг", icon: MapIcon },
+  { href: "/games", label: "Тулаан", icon: Gamepad2 },
+  { href: "/trivia", label: "Trivia", icon: Brain },
+  { href: "/albums", label: "Дурсамж", icon: Images },
+  { href: "/pushups", label: "Суниалт", icon: Dumbbell },
+  { href: "/safe-mode", label: "Аялал", icon: Tent },
+  { href: "/users", label: "Хүн хайх", icon: Search },
+  { href: "/help", label: "Тусламж", icon: LifeBuoy },
+];
+
+/** Opens from the middle button: prove a quest now, or go anywhere else in the app. */
+function ActionSheet({ onClose, isAdmin }: { onClose: () => void; isAdmin: boolean }) {
+  const { quests } = useQuests();
+  const drag = useDragControls();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const open = quests.filter((q: any) => !q.submissions?.length).slice(0, 4);
+  const places = isAdmin ? [...PLACES, { href: "/admin", label: "Админ", icon: Shield }] : PLACES;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <motion.div className="fixed inset-0 z-[60]" initial="hidden" animate="show" exit="hidden">
+      <motion.button
+        aria-label="Хаах"
+        onClick={onClose}
+        variants={{ hidden: { opacity: 0 }, show: { opacity: 1 } }}
+        transition={{ duration: 0.18 }}
+        className="absolute inset-0 h-full w-full bg-black/65"
+      />
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Бүх цэс"
+        variants={{ hidden: { y: "100%" }, show: { y: 0 } }}
+        transition={{ type: "spring", stiffness: 380, damping: 36 }}
+        drag="y"
+        dragControls={drag}
+        dragListener={false}
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 0.7 }}
+        onDragEnd={(_, info) => (info.offset.y > 90 || info.velocity.y > 600) && onClose()}
+        className="absolute inset-x-0 bottom-0 mx-auto max-h-[86dvh] max-w-2xl overflow-y-auto rounded-t-[1.75rem] border-t border-border bg-card px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))]"
+      >
+        <div onPointerDown={(e) => drag.start(e)} className="flex cursor-grab touch-none justify-center py-3.5">
+          <span className="h-1.5 w-11 rounded-full bg-muted-foreground/40" />
+        </div>
+
+        <h2 className="font-display text-lg font-bold">Юу хийсэн бэ?</h2>
+        {open.length > 0 ? (
+          <ul className="mt-3 space-y-2">
+            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+            {open.map((q: any) => {
+              const pillar = pillarOf(q);
+              return (
+                <li key={q.id}>
+                  <Link
+                    href={`/quests/${q.id}#submit`}
+                    onClick={onClose}
+                    data-pillar={pillar}
+                    className="press flex min-h-14 items-center gap-3 rounded-2xl bg-secondary px-3 py-2.5"
+                  >
+                    <span className="pillar-solid flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl">
+                      <PillarIcon pillar={pillar} size={18} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold">{splitLeadingEmoji(q.title).rest || q.title}</span>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-volt">
+                      <Camera size={17} aria-hidden="true" /> Батлах
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">Батлах quest алга. Шинийг нь Quest хуудаснаас сонго.</p>
+        )}
+
+        <nav aria-label="Бусад хуудас" className="mt-6 grid grid-cols-4 gap-x-1 gap-y-4">
+          {places.map(({ href, label, icon: Icon }, i) => (
+            <motion.div
+              key={href}
+              variants={{ hidden: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0, transition: { delay: 0.05 + i * 0.018 } } }}
+            >
+              <Link href={href} onClick={onClose} className="press flex flex-col items-center gap-1.5 text-center">
+                <span className="flex h-[3.25rem] w-[3.25rem] items-center justify-center rounded-2xl bg-secondary text-foreground">
+                  <Icon size={22} aria-hidden="true" />
+                </span>
+                <span className="text-[12px] font-medium leading-tight text-muted-foreground">{label}</span>
+              </Link>
+            </motion.div>
+          ))}
+        </nav>
+      </motion.div>
+    </motion.div>
+  );
+}
 
 export default function BottomNav() {
   const pathname = usePathname();
   const { user } = useUser();
+  const { quests } = useQuests();
+  const [open, setOpen] = useState(false);
 
-  const items = user?.isAdmin ? [...navItems, adminItem] : navItems;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const votes = quests.reduce((n: number, q: any) => n + (q._count?.submissions ?? 0), 0);
+  const badges: Record<string, number> = { "/quests": votes, "/profile": user?.unclaimedAchievements ?? 0 };
+
+  const tab = ({ href, label, icon: Icon }: (typeof TABS)[number]) => {
+    const active = pathname.startsWith(href);
+    const badge = badges[href] ?? 0;
+    return (
+      <Link
+        key={href}
+        href={href}
+        aria-current={active ? "page" : undefined}
+        className={`press relative flex min-h-[3.5rem] flex-1 flex-col items-center justify-center gap-1 ${active ? "text-volt" : "text-muted-foreground"}`}
+      >
+        {active && (
+          <motion.span
+            layoutId="nav-pill"
+            className="absolute inset-x-2.5 inset-y-1 -z-10 rounded-2xl bg-secondary"
+            transition={{ type: "spring", stiffness: 480, damping: 36 }}
+          />
+        )}
+        <span className="relative">
+          <Icon size={22} strokeWidth={active ? 2.5 : 2} aria-hidden="true" />
+          {badge > 0 && (
+            <span className="absolute -right-2.5 -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-neon-pink px-1 text-[10px] font-bold leading-none text-[#22000E] ring-2 ring-background">
+              {badge > 9 ? "9+" : badge}
+            </span>
+          )}
+        </span>
+        <span className="text-[11px] font-semibold leading-none">{label}</span>
+      </Link>
+    );
+  };
 
   return (
-    <nav
-      className="fixed bottom-0 left-0 right-0 z-50 border-t border-border/50 bg-background/80 backdrop-blur-xl"
-      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-    >
-      <div className="mx-auto flex max-w-2xl items-center justify-around px-1 py-1 overflow-x-auto hide-scrollbar snap-x">
-        {items.map((item) => {
-          const active = pathname.startsWith(item.href);
-          const isProfile = item.href === "/profile";
-          const unclaimed = isProfile ? (user?.unclaimedAchievements ?? 0) : 0;
-          const shouldNudge = unclaimed > 0 && !active;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="relative flex flex-col items-center gap-0.5 px-1.5 py-1.5 transition-colors active:scale-90 snap-start flex-shrink-0 min-w-[52px]"
+    <>
+      <AnimatePresence>{open && <ActionSheet onClose={() => setOpen(false)} isAdmin={!!user?.isAdmin} />}</AnimatePresence>
+      <nav
+        aria-label="Үндсэн цэс"
+        className="fixed inset-x-0 bottom-0 z-[70] border-t border-border bg-background"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <div className="relative isolate mx-auto flex max-w-2xl items-center px-1">
+          {TABS.slice(0, 2).map(tab)}
+          <div className="flex w-[4.75rem] flex-shrink-0 justify-center">
+            <button
+              onClick={() => {
+                buzz();
+                setOpen((v) => !v);
+              }}
+              aria-label={open ? "Цэс хаах" : "Quest батлах, бүх цэс"}
+              aria-expanded={open}
+              className="btn-game -mt-6 flex h-[3.75rem] w-[3.75rem] items-center justify-center !rounded-[1.35rem] !p-0 ring-[5px] ring-background"
             >
-              {active && (
-                <motion.div
-                  layoutId="nav-pill"
-                  className="absolute -top-1 w-8 h-1 rounded-full bg-volt"
-                  style={{ boxShadow: "0 0 12px rgba(200,255,61, 0.6)" }}
-                  transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                />
-              )}
-              <motion.div
-                animate={active ? { scale: 1.1 } : { scale: 1 }}
-                transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                className={`relative ${active ? "text-volt" : "text-muted-foreground"} ${shouldNudge ? "animate-wiggle" : ""}`}
-              >
-                {item.icon}
-                {unclaimed > 0 && (
-                  <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-neon-red text-[9px] font-bold text-white flex items-center justify-center ring-2 ring-background">
-                    {unclaimed > 9 ? "9+" : unclaimed}
-                  </span>
-                )}
-              </motion.div>
-              <span
-                className={`text-[9px] font-medium leading-none mt-0.5 ${active ? "text-volt" : "text-muted-foreground"
-                  }`}
-              >
-                {item.label}
-              </span>
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
+              <motion.span animate={{ rotate: open ? 135 : 0 }} transition={{ type: "spring", stiffness: 420, damping: 24 }}>
+                <Plus size={30} strokeWidth={3} aria-hidden="true" />
+              </motion.span>
+            </button>
+          </div>
+          {TABS.slice(2).map(tab)}
+        </div>
+      </nav>
+    </>
   );
 }

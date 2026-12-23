@@ -7,7 +7,7 @@ import RealtimeProvider from "@/components/RealtimeProvider";
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-col min-h-dvh">
-      <main className="flex-1 pb-20">{children}</main>
+      <main className="flex-1 pb-28">{children}</main>
       <InstallPrompt />
       <BottomNav />
       <ProfileCompleteModal />

@@ -40,20 +40,20 @@ export default function ThemeToggle() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="inline-flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer">
+      <DropdownMenuTrigger className="inline-flex items-center justify-center h-11 w-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer">
         <SunIcon className="rotate-0 scale-100 transition-transform dark:-rotate-90 dark:scale-0" />
         <MoonIcon className="absolute rotate-90 scale-0 transition-transform dark:rotate-0 dark:scale-100" />
-        <span className="sr-only">Toggle theme</span>
+        <span className="sr-only">Өнгө сонгох</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={() => setTheme("light")}>
-          <SunIcon className="mr-2" /> Light
+          <SunIcon className="mr-2" /> Гэрэлтэй
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => setTheme("dark")}>
-          <MoonIcon className="mr-2" /> Dark
+          <MoonIcon className="mr-2" /> Харанхуй
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => setTheme("system")}>
-          <MonitorIcon className="mr-2" /> System
+          <MonitorIcon className="mr-2" /> Утасны тохиргоогоор
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

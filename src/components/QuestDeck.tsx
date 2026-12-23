@@ -1,0 +1,137 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "framer-motion";
+import { Check, Coins, Shuffle, Timer, Zap } from "lucide-react";
+import PillarIcon from "@/components/PillarIcon";
+import { Difficulty, splitLeadingEmoji } from "@/components/QuestCard";
+import { buzz } from "@/lib/haptics";
+import { PILLAR_INFO, pillarOf } from "@/lib/pillars";
+
+const THROW = 90;
+
+function Face({ quest }: { quest: any }) {
+  const pillar = pillarOf(quest);
+  const { emoji, rest } = splitLeadingEmoji(quest.title);
+  return (
+    <div
+      data-pillar={pillar}
+      className={`pillar-solid relative flex h-full flex-col overflow-hidden rounded-[1.75rem] p-5 ${quest.difficulty === "LEGENDARY" ? "foil" : ""}`}
+    >
+      <PillarIcon pillar={pillar} size={210} strokeWidth={1.4} className="absolute -bottom-10 -right-10 opacity-[0.13]" />
+      <div className="flex items-center justify-between text-[13px] font-bold">
+        <span className="inline-flex items-center gap-1.5">
+          <PillarIcon pillar={pillar} size={17} /> {quest.pillar ? PILLAR_INFO[pillar].mn : "Чөлөөт"}
+        </span>
+        <Difficulty level={quest.difficulty} size={15} />
+      </div>
+      <div className="mt-4 text-[3.4rem] leading-none">{emoji ?? <PillarIcon pillar={pillar} size={52} />}</div>
+      <h3 className="mt-4 font-display text-[1.3rem] font-extrabold leading-[1.15] [text-wrap:balance]">{rest || quest.title}</h3>
+      <p className="mt-2 line-clamp-4 text-[15px] font-medium leading-snug">{quest.description}</p>
+      <div className="mt-auto flex items-center gap-4 pt-3 font-display text-[13px] font-bold tnum">
+        <span className="inline-flex items-center gap-1">
+          <Zap size={16} fill="currentColor" aria-hidden="true" /> {quest.xpReward} XP
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <Coins size={16} aria-hidden="true" /> {quest.coinReward}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <Timer size={16} aria-hidden="true" /> {quest.minutes ?? 20} мин
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function TopCard({ quest, onThrow, onPick }: { quest: any; onThrow: () => void; onPick: () => void }) {
+  const x = useMotionValue(0);
+  const rotate = useTransform(x, [-220, 220], [-14, 14]);
+  const take = useTransform(x, [20, THROW], [0, 1]);
+  const skip = useTransform(x, [-THROW, -20], [1, 0]);
+
+  function end(_: unknown, info: PanInfo) {
+    const pull = info.offset.x + info.velocity.x * 0.12;
+    if (pull > THROW) {
+      buzz(18);
+      onPick();
+    } else if (pull < -THROW) {
+      buzz(8);
+      onThrow();
+    }
+  }
+
+  return (
+    <motion.div
+      className="absolute inset-0 cursor-grab touch-pan-y active:cursor-grabbing"
+      style={{ x, rotate }}
+      drag="x"
+      dragSnapToOrigin
+      dragElastic={0.9}
+      dragConstraints={{ left: 0, right: 0 }}
+      onDragEnd={end}
+      initial={{ scale: 0.94, y: 14 }}
+      animate={{ scale: 1, y: 0 }}
+      exit={{ x: -420, rotate: -22, opacity: 0, transition: { duration: 0.24, ease: "easeIn" } }}
+      transition={{ type: "spring", stiffness: 420, damping: 30 }}
+    >
+      <Face quest={quest} />
+      <motion.span style={{ opacity: take }} className="absolute left-5 top-14 -rotate-12 rounded-xl border-4 border-[#14170A] px-3 py-1 font-display text-xl font-black text-[#14170A]">
+        АВЛАА
+      </motion.span>
+      <motion.span style={{ opacity: skip }} className="absolute right-5 top-14 rotate-12 rounded-xl border-4 border-[#14170A] px-3 py-1 font-display text-xl font-black text-[#14170A]">
+        ӨӨР
+      </motion.span>
+    </motion.div>
+  );
+}
+
+/** Today's quests as a hand of cards. Swipe right to take one, left for another. The buttons do the same. */
+export default function QuestDeck({ quests }: { quests: any[] }) {
+  const router = useRouter();
+  const reduced = useReducedMotion();
+  const [at, setAt] = useState(0);
+  const top = quests[at % quests.length];
+  const behind = quests.length > 1 ? quests[(at + 1) % quests.length] : null;
+  const third = quests.length > 2 ? quests[(at + 2) % quests.length] : null;
+
+  return (
+    <div>
+      <div className="relative h-[19rem]">
+        {third && (
+          <div aria-hidden="true" className="absolute inset-0 origin-bottom translate-y-[1.35rem] scale-[0.88] opacity-45">
+            <Face quest={third} />
+          </div>
+        )}
+        {behind && (
+          <div aria-hidden="true" className="absolute inset-0 origin-bottom translate-y-[0.7rem] scale-[0.94] opacity-75">
+            <Face quest={behind} />
+          </div>
+        )}
+        {reduced ? (
+          <div className="absolute inset-0">
+            <Face quest={top} />
+          </div>
+        ) : (
+          <AnimatePresence initial={false}>
+            <TopCard key={`${top.id}-${at}`} quest={top} onThrow={() => setAt((n) => n + 1)} onPick={() => router.push(`/quests/${top.id}`)} />
+          </AnimatePresence>
+        )}
+      </div>
+      <div className={`flex gap-3 ${behind ? "mt-10" : "mt-4"}`}>
+        {quests.length > 1 && (
+          <button onClick={() => setAt((n) => n + 1)} className="btn-game-outline inline-flex flex-1 items-center justify-center gap-2">
+            <Shuffle size={18} aria-hidden="true" /> Өөр
+          </button>
+        )}
+        <Link href={`/quests/${top.id}`} className="btn-game inline-flex flex-[1.6] items-center justify-center gap-2">
+          <Check size={19} strokeWidth={3} aria-hidden="true" /> Үүнийг хийе
+        </Link>
+      </div>
+      <p className="sr-only" aria-live="polite">
+        {splitLeadingEmoji(top.title).rest}
+      </p>
+    </div>
+  );
+}

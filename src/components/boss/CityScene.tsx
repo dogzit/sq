@@ -71,12 +71,9 @@ export default function CityScene({
       <svg viewBox="0 0 400 420" preserveAspectRatio="xMidYMax slice" className="absolute inset-0 -z-10 h-full w-full" aria-hidden="true">
         {dark && STARS.map((s, i) => <circle key={i} cx={s.x} cy={s.y} r={s.r} fill="#fff" className={i % 3 ? "" : "star"} opacity={0.75} />)}
         {phase === "night" ? (
-          <g>
-            <circle cx="330" cy="70" r="22" fill="#F4EFD8" />
-            <circle cx="321" cy="64" r="20" fill={c.sky[0]} />
-          </g>
+          <path d="M66 150 A22 22 0 1 0 85 183 A18 18 0 1 1 66 150 Z" fill="#F4EFD8" />
         ) : (
-          <circle cx="322" cy={phase === "day" ? 74 : 196} r="26" fill={phase === "day" ? "#FFF3B8" : "#FFD08A"} />
+          <circle cx="66" cy={phase === "day" ? 168 : 214} r="26" fill={phase === "day" ? "#FFF3B8" : "#FFD08A"} />
         )}
         {sky === "cloud" && (
           <g fill="#fff" opacity={dark ? 0.1 : 0.3} className="cloud">

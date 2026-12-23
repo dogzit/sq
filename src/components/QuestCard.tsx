@@ -1,25 +1,22 @@
 "use client";
 
 import Link from "next/link";
+import { Check, Clock, Globe, Hourglass, Timer, Users, X, Zap } from "lucide-react";
+import PillarIcon from "@/components/PillarIcon";
+import { DIFFICULTY_BOLTS, DIFFICULTY_MN, PILLAR_INFO, pillarOf } from "@/lib/pillars";
 
-const diffConfig: Record<string, { color: string; bg: string }> = {
-  EASY: { color: "text-neon-green", bg: "bg-neon-green/10" },
-  MEDIUM: { color: "text-blue-400", bg: "bg-blue-400/10" },
-  HARD: { color: "text-neon-orange", bg: "bg-neon-orange/10" },
-  LEGENDARY: { color: "text-neon-red", bg: "bg-neon-red/10" },
-};
-
-function formatTimeLeft(expiresAt: string) {
+export function formatTimeLeft(expiresAt: string) {
   // eslint-disable-next-line react-hooks/purity -- benign read of current time for a "time left" badge
   const diff = new Date(expiresAt).getTime() - Date.now();
-  if (diff <= 0) return "Expired";
+  if (diff <= 0) return "Дууссан";
   const h = Math.floor(diff / 3600000);
   const m = Math.floor((diff % 3600000) / 60000);
-  return `${h}h ${m}m`;
+  if (h >= 48) return `${Math.floor(h / 24)} өдөр`;
+  return h > 0 ? `${h}ц ${m}м` : `${m} мин`;
 }
 
 // Extracts the leading emoji (incl. ZWJ-sequences and variation selectors) from a string.
-function splitLeadingEmoji(text: string): { emoji: string | null; rest: string } {
+export function splitLeadingEmoji(text: string): { emoji: string | null; rest: string } {
   if (!text) return { emoji: null, rest: text };
   const trimmed = text.trimStart();
   const match = trimmed.match(
@@ -46,97 +43,83 @@ export function sortQuestsByDoneLast(quests: any[]): any[] {
   });
 }
 
+/** One to four bolts, with the word for screen readers. */
+export function Difficulty({ level, size = 12 }: { level: string; size?: number }) {
+  const bolts = DIFFICULTY_BOLTS[level] ?? 1;
+  return (
+    <span className="inline-flex items-center" title={DIFFICULTY_MN[level]}>
+      {[1, 2, 3, 4].map((i) => (
+        <Zap key={i} size={size} aria-hidden="true" strokeWidth={2} className={i <= bolts ? "" : "opacity-25"} fill={i <= bolts ? "currentColor" : "none"} />
+      ))}
+      <span className="sr-only">{DIFFICULTY_MN[level] ?? level}</span>
+    </span>
+  );
+}
+
+const STATUS = {
+  PENDING: { label: "Санал хүлээж байна", icon: Hourglass, cls: "text-neon-gold" },
+  APPROVED: { label: "Батлагдсан", icon: Check, cls: "text-neon-green" },
+  REJECTED: { label: "Татгалзсан", icon: X, cls: "text-neon-red" },
+} as const;
+
 export default function QuestCard({ quest }: { quest: any }) {
   const sub = quest.submissions?.[0];
-  const status: "NONE" | "PENDING" | "APPROVED" | "REJECTED" = sub
-    ? (sub.vetoStatus as "PENDING" | "APPROVED" | "REJECTED")
-    : "NONE";
+  const status = (sub?.vetoStatus ?? null) as keyof typeof STATUS | null;
   const done = status === "APPROVED";
   const votesToCast = quest._count?.submissions ?? 0;
-  const diff = diffConfig[quest.difficulty] || {
-    color: "text-muted-foreground",
-    bg: "bg-secondary",
-  };
-
-  const ringClass = done
-    ? "opacity-60 ring-1 ring-neon-green/30 bg-neon-green/5"
-    : status === "REJECTED"
-      ? "opacity-75 ring-1 ring-destructive/25 bg-destructive/5"
-      : status === "PENDING"
-        ? "ring-1 ring-neon-gold/30 bg-neon-gold/5"
-        : "";
-
-  const { emoji: titleEmoji, rest: titleText } = splitLeadingEmoji(quest.title);
-  const leadIcon =
-    titleEmoji ??
-    (quest.questType === "EMERGENCY" ? "⚡" : "🎯");
+  const pillar = pillarOf(quest);
+  const { emoji, rest } = splitLeadingEmoji(quest.title);
+  const StatusIcon = status ? STATUS[status].icon : null;
 
   return (
-    <Link href={`/quests/${quest.id}`}>
-      <div className={`game-card p-4 relative ${ringClass}`}>
-        {votesToCast > 0 && (
-          <span
-            className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-neon-red text-[10px] font-bold text-white flex items-center justify-center ring-2 ring-background"
-            title={`${votesToCast} submission${votesToCast === 1 ? "" : "s"} awaiting your vote`}
-          >
-            {votesToCast > 9 ? "9+" : votesToCast}
-          </span>
-        )}
+    <Link href={`/quests/${quest.id}`} data-pillar={pillar} className="block">
+      <article className={`game-card pillar-card relative p-3.5 ${done ? "opacity-60" : ""}`}>
         <div className="flex items-start gap-3">
-          <div className="emoji-ring text-lg flex-shrink-0 relative">
-            {leadIcon}
-            {status !== "NONE" && (
-              <span
-                className="absolute -bottom-1 -right-1 text-[11px] leading-none bg-card rounded-full px-0.5 ring-1 ring-border"
-                title={status}
-              >
-                {status === "APPROVED" ? "✅" : status === "REJECTED" ? "❌" : "⏳"}
+          <div className="pillar-solid relative flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl text-2xl">
+            {emoji ?? <PillarIcon pillar={pillar} size={24} />}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="text-[15px] font-bold leading-snug">{rest || quest.title}</h3>
+              <span className="pillar-text flex-shrink-0 font-display text-sm font-bold tnum">+{quest.xpReward}</span>
+            </div>
+            <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">{quest.description}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-muted-foreground">
+              <span className="pillar-text inline-flex items-center gap-1 font-semibold">
+                <PillarIcon pillar={pillar} size={13} /> {quest.pillar ? PILLAR_INFO[pillar].mn : "Чөлөөт"}
               </span>
+              <Difficulty level={quest.difficulty} />
+              {quest.minutes > 0 && (
+                <span className="inline-flex items-center gap-1 tnum">
+                  <Timer size={13} aria-hidden="true" /> {quest.minutes} мин
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 tnum">
+                <Clock size={13} aria-hidden="true" /> {formatTimeLeft(quest.expiresAt)}
+              </span>
+              {quest.lobby !== undefined && <span className="inline-flex min-w-0 items-center gap-1">
+                {quest.lobby?.name ? <Users size={13} aria-hidden="true" /> : <Globe size={13} aria-hidden="true" />}
+                <span className="max-w-32 truncate">{quest.lobby?.name ?? "Нийтийн"}</span>
+              </span>}
+            </div>
+            {(status || votesToCast > 0 || quest.questType === "EMERGENCY") && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                {quest.questType === "EMERGENCY" && (
+                  <span className="rounded-full bg-neon-red px-2.5 py-1 text-[#2A0006]">Яаралтай</span>
+                )}
+                {status && StatusIcon && (
+                  <span className={`inline-flex items-center gap-1 ${STATUS[status].cls}`}>
+                    <StatusIcon size={14} strokeWidth={2.6} aria-hidden="true" /> {STATUS[status].label}
+                  </span>
+                )}
+                {votesToCast > 0 && (
+                  <span className="rounded-full bg-neon-pink px-2.5 py-1 text-[#22000E]">{votesToCast} санал чамайг хүлээж байна</span>
+                )}
+              </div>
             )}
           </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1">
-              <h3
-                className={`text-sm font-semibold truncate ${
-                  done ? "text-neon-green line-through decoration-1" : ""
-                }`}
-              >
-                {titleText || quest.title}
-              </h3>
-              {done && (
-                <span className="pill bg-neon-green/10 text-neon-green">✓</span>
-              )}
-              {quest.questType === "EMERGENCY" && (
-                <span className="pill bg-neon-red/15 text-neon-red animate-glow-pulse">
-                  EMERGENCY
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-muted-foreground line-clamp-2">
-              {quest.description}
-            </p>
-            <div className="flex items-center gap-2 mt-2 flex-wrap">
-              <span className={`pill ${diff.bg} ${diff.color}`}>
-                {quest.difficulty}
-              </span>
-              <span className="pill bg-neon-gold/10 text-neon-gold">
-                ⚡ {quest.xpReward}
-              </span>
-              <span className="pill bg-secondary text-muted-foreground">
-                {formatTimeLeft(quest.expiresAt)}
-              </span>
-              {!quest.lobbyId && (
-                <span className="text-[10px] text-muted-foreground truncate">· 🌍 Нийтийн</span>
-              )}
-              {quest.lobby?.name && (
-                <span className="text-[10px] text-muted-foreground truncate">
-                  · 👥 {quest.lobby.name}
-                </span>
-              )}
-            </div>
-          </div>
         </div>
-      </div>
+      </article>
     </Link>
   );
 }
