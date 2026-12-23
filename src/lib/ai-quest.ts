@@ -176,7 +176,14 @@ async function askGemini(prompt: string): Promise<RawQuest[]> {
 
 const BANNED = /архи|тамхи|вейп|vape|мансууруул|хар тамхи|амьсгаагаа түгж|амьсгалаа түгж/i;
 /** Contests of who stands the cold or the heat longest */
-const ENDURE = /тэсвэр|тэсэ[хжэлв]|тэсч|удаан зогс|хувцсаа тайл|нүцгэн|хөл нүц/i;
+const ENDURE = /тэсвэр|тэсэ[хжэлв]|тэсч|удаан зогс|минут\S*\s+зогс|цант+а[лх]|даар(тал|ах хүртэл)|хөлд(тө|өх хүртэ)л|хувцсаа тайл|малгайгүй|бээлийгүй|нүцгэн|хөл нүц/i;
+
+/** Every outdoor quest on a dangerous day ends with this, whoever wrote it. */
+export function withCare<T extends { description: string; outdoor: boolean }>(q: T, ctx: Pick<DayContext, "harsh" | "season">): T {
+  if (!ctx.harsh || !q.outdoor) return q;
+  const care = ctx.season === "зун" ? "Ус, малгайгаа аваарай." : "Малгай, бээлийгээ өмсөөрэй.";
+  return { ...q, description: `${q.description.trim()} ${care}` };
+}
 const clamp = (n: number, [lo, hi]: readonly [number, number]) => Math.round(Math.min(Math.max(n, lo), hi));
 
 /** XP and coins follow the difficulty, and inside its range the time the quest takes. */
@@ -257,5 +264,5 @@ export async function generateQuests(count: number, brief: QuestBrief): Promise<
       }),
     );
   }
-  return good.map(toQuest);
+  return good.map((q) => toQuest(withCare(q, ctx)));
 }

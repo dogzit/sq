@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { keepGood, rewardFor } from "@/lib/ai-quest";
+import { keepGood, rewardFor, withCare } from "@/lib/ai-quest";
 import { bossMaxHp } from "@/lib/boss";
 import { bossOfWeek, BOSSES } from "@/lib/bosses";
 import { MIN_GROUP, weeksToShow } from "@/lib/impact";
@@ -72,7 +72,13 @@ describe("quests that suit the day", () => {
   it("never lets a cold day become a contest of who stands it longest", () => {
     const cold = raw({ outdoor: true, minutes: 10, description: "Гадаа зогсоод хэн нь хамгийн тэсвэртэй вэ гэдгээ шалга." });
     expect(keepGood([cold], { harsh: true })).toHaveLength(0);
+    // Written by the AI on 24 December 2026, at -28 degrees
+    const frozen = raw({ outdoor: true, minutes: 5, description: "Гадаа гарч өвлийн жаврыг мэдрэн үсээ цанттал 5 минут зогс." });
+    expect(keepGood([frozen], { harsh: true })).toHaveLength(0);
     expect(keepGood([raw({ outdoor: true, minutes: 10 })], { harsh: true })).toHaveLength(1);
+    const say = (outdoor: boolean, harsh: boolean) => withCare(raw({ outdoor }), { harsh, season: "өвөл" }).description;
+    expect(say(true, true)).toMatch(/Малгай, бээлийгээ өмсөөрэй\.$/);
+    expect([say(false, true), say(true, false)].join()).not.toMatch(/бээлий/);
   });
 
   it("pays by difficulty, then by time, inside fixed limits", () => {
