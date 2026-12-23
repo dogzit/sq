@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isUniqueViolation } from "@/lib/db-errors";
+import { checkAchievements } from "@/lib/achievements";
 import { addReward } from "@/lib/economy";
+import { keepAlive } from "@/lib/keep-alive";
 
 /** The author earns this for every correct answer to their question. */
 const CREATOR_COINS = 1;
@@ -77,6 +79,7 @@ export async function POST(
     }
     throw e;
   }
+  if (isCorrect) keepAlive(checkAchievements(user.id, { triviaCorrect: true }));
 
   return NextResponse.json({
     isCorrect,

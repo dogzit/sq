@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
 import { Images, Play, Plus, Trash2 } from "lucide-react";
+import MediaThumb from "@/components/MediaThumb";
 import TopBar from "@/components/TopBar";
 import { SkeletonList } from "@/components/Skeleton";
 import Sheet from "@/components/Sheet";
@@ -39,14 +40,11 @@ interface Submission {
 }
 
 function Media({ url, type, alt }: { url: string; type: MediaType; alt: string }) {
-  return type === "VIDEO" ? (
+  return (
     <span className="relative block h-full w-full">
-      <video src={url} className="h-full w-full object-cover" muted playsInline preload="metadata" />
-      <Play size={26} fill="#fff" className="absolute inset-0 m-auto text-white drop-shadow" aria-hidden="true" />
+      <MediaThumb url={url} type={type} alt={alt} />
+      {type === "VIDEO" && <Play size={26} fill="#fff" className="absolute inset-0 m-auto text-white drop-shadow" aria-hidden="true" />}
     </span>
-  ) : (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={url} alt={alt} loading="lazy" className="h-full w-full object-cover" />
   );
 }
 

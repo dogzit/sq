@@ -2,6 +2,10 @@
 
 import Link from "next/link";
 import AvatarFrame, { hasFrame } from "./AvatarFrame";
+import { thumb } from "@/lib/media-url";
+
+/** Three sizes only, so Cloudinary makes few copies. */
+const avatarSrc = (url: string, size: number) => thumb(url, size <= 48 ? 96 : size <= 96 ? 192 : 400, "face");
 
 interface User {
   id?: string;
@@ -46,7 +50,7 @@ export default function UserAvatar({
       {user.avatarUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={user.avatarUrl}
+          src={avatarSrc(user.avatarUrl, size)}
           alt={user.displayName || user.username || ""}
           className="w-full h-full object-cover"
         />

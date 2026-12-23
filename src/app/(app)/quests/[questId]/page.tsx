@@ -13,7 +13,10 @@ import { PILLAR_INFO, pillarOf } from "@/lib/pillars";
 import { ApiError, fetchJson, useUser } from "@/lib/swr";
 import { CLASS_INFO } from "@/lib/character-class";
 import { toast } from "sonner";
+import { fitWidth } from "@/lib/media-url";
 import { verifyTakenToday } from "@/lib/photo-date";
+import { shrinkPhoto } from "@/lib/shrink-photo";
+import MediaThumb from "@/components/MediaThumb";
 import UserAvatar from "@/components/UserAvatar";
 import Link from "next/link";
 
@@ -224,17 +227,18 @@ export default function QuestDetailPage() {
     const signRes = await fetch("/api/cloudinary/sign", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ folder: "sidequest/submissions", resourceType }),
+      body: JSON.stringify({ resourceType, shrink: true }),
     });
     const signData = await signRes.json();
     if (!signRes.ok) throw new Error(signData.error || "Cloudinary signature авч чадсангүй");
 
     const cloudForm = new FormData();
-    cloudForm.append("file", file);
+    cloudForm.append("file", await shrinkPhoto(file));
     cloudForm.append("api_key", signData.apiKey);
     cloudForm.append("timestamp", String(signData.timestamp));
     cloudForm.append("signature", signData.signature);
     cloudForm.append("folder", signData.folder);
+    if (signData.transformation) cloudForm.append("transformation", signData.transformation);
 
     const uploadRes = await fetch(
       `https://api.cloudinary.com/v1_1/${signData.cloudName}/${resourceType}/upload`,
@@ -712,12 +716,7 @@ export default function QuestDetailPage() {
               <div className="grid grid-cols-3 gap-2">
                 {editUrls.map((url) => (
                   <div key={url} className="relative aspect-square rounded-xl overflow-hidden border border-border bg-black">
-                    {mySubmission.mediaType === "VIDEO" && url === mySubmission.mediaUrl ? (
-                      <video src={url} className="w-full h-full object-cover" muted playsInline />
-                    ) : (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={url} alt="" className="w-full h-full object-cover" />
-                    )}
+                    <MediaThumb url={url} type={mySubmission.mediaType === "VIDEO" && url === mySubmission.mediaUrl ? "VIDEO" : "IMAGE"} />
                     <button
                       onClick={() => removeEditUrl(url)}
                       disabled={editSaving}
@@ -823,14 +822,14 @@ export default function QuestDetailPage() {
                       />
                     ) : allUrls.length === 1 ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={sub.mediaUrl} alt="" className="w-full rounded-xl" />
+                      <img src={fitWidth(sub.mediaUrl)} alt="" className="w-full rounded-xl" />
                     ) : (
                       <div className="grid grid-cols-2 gap-1.5">
                         {allUrls.map((url, i) => (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             key={url}
-                            src={url}
+                            src={fitWidth(url, 720)}
                             alt=""
                             className={`w-full rounded-xl object-cover ${
                               allUrls.length === 3 && i === 0 ? "col-span-2 aspect-video" : "aspect-square"

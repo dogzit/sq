@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { checkAchievements } from "@/lib/achievements";
+import { shopText } from "@/lib/item-text";
 import { keepAlive } from "@/lib/keep-alive";
 
 export async function GET() {
@@ -18,7 +19,11 @@ export async function GET() {
     include: { item: true },
   });
 
-  return NextResponse.json({ items, purchased, userCoins: user.coins });
+  return NextResponse.json({
+    items: items.map((i) => ({ ...i, description: shopText(i.description) })),
+    purchased: purchased.map((p) => ({ ...p, item: { ...p.item, description: shopText(p.item.description) } })),
+    userCoins: user.coins,
+  });
 }
 
 export async function POST(request: Request) {

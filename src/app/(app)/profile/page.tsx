@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Camera, ChevronRight, CircleHelp, History, Images, LogOut, Medal, PencilLine, Play, Sparkles, Tent, Trophy, Users } from "lucide-react";
+import MediaThumb from "@/components/MediaThumb";
 import TopBar from "@/components/TopBar";
 import Sheet from "@/components/Sheet";
 import PlayerCard, { PillarMix } from "@/components/PlayerCard";
@@ -144,15 +145,8 @@ export default function ProfilePage() {
               {submissions.slice(0, 9).map((sub: any) => (
                 <li key={sub.id}>
                   <Link href={`/quests/${sub.questId}`} className="relative block aspect-square bg-secondary" aria-label={sub.quest?.title}>
-                    {sub.mediaType === "VIDEO" ? (
-                      <>
-                        <video src={sub.mediaUrl} muted playsInline preload="metadata" className="h-full w-full object-cover" />
-                        <Play size={20} fill="#fff" className="absolute right-1.5 top-1.5 text-white drop-shadow" aria-hidden="true" />
-                      </>
-                    ) : (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={sub.mediaUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
-                    )}
+                    <MediaThumb url={sub.mediaUrl} type={sub.mediaType} px={240} />
+                    {sub.mediaType === "VIDEO" && <Play size={20} fill="#fff" className="absolute right-1.5 top-1.5 text-white drop-shadow" aria-hidden="true" />}
                   </Link>
                 </li>
               ))}

@@ -113,7 +113,7 @@ async function main() {
     { key: "big_spender", name: "Big Spender", description: "Spend 1000 coins total in the shop", iconEmoji: "💰", coinReward: 100, rarity: "RARE" as const },
     { key: "level_10", name: "Level 10", description: "Reach level 10", iconEmoji: "⭐", coinReward: 200, rarity: "RARE" as const },
     { key: "emergency", name: "Emergency Hero", description: "Complete an emergency quest", iconEmoji: "🚨", coinReward: 150, rarity: "RARE" as const },
-    { key: "trivia_perfect", name: "Trivia King", description: "Get 100% on a trivia game", iconEmoji: "🧠", coinReward: 100, rarity: "RARE" as const },
+    { key: "trivia_perfect", name: "Trivia King", description: "Answer 10 trivia questions correctly", iconEmoji: "🧠", coinReward: 100, rarity: "RARE" as const },
     { key: "profile_complete", name: "Profile Complete", description: "Complete your full profile (birthday, interests, bio)", iconEmoji: "🪪", xpReward: 100, coinReward: 50, rarity: "COMMON" as const },
   ];
 

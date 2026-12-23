@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { medalText } from "@/lib/item-text";
 
 const PAGE_SIZE = 10;
 // Pull a wider window from each source so interleaving doesn't drop events.
@@ -123,7 +124,7 @@ export async function GET(request: Request) {
       id: `ach_${a.id}`,
       at: a.unlockedAt.toISOString(),
       user: a.user,
-      achievement: a.achievement,
+      achievement: { ...a.achievement, name: medalText(a.achievement.name) },
     })),
   ];
 

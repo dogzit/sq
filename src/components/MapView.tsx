@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap, Circle } from "react-leaflet";
 import L from "leaflet";
+import { thumb } from "@/lib/media-url";
 import "leaflet/dist/leaflet.css";
 
 export interface FriendLocation {
@@ -73,7 +74,7 @@ function avatarHtml(
 ): string {
   const initial = (displayName || "?").trim().charAt(0).toUpperCase();
   const inner = avatarUrl
-    ? `<img src="${escapeAttr(avatarUrl)}" alt="" class="map-marker__img" />`
+    ? `<img src="${escapeAttr(thumb(avatarUrl, 96, "face"))}" alt="" class="map-marker__img" />`
     : `<span class="map-marker__initial">${escapeHtml(initial)}</span>`;
 
   const selfClass = isSelf ? "map-marker--self" : "map-marker--friend";

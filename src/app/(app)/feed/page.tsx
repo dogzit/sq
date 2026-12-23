@@ -9,6 +9,7 @@ import Boss from "@/components/boss/Boss";
 import PillarIcon from "@/components/PillarIcon";
 import UserAvatar from "@/components/UserAvatar";
 import { FadeIn } from "@/components/AnimatedList";
+import { fitWidth } from "@/lib/media-url";
 import { pillarOf } from "@/lib/pillars";
 import { fetchJson } from "@/lib/swr";
 import { formatTimeAgo } from "@/lib/utils";
@@ -142,7 +143,7 @@ function Shot({ event: e }: { event: Extract<FeedEvent, { kind: "submission" }> 
           <video src={e.mediaUrl} className="max-h-[30rem] w-full object-contain" controls playsInline preload="metadata" />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={e.mediaUrl} alt={e.quest ? `${e.quest.title}: ${e.user.displayName}` : ""} className="max-h-[30rem] w-full object-cover" loading="lazy" decoding="async" />
+          <img src={fitWidth(e.mediaUrl)} alt={e.quest ? `${e.quest.title}: ${e.user.displayName}` : ""} className="max-h-[30rem] w-full object-cover" loading="lazy" decoding="async" />
         )}
       </div>
       {e.quest && (

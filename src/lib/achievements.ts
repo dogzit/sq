@@ -13,6 +13,7 @@ export async function checkAchievements(userId: string, context: {
   newLevel?: number;
   newStreak?: number;
   profileCompleted?: boolean;
+  triviaCorrect?: boolean;
 }) {
   const unlocked: string[] = [];
 
@@ -87,6 +88,12 @@ export async function checkAchievements(userId: string, context: {
     });
     const spent = totalSpent.reduce((sum, p) => sum + p.item.price, 0);
     if (spent >= 1000) await tryUnlock("big_spender");
+  }
+
+  // Trivia King (10 correct answers)
+  if (context.triviaCorrect) {
+    const correct = await prisma.userTriviaAnswer.count({ where: { userId, isCorrect: true } });
+    if (correct >= 10) await tryUnlock("trivia_perfect");
   }
 
   // Profile completed

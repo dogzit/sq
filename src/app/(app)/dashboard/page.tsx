@@ -16,7 +16,7 @@ import QuestCard, { questRank, sortQuestsByDoneLast } from "@/components/QuestCa
 import QuestDeck from "@/components/QuestDeck";
 import UserAvatar from "@/components/UserAvatar";
 import { buzz } from "@/lib/haptics";
-import { fetchJson, useCheckIn, useQuests, useUser } from "@/lib/swr";
+import { fetchJson, useCheckIn, useLobbies, useQuests, useUser } from "@/lib/swr";
 import { calculateLevel, levelProgress, xpToNextLevel } from "@/lib/utils";
 
 interface PushupStatusLite {
@@ -188,8 +188,16 @@ function StreakRescue() {
 export default function DashboardPage() {
   const { user } = useUser();
   const { quests, isLoading: questsLoading } = useQuests();
+  const { lobbies } = useLobbies();
   const { data: pushups } = useSWR<PushupStatusLite>("/api/pushups/status", getJson);
 
+  // What to say when there is nothing left to pick
+  const empty =
+    quests.length > 0
+      ? { title: "Өнөөдрийнхийг дуусгалаа", text: "Маргааш өглөө шинэ quest ирнэ. Одоо утсаа тавиад амар.", href: "/feed", action: "Найзууд юу хийсэн бэ?" }
+      : lobbies.length > 0
+        ? { title: "Өнөөдрийн quest хараахан алга", text: "Шинэ quest өглөө 7 цагт ирнэ. Тэр болтол өөртөө нэгийг зохиолгоорой.", href: "/quests/for-me", action: "Надад нэгийг зохио" }
+        : { title: "Quest алга байна", text: "Багтай болмогц өдөр бүр шинэ quest ирнэ.", href: "/lobbies", action: "Багтай болох" };
   const open = quests.filter((q: any) => questRank(q) === 0);
   const waiting = sortQuestsByDoneLast(quests.filter((q: any) => questRank(q) === 1));
   const toVote = quests.filter((q: any) => (q._count?.submissions ?? 0) > 0);
@@ -227,13 +235,9 @@ export default function DashboardPage() {
             <QuestDeck quests={open} />
           ) : (
             <div className="game-card p-6 text-center">
-              <h3 className="font-display text-base font-bold">{quests.length > 0 ? "Өнөөдрийнхийг дуусгалаа" : "Quest алга байна"}</h3>
-              <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted-foreground">
-                {quests.length > 0 ? "Маргааш өглөө шинэ quest ирнэ. Одоо утсаа тавиад амар." : "Багтай болмогц өдөр бүр шинэ quest ирнэ."}
-              </p>
-              <Link href={quests.length > 0 ? "/feed" : "/lobbies"} className="btn-game mt-4">
-                {quests.length > 0 ? "Найзууд юу хийсэн бэ?" : "Багтай болох"}
-              </Link>
+              <h3 className="font-display text-base font-bold">{empty.title}</h3>
+              <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted-foreground">{empty.text}</p>
+              <Link href={empty.href} className="btn-game mt-4">{empty.action}</Link>
             </div>
           )}
         </section>

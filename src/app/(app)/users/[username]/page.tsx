@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { PencilLine, Play, Tent } from "lucide-react";
+import MediaThumb from "@/components/MediaThumb";
 import TopBar from "@/components/TopBar";
 import PlayerCard from "@/components/PlayerCard";
 import UserAvatar from "@/components/UserAvatar";
@@ -206,15 +207,8 @@ export default function PublicProfilePage() {
             <ul className="grid grid-cols-3 gap-1.5 overflow-hidden rounded-2xl">
               {data.recentSubmissions.map((s) => (
                 <li key={s.id} className="relative aspect-square bg-secondary">
-                  {s.mediaType === "VIDEO" ? (
-                    <>
-                      <video src={s.mediaUrl} className="h-full w-full object-cover" muted playsInline preload="metadata" aria-label={s.quest.title} />
-                      <Play size={20} fill="#fff" className="absolute right-1.5 top-1.5 text-white drop-shadow" aria-hidden="true" />
-                    </>
-                  ) : (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={s.mediaUrl} alt={s.quest.title} loading="lazy" className="h-full w-full object-cover" />
-                  )}
+                  <MediaThumb url={s.mediaUrl} type={s.mediaType} alt={s.quest.title} px={240} />
+                  {s.mediaType === "VIDEO" && <Play size={20} fill="#fff" className="absolute right-1.5 top-1.5 text-white drop-shadow" aria-hidden="true" />}
                 </li>
               ))}
             </ul>

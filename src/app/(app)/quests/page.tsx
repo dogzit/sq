@@ -9,10 +9,12 @@ import QuestCard, { questRank, sortQuestsByDoneLast } from "@/components/QuestCa
 import { SkeletonList } from "@/components/Skeleton";
 import TopBar from "@/components/TopBar";
 import { PILLARS, PILLAR_INFO, type Pillar } from "@/lib/pillars";
-import { useQuests } from "@/lib/swr";
+import { useLobbies, useQuests } from "@/lib/swr";
 
 export default function QuestsPage() {
   const { quests, isLoading } = useQuests();
+  const { lobbies } = useLobbies();
+  const inLobby = lobbies.length > 0;
   const [filter, setFilter] = useState<Pillar | null>(null);
 
   const list = sortQuestsByDoneLast(filter ? quests.filter((q: any) => q.pillar === filter) : quests);
@@ -73,12 +75,12 @@ export default function QuestsPage() {
             <div className="game-card p-7 text-center">
               <h2 className="font-display text-base font-bold">{filter ? `"${PILLAR_INFO[filter].mn}" quest алга` : "Quest алга байна"}</h2>
               <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted-foreground">
-                {filter ? "Өөр чиглэл сонгож үз." : "Багтай болмогц өдөр бүр шинэ quest ирнэ."}
+                {filter ? "Өөр чиглэл сонгож үз." : inLobby ? "Шинэ quest өглөө 7 цагт ирнэ. Тэр болтол өөртөө нэгийг зохиолгоорой." : "Багтай болмогц өдөр бүр шинэ quest ирнэ."}
               </p>
               {filter ? (
                 <button onClick={() => setFilter(null)} className="btn-game-outline mt-4">Бүгдийг харах</button>
               ) : (
-                <Link href="/lobbies" className="btn-game mt-4">Багтай болох</Link>
+                <Link href={inLobby ? "/quests/for-me" : "/lobbies"} className="btn-game mt-4">{inLobby ? "Надад нэгийг зохио" : "Багтай болох"}</Link>
               )}
             </div>
           ) : (

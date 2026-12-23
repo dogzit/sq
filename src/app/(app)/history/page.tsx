@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
+import MediaThumb from "@/components/MediaThumb";
 import TopBar from "@/components/TopBar";
 import { fetchJson } from "@/lib/swr";
 import { SkeletonList } from "@/components/Skeleton";
@@ -87,15 +88,8 @@ export default function HistoryPage() {
                 <li key={s.id} className="border-b border-border last:border-0">
                   <Link href={s.quest ? `/quests/${s.quest.id}` : "/quests"} className="flex items-center gap-4 py-3.5">
                     <span className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-2xl bg-black">
-                      {s.mediaType === "VIDEO" ? (
-                        <>
-                          <video src={s.mediaUrl} className="h-full w-full object-cover" muted playsInline preload="metadata" />
-                          <Play size={24} fill="#fff" className="absolute inset-0 m-auto text-white drop-shadow" aria-hidden="true" />
-                        </>
-                      ) : (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={s.mediaUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
-                      )}
+                      <MediaThumb url={s.mediaUrl} type={s.mediaType} px={240} />
+                      {s.mediaType === "VIDEO" && <Play size={24} fill="#fff" className="absolute inset-0 m-auto text-white drop-shadow" aria-hidden="true" />}
                       {more > 0 && <span className="absolute bottom-1 right-1 inline-flex items-center gap-1 rounded-md bg-black/80 px-1.5 text-xs font-bold text-white"><Images size={12} aria-hidden="true" /> {more + 1}</span>}
                     </span>
                     <span className="min-w-0 flex-1">
