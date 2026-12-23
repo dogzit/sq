@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { Download } from "lucide-react";
+import BottomPrompt from "@/components/BottomPrompt";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -49,32 +50,15 @@ export default function InstallPrompt() {
     setShow(false);
   }
 
-  if (!show || isInstalled) return null;
-
   return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 20 }}
-        className="fixed bottom-20 left-4 right-4 z-[60] max-w-lg mx-auto"
-      >
-        <div className="game-card p-4 flex items-center gap-3 ring-1 ring-volt/20 glow-volt">
-          <div className="text-2xl">📲</div>
-          <div className="flex-1">
-            <h3 className="text-sm font-semibold">Install SideQuest</h3>
-            <p className="text-xs text-muted-foreground">Add to home screen</p>
-          </div>
-          <div className="flex gap-2">
-            <button onClick={dismiss} className="btn-game-outline text-xs !py-1.5 !px-3">
-              Later
-            </button>
-            <button onClick={handleInstall} className="btn-game text-xs !py-1.5 !px-3">
-              Install
-            </button>
-          </div>
-        </div>
-      </motion.div>
-    </AnimatePresence>
+    <BottomPrompt
+      open={show && !isInstalled}
+      icon={<Download size={24} aria-hidden="true" />}
+      title="Утсандаа суулгах уу?"
+      text="Дэлгэц дээрээс шууд нээгдэнэ. Дэлгүүрээс татах шаардлагагүй."
+      action="Суулгах"
+      onAction={handleInstall}
+      onLater={dismiss}
+    />
   );
 }

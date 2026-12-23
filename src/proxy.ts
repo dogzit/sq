@@ -9,7 +9,6 @@ const publicPaths = [
   "/register",
   "/verify",
   "/forgot-password",
-  "/offline",
   "/help",
   "/impact",
   "/api/auth/login",

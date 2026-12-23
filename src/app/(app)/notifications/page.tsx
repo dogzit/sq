@@ -258,7 +258,7 @@ export default function NotificationsPage() {
 
       {/* Action bar: sits above the bottom navigation while in select mode */}
       {selectMode && (
-        <div className="fixed inset-x-0 bottom-[calc(4.1rem+env(safe-area-inset-bottom))] z-[60] border-t border-border bg-card px-4 py-3">
+        <div className="fixed inset-x-0 bottom-[calc(3.55rem+env(safe-area-inset-bottom))] z-[60] border-t border-border bg-card px-4 py-3">
           <div className="mx-auto flex max-w-xl gap-3">
             <button onClick={() => setSelected(selected.size === filtered.length ? new Set() : new Set(filtered.map((n) => n.id)))} className="btn-game-outline flex-1">
               {selected.size === filtered.length ? "Болиулах" : "Бүгдийг сонгох"}

@@ -2,30 +2,32 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useUser } from "@/lib/swr";
+import { ArrowLeft, Check, X } from "lucide-react";
 import { toast } from "sonner";
 import AvatarUpload from "@/components/AvatarUpload";
+import Boss from "@/components/boss/Boss";
 
 const INTERESTS = [
-  { emoji: "🏃", label: "Гадаа спорт" },
-  { emoji: "🎮", label: "Тоглоом" },
-  { emoji: "📚", label: "Уншлага" },
-  { emoji: "🎵", label: "Хөгжим" },
-  { emoji: "🍕", label: "Хоол хийх" },
-  { emoji: "✈️", label: "Аялал" },
-  { emoji: "🎨", label: "Урлаг" },
-  { emoji: "💪", label: "Фитнесс" },
-  { emoji: "🎬", label: "Кино" },
-  { emoji: "🧩", label: "Оюун ухаан" },
-  { emoji: "💻", label: "Технологи & Код" },
-  { emoji: "📸", label: "Гэрэл зураг" },
-  { emoji: "☕", label: "Кофе" },
-  { emoji: "🎤", label: "Караоке" },
-  { emoji: "🚗", label: "Авто машин" },
-  { emoji: "🍿", label: "Анимэ & Манга" },
-  { emoji: "🐾", label: "Амьтанд хайртай" },
-  { emoji: "💄", label: "Грим & Бьюти" },
-  { emoji: "📈", label: "Бизнес & Санхүү" },
-  { emoji: "🧘", label: "Иог & Бясалгал" },
+  "Гадаа спорт",
+  "Тоглоом",
+  "Уншлага",
+  "Хөгжим",
+  "Хоол хийх",
+  "Аялал",
+  "Урлаг",
+  "Фитнесс",
+  "Кино",
+  "Оюун ухаан",
+  "Технологи & Код",
+  "Гэрэл зураг",
+  "Кофе",
+  "Караоке",
+  "Авто машин",
+  "Анимэ & Манга",
+  "Амьтанд хайртай",
+  "Грим & Бьюти",
+  "Бизнес & Санхүү",
+  "Иог & Бясалгал",
 ];
 
 interface Props {
@@ -39,7 +41,6 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
   const [step, setStep] = useState(0);
   const [bio, setBio] = useState("");
   const [birthDate, setBirthDate] = useState("");
-  const [phone, setPhone] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -53,7 +54,6 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
       setStep(0);
       setBio(user.bio ?? "");
       setBirthDate(user.birthDate ? new Date(user.birthDate).toISOString().split("T")[0] : "");
-      setPhone(user.phone ?? "");
       setSelected(user.interests ?? []);
     } else if (!open) {
       lastOpen.current = false;
@@ -72,7 +72,7 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
 
   function goNext() {
     if (step === 1 && !birthDate) {
-      toast.error("Төрсөн өдрөө оруулна уу");
+      toast.error("Төрсөн өдрөө сонгоорой");
       return;
     }
     setStep((s) => s + 1);
@@ -80,11 +80,11 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
 
   async function handleSubmit() {
     if (selected.length < 2) {
-      toast.error("Дор хаяж 2 сонирхол сонгоно уу");
+      toast.error("Дор хаяж 2 зүйл сонгоорой");
       return;
     }
     if (!birthDate) {
-      toast.error("Төрсөн өдрөө оруулна уу");
+      toast.error("Төрсөн өдрөө сонгоорой");
       setStep(1);
       return;
     }
@@ -93,11 +93,11 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
       const res = await fetch("/api/user/complete-profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ birthDate, phone, interests: selected, bio }),
+        body: JSON.stringify({ birthDate, interests: selected, bio }),
       });
       if (!res.ok) throw new Error();
       await mutate(undefined, { revalidate: true });
-      toast.success(isEdit ? "Профайл шинэчлэгдлээ!" : "Профайл амжилттай бүрдлээ!");
+      toast.success(isEdit ? "Хадгаллаа" : "Бэлэн! Одоо эхний quest-ээ сонго");
       if (isEdit) onClose?.();
     } catch {
       toast.error("Алдаа гарлаа. Дахин оролдоно уу.");
@@ -106,60 +106,55 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
     }
   }
 
-  const STEP_TITLES = [
-    { title: "Профайл зураг & Bio", sub: "Өөрийгөө танилцуулна уу" },
-    { title: "Үндсэн мэдээлэл", sub: "Төрсөн өдөр, утас" },
-    { title: "Сонирхлоо сонго", sub: "Дор хаяж 2 сонирхол сонгоно уу" },
+  const STEPS = [
+    { title: isEdit ? "Чи хэн бэ?" : `Сайн уу, ${user.displayName}!`, sub: "Багийнхан чинь чамайг эндээс таньна." },
+    { title: "Хэзээ төрсөн бэ?", sub: "Тэр өдөр 100 coin бэлэг ирнэ. Бусдад харагдахгүй." },
+    { title: "Юунд дуртай вэ?", sub: "Хоёроос дээшийг сонго." },
   ];
+  const FIELD = "w-full rounded-xl border border-border bg-secondary px-4 text-base outline-none placeholder:text-muted-foreground focus:border-volt";
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm animate-fade-in">
-      <div className="w-full max-w-sm rounded-2xl overflow-hidden shadow-2xl bg-[#14141C] border border-[#C8FF3D]/25">
-
-        {/* Top accent */}
-        <div className="h-[3px] w-full bg-gradient-to-r from-[#C8FF3D] via-[#2DD4FF] to-[#EC4899]" />
-
-        {/* Step indicator + close */}
-        <div className="flex items-center justify-between px-5 pt-4 pb-1">
-          <div className="flex gap-1.5">
-            {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  i === step ? "w-5 bg-[#C8FF3D]" : i < step ? "w-1.5 bg-[#C8FF3D]/60" : "w-1.5 bg-white/10"
-                }`}
-              />
-            ))}
+    <div role="dialog" aria-modal="true" aria-label={STEPS[step].title} className="fixed inset-0 z-[110] flex animate-fade-in flex-col overflow-y-auto bg-background">
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-3">
+        <div className="flex h-11 items-center gap-3">
+          {step > 0 && (
+            <button type="button" onClick={() => setStep(step - 1)} aria-label="Буцах" className="press -ml-3 flex h-11 w-11 flex-shrink-0 items-center justify-center">
+              <ArrowLeft size={22} aria-hidden="true" />
+            </button>
+          )}
+          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-valuemin={0} aria-valuemax={3} aria-valuenow={step + 1} aria-label="Алхам">
+            <div className="h-full origin-left rounded-full bg-volt transition-transform duration-500" style={{ transform: `scaleX(${(step + 1) / 3})` }} />
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-white/30">{step + 1} / 3</span>
-            {isEdit && (
-              <button
-                onClick={onClose}
-                className="w-6 h-6 flex items-center justify-center rounded-full text-white/40 hover:text-white/80 hover:bg-white/5 transition-all"
-                aria-label="Close"
-              >
-                ✕
-              </button>
-            )}
-          </div>
+          {isEdit && (
+            <button type="button" onClick={onClose} aria-label="Хаах" className="press -mr-3 flex h-11 w-11 flex-shrink-0 items-center justify-center">
+              <X size={22} aria-hidden="true" />
+            </button>
+          )}
         </div>
 
-        <div className="px-5 pb-5 pt-3 space-y-4">
-          {/* Header */}
-          <div>
-            <h2 className="text-base font-bold text-[#E8E8F0]">{STEP_TITLES[step].title}</h2>
-            <p className="text-xs mt-0.5 text-white/40">{STEP_TITLES[step].sub}</p>
+        <div className="mt-6 flex items-end justify-between gap-3">
+          <div className="pb-2">
+            <h2 className="font-display text-3xl font-black leading-[1.1] [overflow-wrap:anywhere]">{STEPS[step].title}</h2>
+            <p className="mt-2 text-muted-foreground">{STEPS[step].sub}</p>
           </div>
+          {!isEdit && <Boss id={(["SCROLL", "PING", "LIKE"] as const)[step]} health={1 - step * 0.4} className="h-28 w-28 flex-shrink-0" />}
+        </div>
 
-          {/* ── Step 0: Avatar + Bio ── */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (step < 2) goNext();
+            else handleSubmit();
+          }}
+          className="mt-7 flex flex-1 flex-col"
+        >
           {step === 0 && (
-            <div className="space-y-4 animate-fade-in">
-              <div className="flex justify-center pt-1">
+            <div className="animate-fade-in">
+              <div className="flex justify-center">
                 <AvatarUpload
                   avatarUrl={user.avatarUrl}
                   displayName={user.displayName}
-                  size={88}
+                  size={128}
                   onUpload={(url) =>
                     mutate(
                       (curr: any) => ({ ...curr, user: { ...curr?.user, avatarUrl: url } }),
@@ -168,132 +163,56 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
                   }
                 />
               </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-white/50">
-                  Bio <span className="text-white/20">({bio.length}/120)</span>
-                </label>
+              <label className="mt-7 block font-semibold">
+                <span className="flex justify-between">Өөрийнхөө тухай <span className="text-sm font-medium text-muted-foreground tnum">{bio.length}/120</span></span>
                 <textarea
                   value={bio}
                   onChange={(e) => setBio(e.target.value.slice(0, 120))}
                   rows={3}
-                  placeholder="Өөрийгөө товчхон танилцуулна уу..."
-                  className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-[#1C1C28] border border-white/10 text-[#E8E8F0] placeholder:text-white/25 outline-none transition-all focus:border-[#C8FF3D]/60 resize-none"
+                  placeholder="Шөнө скроллддог, өглөө харамсдаг"
+                  className={`mt-2 resize-none py-3 font-normal ${FIELD}`}
                 />
-              </div>
-
-              <button onClick={goNext} className="btn-game w-full mt-2">
-                Үргэлжлүүлэх →
-              </button>
+              </label>
             </div>
           )}
 
-          {/* ── Step 1: Birth + Phone ── */}
           {step === 1 && (
-            <form
-              onSubmit={(e) => { e.preventDefault(); goNext(); }}
-              className="space-y-3 animate-fade-in"
-            >
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-white/50">
-                  Төрсөн өдөр <span className="text-red-400">*</span>
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={birthDate}
-                  onChange={(e) => setBirthDate(e.target.value)}
-                  max={new Date().toISOString().split("T")[0]}
-                  className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-[#1C1C28] border border-white/10 text-[#E8E8F0] outline-none transition-all focus:border-[#C8FF3D]/60 [color-scheme:dark]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-white/50">
-                  Утас <span className="text-white/20">(заавал биш)</span>
-                </label>
-                <input
-                  type="tel"
-                  maxLength={8}
-                  placeholder="99001234"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
-                  className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-[#1C1C28] border border-white/10 text-[#E8E8F0] placeholder:text-white/25 outline-none transition-all focus:border-[#C8FF3D]/60"
-                />
-              </div>
-
-              <div className="flex gap-2 mt-2">
-                <button
-                  type="button"
-                  onClick={() => setStep(0)}
-                  className="rounded-xl px-4 py-2.5 text-sm font-semibold bg-[#1C1C28] border border-white/10 text-white/60 transition-all hover:bg-white/5 active:scale-95"
-                >
-                  ←
-                </button>
-                <button type="submit" className="btn-game flex-1">
-                  Үргэлжлүүлэх →
-                </button>
-              </div>
-            </form>
+            <label className="block animate-fade-in font-semibold">
+              Төрсөн өдөр
+              <input
+                type="date"
+                required
+                value={birthDate}
+                onChange={(e) => setBirthDate(e.target.value)}
+                max={new Date().toISOString().split("T")[0]}
+                className={`mt-2 h-14 font-normal dark:[color-scheme:dark] ${FIELD}`}
+              />
+            </label>
           )}
 
-          {/* ── Step 2: Interests ── */}
           {step === 2 && (
-            <div className="space-y-4 animate-fade-in">
-              <div className="grid grid-cols-2 gap-2 max-h-[240px] overflow-y-auto pr-1 custom-scrollbar">
-                {INTERESTS.map(({ emoji, label }) => {
-                  const active = selected.includes(label);
-                  return (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() => toggleInterest(label)}
-                      className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-left transition-all duration-200 active:scale-95 ${active
-                        ? "bg-[#C8FF3D]/15 border-[#C8FF3D]/60 text-[#E8E8F0] shadow-[0_0_12px_rgba(200,255,61,0.15)]"
-                        : "bg-[#1C1C28] border-white/5 text-white/50 hover:border-white/10 hover:text-white/80"
-                        } border`}
-                    >
-                      <span className="text-base leading-none">{emoji}</span>
-                      <span className="leading-tight flex-1">{label}</span>
-                      {active && (
-                        <span className="text-[#C8FF3D] text-[10px] font-bold">✓</span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-white/40">
-                  {selected.length} / {INTERESTS.length} сонгосон
-                </span>
-                <div className="flex gap-1">
-                  {Array.from({ length: Math.min(selected.length, 5) }).map((_, i) => (
-                    <div key={i} className="w-1.5 h-1.5 rounded-full bg-[#C8FF3D] animate-pulse" />
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setStep(1)}
-                  className="rounded-xl px-4 py-2.5 text-sm font-semibold bg-[#1C1C28] border border-white/10 text-white/60 transition-all hover:bg-white/5 active:scale-95"
-                >
-                  ←
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSubmit}
-                  disabled={saving || selected.length < 2}
-                  className="btn-game flex-1 disabled:opacity-40 disabled:pointer-events-none"
-                >
-                  {saving ? "Хадгалж байна..." : isEdit ? "Хадгалах ✓" : "Дуусгах ✓"}
-                </button>
-              </div>
+            <div className="flex animate-fade-in flex-wrap gap-2.5">
+              {INTERESTS.map((label) => {
+                const active = selected.includes(label);
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => toggleInterest(label)}
+                    aria-pressed={active}
+                    className={`press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 text-[15px] font-semibold ${active ? "bg-volt text-ink" : "bg-secondary"}`}
+                  >
+                    {active && <Check size={17} strokeWidth={3} aria-hidden="true" />} {label}
+                  </button>
+                );
+              })}
             </div>
           )}
-        </div>
+
+          <button type="submit" disabled={saving || (step === 2 && selected.length < 2)} className="btn-game mt-auto w-full !py-4 text-base">
+            {step < 2 ? "Цааш" : saving ? "Хадгалж байна..." : selected.length < 2 ? `Дахиад ${2 - selected.length} сонго` : isEdit ? "Хадгалах" : "Тоглож эхлэх"}
+          </button>
+        </form>
       </div>
     </div>
   );

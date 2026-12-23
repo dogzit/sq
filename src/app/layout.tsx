@@ -24,16 +24,15 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "SideQuest",
-    template: "%s | SideQuest",
+    default: "SIDEQUEST: утсаа тавь, найзуудтайгаа тогло",
+    template: "%s | SIDEQUEST",
   },
-  description: "Daily quests with friends — compete, snap, explore, level up",
+  description: "Өдөр бүр нэг бодит даалгавар. Найзуудтайгаа хийж, зургаар батлуулж, долоо хоногийн боссыг унага.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "SideQuest",
-    startupImage: "/apple-touch-icon.png",
+    title: "SIDEQUEST",
   },
   icons: {
     icon: [
@@ -41,13 +40,12 @@ export const metadata: Metadata = {
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
     ],
     apple: "/apple-touch-icon.png",
-    other: [
-      { rel: "mask-icon", url: "/icons/icon.svg", color: "#C8FF3D" },
-    ],
   },
-  applicationName: "SideQuest",
+  openGraph: { siteName: "SIDEQUEST", type: "website", locale: "mn_MN" },
+  twitter: { card: "summary_large_image" },
+  applicationName: "SIDEQUEST",
   keywords: ["sidequest", "daily quests", "friends", "trivia", "challenge", "XP"],
-  creator: "SideQuest Team",
+  creator: "SIDEQUEST",
   other: {
     "mobile-web-app-capable": "yes",
     "apple-mobile-web-app-capable": "yes",

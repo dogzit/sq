@@ -1,11 +1,12 @@
 /// <reference lib="webworker" />
 
 // IMPORTANT: bump this on every deploy that ships breaking client changes.
-const CACHE_NAME = "sidequest-v4";
-const OFFLINE_URL = "/offline";
+const CACHE_NAME = "sidequest-v5";
+// One self-contained file: a real page would need scripts and styles that are not cached
+const OFFLINE_URL = "/offline.html";
 
 const PRECACHE_URLS = [
-  "/offline",
+  OFFLINE_URL,
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/manifest.json",
@@ -52,10 +53,7 @@ self.addEventListener("fetch", (event) => {
       fetch(event.request).catch(
         async () =>
           (await caches.match(OFFLINE_URL)) ||
-          new Response(
-            '<html><body style="background:#0a0a0f;color:#7C5CFF;display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui"><div style="text-align:center"><h1>Offline</h1><p>Check your connection</p></div></body></html>',
-            { headers: { "Content-Type": "text/html" } },
-          ),
+          Response.error(),
       ),
     );
     return;
@@ -100,15 +98,15 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   const data = event.data?.json() || {};
   event.waitUntil(
-    self.registration.showNotification(data.title || "SideQuest", {
-      body: data.body || "You have a new quest!",
+    self.registration.showNotification(data.title || "SIDEQUEST", {
+      body: data.body || "Чамд шинэ мэдээ байна",
       icon: "/icons/icon-192.png",
-      badge: "/icons/icon-96.png",
+      badge: "/icons/badge-96.png",
       vibrate: [100, 50, 100],
       data: { url: data.url || "/dashboard" },
       actions: [
-        { action: "open", title: "Open" },
-        { action: "dismiss", title: "Dismiss" },
+        { action: "open", title: "Нээх" },
+        { action: "dismiss", title: "Хаах" },
       ],
     }),
   );

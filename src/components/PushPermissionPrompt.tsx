@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { BellRing } from "lucide-react";
 import { toast } from "sonner";
+import BottomPrompt from "@/components/BottomPrompt";
 import {
   currentSubscription,
   notificationPermission,
@@ -33,7 +34,10 @@ export default function PushPermissionPrompt() {
       if (sub) return;
 
       // Small delay so it doesn't appear during page transition
-      const t = setTimeout(() => setVisible(true), 1500);
+      const t = setTimeout(() => {
+        // One question at a time: the install prompt comes first
+        if (!document.querySelector("[data-bottom-prompt]")) setVisible(true);
+      }, 4000);
       return () => clearTimeout(t);
     })();
   }, []);
@@ -48,7 +52,7 @@ export default function PushPermissionPrompt() {
     try {
       const res = await subscribeToPush();
       if (res.ok) {
-        toast.success("Push notification идэвхжлээ");
+        toast.success("Мэдэгдэл асаалттай");
         setVisible(false);
       } else {
         toast.error(res.message);
@@ -65,47 +69,15 @@ export default function PushPermissionPrompt() {
   }
 
   return (
-    <AnimatePresence>
-      {visible && (
-        <motion.div
-          initial={{ y: 100, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 100, opacity: 0 }}
-          transition={{ type: "spring", stiffness: 300, damping: 30 }}
-          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md"
-          style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-        >
-          <div className="game-card p-4 ring-1 ring-volt/30 shadow-xl">
-            <div className="flex items-start gap-3">
-              <div className="text-2xl mt-0.5">🔔</div>
-              <div className="flex-1 min-w-0">
-                <div className="font-display text-sm font-semibold mb-0.5">
-                  Notification идэвхжүүлэх үү?
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  Найз нэмэх, quest баталгаажих, lobby chat — утсанд тань шууд ирнэ.
-                </div>
-              </div>
-            </div>
-            <div className="flex gap-2 mt-3">
-              <button
-                onClick={dismiss}
-                disabled={busy}
-                className="flex-1 py-2 rounded-xl text-xs font-semibold bg-secondary text-muted-foreground hover:bg-secondary/80 transition disabled:opacity-50"
-              >
-                Дараа
-              </button>
-              <button
-                onClick={enable}
-                disabled={busy}
-                className="flex-1 py-2 rounded-xl text-xs font-semibold bg-volt text-ink hover:bg-volt/80 transition disabled:opacity-50"
-              >
-                {busy ? "..." : "Идэвхжүүлэх"}
-              </button>
-            </div>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <BottomPrompt
+      open={visible}
+      icon={<BellRing size={24} aria-hidden="true" />}
+      title="Найзуудаа дуудахад чинь сонсох уу?"
+      text="Зураг чинь батлагдах, босс унах, хэн нэгэн дуудахад утсанд чинь ирнэ."
+      action="Асаах"
+      busy={busy}
+      onAction={enable}
+      onLater={dismiss}
+    />
   );
 }

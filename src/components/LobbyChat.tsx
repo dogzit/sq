@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { CornerUpLeft, MessageCircle, SendHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
 import UserAvatar from "@/components/UserAvatar";
 import { fetchJson, useUser } from "@/lib/swr";
@@ -38,6 +39,11 @@ function renderBodyWithMentions(body: string) {
 }
 
 const PAGE_SIZE = 50;
+
+const clock = (iso: string) => {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
 
 export default function LobbyChat({ lobbyId }: { lobbyId: string }) {
   const { user } = useUser();
@@ -170,97 +176,53 @@ export default function LobbyChat({ lobbyId }: { lobbyId: string }) {
   }
 
   return (
-    <div className="flex flex-col h-[60vh] game-card">
+    <div className="flex h-[64dvh] flex-col overflow-hidden rounded-3xl bg-secondary/60">
       <div
         ref={scrollRef}
         onScroll={onScrollContainer}
-        className="flex-1 overflow-y-auto p-3 space-y-2"
+        className="flex-1 overflow-y-auto overscroll-contain px-3 py-4"
+        role="log"
+        aria-label="Багийн чат"
       >
-        {loadingMore && (
-          <div className="text-center text-[10px] text-muted-foreground py-2 animate-pulse">
-            Хуучин зурвас ачаалж байна...
-          </div>
-        )}
+        {loadingMore && <p className="py-2 text-center text-sm text-muted-foreground">Хуучныг ачаалж байна...</p>}
         {!hasMore && messages.length > 0 && !loading && (
-          <div className="text-center text-[10px] text-muted-foreground/60 py-2">
-            ── Эхлэл ──
-          </div>
+          <p className="pb-4 text-center text-sm text-muted-foreground">Чат эндээс эхэлсэн</p>
         )}
         {loading ? (
-          <div className="text-center text-xs text-muted-foreground py-8 animate-pulse">
-            Ачаалж байна...
-          </div>
+          <p className="py-10 text-center text-muted-foreground">Ачаалж байна...</p>
         ) : messages.length === 0 ? (
-          <div className="text-center text-xs text-muted-foreground py-12">
-            💬 Эхний зурвасаа бичээрэй
+          <div className="flex h-full flex-col items-center justify-center text-center">
+            <MessageCircle size={42} strokeWidth={1.6} className="text-neon-violet" aria-hidden="true" />
+            <p className="mt-3 max-w-[22ch] text-muted-foreground">Нам гүм байна. Эхний үгийг чи хэл.</p>
           </div>
         ) : (
           messages.map((m, i) => {
             const mine = m.user.id === user?.id;
-            const prev = messages[i - 1];
-            const showAvatar = !prev || prev.user.id !== m.user.id;
+            const first = messages[i - 1]?.user.id !== m.user.id;
+            const last = messages[i + 1]?.user.id !== m.user.id;
             return (
-              <div
-                key={m.id}
-                className={`flex gap-2 ${mine ? "flex-row-reverse" : ""}`}
-              >
-                <div className="w-7 flex-shrink-0">
-                  {showAvatar && !mine && <UserAvatar user={m.user} size={28} />}
-                </div>
-                <div className={`max-w-[75%] ${mine ? "items-end" : "items-start"} flex flex-col group`}>
-                  {showAvatar && !mine && (
-                    <div className="text-[10px] text-muted-foreground mb-0.5 px-1">
-                      {m.user.displayName}
-                    </div>
-                  )}
-                  {m.replyTo && (
-                    <div
-                      className={`text-[10px] mb-0.5 px-2 py-1 rounded-lg border-l-2 max-w-full ${
-                        mine
-                          ? "bg-volt/10 border-volt/60 text-volt/80"
-                          : "bg-secondary/60 border-muted-foreground/40 text-muted-foreground"
-                      }`}
-                    >
-                      <div className="font-semibold truncate">↪ {m.replyTo.user.displayName}</div>
-                      <div className="truncate opacity-80">{m.replyTo.body}</div>
-                    </div>
-                  )}
-                  <div className="flex items-center gap-1">
-                    {mine && (
-                      <button
-                        onClick={() => startReply(m)}
-                        className="opacity-0 group-hover:opacity-100 text-[10px] text-muted-foreground hover:text-foreground transition"
-                        aria-label="Reply"
-                      >
-                        ↩
-                      </button>
+              <div key={m.id} className={`group flex items-end gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200 ${mine ? "flex-row-reverse" : ""} ${first ? "mt-4" : "mt-1"}`}>
+                {!mine && <div className="w-8 flex-shrink-0">{last && <UserAvatar user={m.user} size={32} />}</div>}
+                <div className={`flex max-w-[74%] flex-col ${mine ? "items-end" : "items-start"}`}>
+                  {first && !mine && <span className="mb-1 px-1 text-[13px] font-semibold text-muted-foreground">{m.user.displayName}</span>}
+                  <div className={`max-w-full rounded-2xl px-3.5 py-2 text-[15px] leading-snug [overflow-wrap:anywhere] ${mine ? "bg-volt text-ink" : "bg-card"} ${last ? (mine ? "rounded-br-md" : "rounded-bl-md") : ""}`}>
+                    {m.replyTo && (
+                      <span className={`mb-1.5 block rounded-lg px-2.5 py-1.5 text-[13px] ${mine ? "bg-ink/12" : "bg-secondary"}`}>
+                        <span className="block truncate font-bold">{m.replyTo.user.displayName}</span>
+                        <span className="block truncate">{m.replyTo.body}</span>
+                      </span>
                     )}
-                    <div
-                      className={`px-3 py-2 rounded-2xl text-sm break-words ${
-                        mine
-                          ? "bg-volt text-ink rounded-br-md"
-                          : "bg-secondary text-foreground rounded-bl-md"
-                      }`}
-                    >
-                      {renderBodyWithMentions(m.body)}
-                    </div>
-                    {!mine && (
-                      <button
-                        onClick={() => startReply(m)}
-                        className="opacity-0 group-hover:opacity-100 text-[10px] text-muted-foreground hover:text-foreground transition"
-                        aria-label="Reply"
-                      >
-                        ↩
-                      </button>
-                    )}
+                    {renderBodyWithMentions(m.body)}
                   </div>
-                  <div className="text-[9px] text-muted-foreground mt-0.5 px-1">
-                    {new Date(m.createdAt).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </div>
+                  {last && <time dateTime={m.createdAt} className="mt-1 px-1 text-[12px] text-muted-foreground tnum">{clock(m.createdAt)}</time>}
                 </div>
+                <button
+                  onClick={() => startReply(m)}
+                  className={`relative flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-opacity before:absolute before:-inset-1.5 before:content-[''] focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 ${last ? "mb-5" : ""}`}
+                  aria-label={`${m.user.displayName}-д хариулах`}
+                >
+                  <CornerUpLeft size={16} aria-hidden="true" />
+                </button>
               </div>
             );
           })
@@ -268,40 +230,29 @@ export default function LobbyChat({ lobbyId }: { lobbyId: string }) {
       </div>
 
       {replyTo && (
-        <div className="px-3 py-2 border-t border-border bg-volt/5 flex items-center gap-2">
-          <div className="border-l-2 border-volt/60 pl-2 flex-1 min-w-0">
-            <div className="text-[10px] font-semibold text-volt">
-              ↪ {replyTo.user.displayName}-д хариулж байна
-            </div>
-            <div className="text-[11px] text-muted-foreground truncate">{replyTo.body}</div>
+        <div className="flex items-center gap-2 bg-card px-4 py-1.5">
+          <CornerUpLeft size={18} className="flex-shrink-0 text-volt" aria-hidden="true" />
+          <div className="min-w-0 flex-1 text-sm">
+            <div className="truncate font-semibold">{replyTo.user.displayName}</div>
+            <div className="truncate text-muted-foreground">{replyTo.body}</div>
           </div>
-          <button
-            onClick={() => setReplyTo(null)}
-            className="w-6 h-6 rounded-full bg-secondary text-muted-foreground hover:bg-secondary/80"
-            aria-label="Болих"
-          >
-            ✕
+          <button onClick={() => setReplyTo(null)} className="-mr-2 flex h-11 w-11 items-center justify-center text-muted-foreground" aria-label="Хариулахаа болих">
+            <X size={19} aria-hidden="true" />
           </button>
         </div>
       )}
-      <form
-        onSubmit={send}
-        className="flex gap-2 p-2 border-t border-border bg-background/50"
-      >
+      <form onSubmit={send} className="flex gap-2 bg-card p-2.5">
         <input
           ref={inputRef}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder={replyTo ? `${replyTo.user.displayName}-д хариулах...` : "Зурвас бичих... (@username)"}
+          placeholder={replyTo ? "Хариугаа бич" : "Юу гэж хэлэх вэ?"}
+          aria-label="Зурвас"
           maxLength={500}
-          className="flex-1 bg-secondary border border-border rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 placeholder:text-muted-foreground/50"
+          className="h-12 min-w-0 flex-1 rounded-xl border border-border bg-secondary px-4 text-base outline-none placeholder:text-muted-foreground focus:border-volt"
         />
-        <button
-          type="submit"
-          disabled={!draft.trim() || sending}
-          className="px-4 py-2 rounded-full bg-volt text-ink font-semibold text-sm disabled:opacity-40 transition-all active:scale-95"
-        >
-          {sending ? "..." : "→"}
+        <button type="submit" disabled={!draft.trim() || sending} aria-label="Илгээх" className="press flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-volt text-ink disabled:opacity-40">
+          <SendHorizontal size={21} aria-hidden="true" />
         </button>
       </form>
     </div>

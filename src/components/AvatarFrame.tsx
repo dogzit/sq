@@ -34,7 +34,7 @@ const FRAMES: Record<string, FrameStyle> = {
   "neon-ring": {
     kind: "ring",
     ringClass: "ring-2 ring-volt/80",
-    glowStyle: { boxShadow: "0 0 14px rgba(124, 92, 255, 0.55)" },
+    glowStyle: { boxShadow: "0 0 14px rgba(200, 255, 61, 0.5)" },
   },
   "fire-frame": {
     kind: "ring",

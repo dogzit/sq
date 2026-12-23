@@ -17,21 +17,30 @@ function getTransporter() {
 
 const FROM = `SideQuest <${process.env.EMAIL_USER || "noreply@sidequest.app"}>`;
 
+/** One look for every email: dark card, lime accent. Tables and inline styles, because mail apps ignore the rest. */
+function layout(content: string): string {
+  return `
+    <div style="background:#0B0A12;padding:32px 16px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+      <div style="max-width:440px;margin:0 auto;background:#171523;border-radius:20px;padding:28px;color:#F1EFF9;">
+        <div style="font-weight:900;font-size:16px;letter-spacing:0.5px;color:#C8FF3D;margin-bottom:22px;">SIDEQUEST</div>
+        ${content}
+      </div>
+    </div>`;
+}
+
+const button = (url: string, label: string) =>
+  `<a href="${escape(url)}" style="display:inline-block;margin-top:22px;background:#C8FF3D;color:#14170A;text-decoration:none;padding:14px 24px;border-radius:12px;font-weight:800;font-size:16px;">${escape(label)}</a>`;
+
 export async function sendOtpEmail(to: string, code: string) {
   return getTransporter().sendMail({
     from: FROM,
     to,
-    subject: `${code} — SideQuest баталгаажуулах код`,
-    html: `
-      <div style="font-family: 'Segoe UI', sans-serif; max-width: 400px; margin: 0 auto; padding: 32px; text-align: center;">
-        <h2 style="color: #7C5CFF; margin-bottom: 8px;">SideQuest</h2>
-        <p style="color: #666; font-size: 14px; margin-bottom: 24px;">Таны баталгаажуулах код:</p>
-        <div style="font-size: 36px; font-weight: bold; letter-spacing: 8px; background: #f4f0ff; border-radius: 12px; padding: 16px; color: #7C5CFF;">
-          ${code}
-        </div>
-        <p style="color: #999; font-size: 12px; margin-top: 24px;">Энэ код 5 минутын дотор хүчинтэй.</p>
-      </div>
-    `,
+    subject: `${code} бол чиний SIDEQUEST код`,
+    text: `Чиний код: ${code}\nКод 5 минут хүчинтэй. Чи хүсээгүй бол энэ захидлыг тоохгүй байж болно.`,
+    html: layout(`
+      <h1 style="margin:0 0 16px;font-size:22px;line-height:1.25;">Чиний код</h1>
+      <div style="font-size:38px;font-weight:900;letter-spacing:10px;background:#C8FF3D;color:#14170A;border-radius:14px;padding:18px 8px 18px 18px;text-align:center;">${escape(code)}</div>
+      <p style="margin:18px 0 0;color:#B9B4CC;font-size:15px;line-height:1.55;">5 минут хүчинтэй. Хэнд ч бүү хэл. Чи хүсээгүй бол энэ захидлыг тоохгүй байж болно.</p>`),
   });
 }
 
@@ -48,20 +57,11 @@ export async function sendNotificationEmail(params: {
     from: FROM,
     to: params.to,
     subject: params.title,
-    html: `
-      <div style="font-family: 'Segoe UI', sans-serif; max-width: 480px; margin: 0 auto; padding: 32px;">
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
-          <span style="font-size:24px;">⚡</span>
-          <span style="color:#7C5CFF;font-weight:bold;font-size:14px;letter-spacing:1px;">SIDEQUEST</span>
-        </div>
-        <h2 style="margin:0 0 8px;color:#1a1a1a;font-size:18px;">${escape(params.title)}</h2>
-        <p style="margin:0 0 24px;color:#444;font-size:14px;line-height:1.5;">${escape(params.body)}</p>
-        ${url
-          ? `<a href="${url}" style="display:inline-block;background:#7C5CFF;color:white;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;font-size:14px;">Үзэх</a>`
-          : ""}
-        <p style="margin:32px 0 0;color:#999;font-size:11px;">Энэ мэдэгдэл SideQuest app-аас илгээгдсэн.</p>
-      </div>
-    `,
+    text: `${params.title}\n\n${params.body}${url ? `\n\n${url}` : ""}`,
+    html: layout(`
+      <h1 style="margin:0 0 10px;font-size:22px;line-height:1.3;">${escape(params.title)}</h1>
+      <p style="margin:0;color:#D6D2E6;font-size:16px;line-height:1.55;">${escape(params.body)}</p>
+      ${url ? button(url, "Нээх") : ""}`),
   });
 }
 
@@ -92,26 +92,19 @@ export async function sendEmergencyQuestEmail(
   expiresInMinutes: number
 ) {
   const transporter = getTransporter();
+  const base = appBaseUrl();
   const promises = to.map((email) =>
     transporter.sendMail({
       from: FROM,
       to: email,
-      subject: `⚡ Emergency Quest: ${lobbyName}`,
-      html: `
-        <div style="font-family: 'Segoe UI', sans-serif; max-width: 400px; margin: 0 auto; padding: 32px; text-align: center;">
-          <div style="font-size: 48px; margin-bottom: 12px;">⚡</div>
-          <h2 style="color: #EF4444; margin-bottom: 4px;">EMERGENCY QUEST!</h2>
-          <p style="color: #999; font-size: 13px; margin-bottom: 20px;">${escape(lobbyName)}</p>
-          <div style="background: #fff5f5; border: 1px solid #fee2e2; border-radius: 12px; padding: 20px; margin-bottom: 20px;">
-            <h3 style="margin: 0 0 8px; color: #1a1a1a;">${escape(questTitle)}</h3>
-            <p style="margin: 0; color: #666; font-size: 14px;">${escape(questDescription)}</p>
-          </div>
-          <div style="background: #fef3c7; border-radius: 8px; padding: 10px; color: #92400e; font-weight: 600; font-size: 14px;">
-            ⏱ ${expiresInMinutes} минутын дотор дуусна!
-          </div>
-          <p style="color: #999; font-size: 12px; margin-top: 20px;">SideQuest app-аа нээж оролцоорой!</p>
-        </div>
-      `,
+      subject: `${expiresInMinutes} минут! ${lobbyName} яг одоо хийж байна`,
+      text: `${questTitle}\n\n${questDescription}\n\n${expiresInMinutes} минутын дотор.${base ? `\n\n${base}/quests` : ""}`,
+      html: layout(`
+        <div style="display:inline-block;background:#FF4D9A;color:#1E0310;border-radius:10px;padding:8px 14px;font-weight:900;font-size:16px;">${expiresInMinutes} минут үлдлээ</div>
+        <h1 style="margin:16px 0 10px;font-size:24px;line-height:1.25;">${escape(questTitle)}</h1>
+        <p style="margin:0;color:#D6D2E6;font-size:16px;line-height:1.55;">${escape(questDescription)}</p>
+        <p style="margin:14px 0 0;color:#B9B4CC;font-size:15px;">${escape(lobbyName)} яг одоо хамт хийж байна.</p>
+        ${base ? button(`${base}/quests`, "Би орлоо") : ""}`),
     })
   );
   // One bad address must not hide the others

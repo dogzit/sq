@@ -264,13 +264,17 @@ export default function LobbyDetailPage() {
 
         {/* Tabs */}
         <AnimatedItem>
-          <div role="tablist" className="grid grid-cols-4 gap-1 rounded-2xl bg-secondary p-1">
+          <div role="tablist" className="scroll-mt-20 grid grid-cols-4 gap-1 rounded-2xl bg-secondary p-1">
             {tabs.map((t) => (
               <button
                 key={t.key}
                 role="tab"
                 aria-selected={tab === t.key}
-                onClick={() => setTab(t.key)}
+                onClick={(e) => {
+                  setTab(t.key);
+                  // The chat fills the screen, so bring it up from under the boss
+                  if (t.key === "chat") e.currentTarget.parentElement?.scrollIntoView({ block: "start" });
+                }}
                 className={`relative isolate min-h-11 rounded-xl text-[13px] font-bold transition-colors ${tab === t.key ? "text-ink" : "text-muted-foreground"}`}
               >
                 {tab === t.key && (

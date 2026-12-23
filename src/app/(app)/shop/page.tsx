@@ -291,7 +291,7 @@ export default function ShopPage() {
             animate={{ y: 0 }}
             exit={{ y: 140 }}
             transition={{ type: "spring", stiffness: 420, damping: 36 }}
-            className="fixed inset-x-0 bottom-[calc(4.1rem+env(safe-area-inset-bottom))] z-[60] border-t border-border bg-card px-4 py-3.5"
+            className="fixed inset-x-0 bottom-[calc(3.55rem+env(safe-area-inset-bottom))] z-[60] border-t border-border bg-card px-4 py-3.5"
           >
             <div className="mx-auto flex max-w-xl items-center gap-4">
               <div className="min-w-0 flex-1">

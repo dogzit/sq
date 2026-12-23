@@ -1,21 +1,15 @@
 {
-  "name": "SideQuest — Daily Quests with Friends",
-  "short_name": "SideQuest",
-  "description": "Compete with friends in daily challenges, trivia games, photo quests, and location sharing. Level up, earn XP, dominate the leaderboard.",
+  "name": "SIDEQUEST: утсаа тавь, найзуудтайгаа тогло",
+  "short_name": "SIDEQUEST",
+  "description": "Өдөр бүр нэг бодит даалгавар. Найзуудтайгаа хийж, зургаар батлуулж, долоо хоногийн боссыг унага.",
   "start_url": "/dashboard",
   "scope": "/",
   "id": "/",
   "display": "standalone",
-  "display_override": [
-    "window-controls-overlay",
-    "tabbed",
-    "standalone",
-    "minimal-ui"
-  ],
-  "background_color": "#0a0a0f",
-  "theme_color": "#7C5CFF",
+  "background_color": "#0B0A12",
+  "theme_color": "#0B0A12",
   "orientation": "portrait",
-  "lang": "en",
+  "lang": "mn",
   "dir": "ltr",
   "categories": [
     "games",
@@ -62,12 +56,6 @@
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
       "src": "/icons/icon-384.png",
       "sizes": "384x384",
       "type": "image/png",
@@ -80,7 +68,13 @@
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-512.png",
+      "src": "/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -92,21 +86,20 @@
       "sizes": "390x844",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "Dashboard with daily quests and XP progress"
+      "label": "Багийн босс ба өдрийн quest"
     },
     {
       "src": "/screenshots/wide.png",
       "sizes": "1280x720",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "SideQuest desktop experience"
+      "label": "Нүүр хуудас"
     }
   ],
   "shortcuts": [
     {
-      "name": "Daily Quests",
-      "short_name": "Quests",
-      "description": "View today's active quests",
+      "name": "Өдрийн quest",
+      "short_name": "Quest",
       "url": "/quests",
       "icons": [
         {
@@ -116,9 +109,8 @@
       ]
     },
     {
-      "name": "My Party",
-      "short_name": "Party",
-      "description": "View your lobbies",
+      "name": "Миний баг",
+      "short_name": "Баг",
       "url": "/lobbies",
       "icons": [
         {
@@ -128,9 +120,8 @@
       ]
     },
     {
-      "name": "Friend Map",
-      "short_name": "Map",
-      "description": "See friends on the map",
+      "name": "Газрын зураг",
+      "short_name": "Зураг",
       "url": "/map",
       "icons": [
         {
@@ -140,87 +131,6 @@
       ]
     }
   ],
-  "related_applications": [
-    {
-      "platform": "webapp",
-      "url": "https://zugazuni.vercel.app/manifest.json"
-    }
-  ],
-  "scope_extensions": [
-    {
-      "origin": "https://zugazuni.vercel.app"
-    },
-    {
-      "origin": "https://*.vercel.app"
-    }
-  ],
-  "file_handlers": [
-    {
-      "action": "/quests",
-      "accept": {
-        "image/png": [
-          ".png"
-        ],
-        "image/jpeg": [
-          ".jpg",
-          ".jpeg"
-        ],
-        "image/webp": [
-          ".webp"
-        ]
-      }
-    }
-  ],
-  "protocol_handlers": [
-    {
-      "protocol": "web+sidequest",
-      "url": "/quests?id=%s"
-    }
-  ],
-  "share_target": {
-    "action": "/quests",
-    "method": "POST",
-    "enctype": "multipart/form-data",
-    "params": {
-      "title": "title",
-      "text": "text",
-      "url": "url",
-      "files": [
-        {
-          "name": "photos",
-          "accept": [
-            "image/png",
-            "image/jpeg",
-            "image/webp"
-          ]
-        }
-      ]
-    }
-  },
-  "widgets": [
-    {
-      "name": "SideQuest Daily",
-      "description": "See your active quests at a glance",
-      "tag": "quest-widget",
-      "ms_ac_template": "widget/quest-widget.json",
-      "screenshots": [
-        {
-          "src": "/screenshots/narrow.png",
-          "sizes": "390x844",
-          "label": "Quest widget preview"
-        }
-      ],
-      "icons": [
-        {
-          "src": "/icons/icon-96.png",
-          "sizes": "96x96"
-        }
-      ]
-    }
-  ],
-  "edge_side_panel": {
-    "preferred_width": 400
-  },
   "handle_links": "preferred",
   "launch_handler": {
     "client_mode": "navigate-existing"
@@ -230,6 +140,5 @@
     "scope": "/",
     "type": "classic",
     "update_via_cache": "none"
-  },
-  "iarc_rating_id": "e84b072d-71b3-4d3e-86ae-31a8ce4e53b7"
+  }
 }

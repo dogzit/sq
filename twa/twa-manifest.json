@@ -1,18 +1,18 @@
 {
   "packageId": "com.sidequest.app",
   "host": "YOUR_DOMAIN.vercel.app",
-  "name": "SideQuest",
-  "launcherName": "SideQuest",
+  "name": "SIDEQUEST",
+  "launcherName": "SIDEQUEST",
   "display": "standalone",
-  "themeColor": "#0a0a0f",
-  "navigationColor": "#12121a",
-  "navigationColorDark": "#0a0a0f",
-  "navigationDividerColor": "#00f0ff",
-  "backgroundColor": "#0a0a0f",
+  "themeColor": "#0B0A12",
+  "navigationColor": "#0B0A12",
+  "navigationColorDark": "#0B0A12",
+  "navigationDividerColor": "#2A263C",
+  "backgroundColor": "#0B0A12",
   "enableNotifications": true,
   "startUrl": "/dashboard",
   "iconUrl": "https://YOUR_DOMAIN.vercel.app/icons/icon-512.png",
-  "maskableIconUrl": "https://YOUR_DOMAIN.vercel.app/icons/icon-512.png",
+  "maskableIconUrl": "https://YOUR_DOMAIN.vercel.app/icons/maskable-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "./android.keystore",
@@ -22,14 +22,14 @@
   "appVersionName": "1.0.0",
   "shortcuts": [
     {
-      "name": "Daily Quests",
-      "shortName": "Quests",
+      "name": "Өдрийн quest",
+      "shortName": "Quest",
       "url": "/quests",
       "chosenIconUrl": "https://YOUR_DOMAIN.vercel.app/icons/icon-96.png"
     },
     {
-      "name": "My Party",
-      "shortName": "Party",
+      "name": "Миний баг",
+      "shortName": "Баг",
       "url": "/lobbies",
       "chosenIconUrl": "https://YOUR_DOMAIN.vercel.app/icons/icon-96.png"
     }

@@ -18,7 +18,8 @@ export async function POST(req: NextRequest) {
     where: { id: user.id },
     data: {
       birthDate,
-      phone: phone || null,
+      // The form no longer asks for a phone number. Keep an old one unless it is sent.
+      ...(phone !== undefined && { phone: phone || null }),
       interests,
       bio: bio || null,
       isProfileComplete: true,
