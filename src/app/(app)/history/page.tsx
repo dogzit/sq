@@ -5,7 +5,9 @@ import Link from "next/link";
 import { toast } from "sonner";
 import TopBar from "@/components/TopBar";
 import { fetchJson } from "@/lib/swr";
-import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
+import { SkeletonList } from "@/components/Skeleton";
+import { splitLeadingEmoji } from "@/components/QuestCard";
+import { CircleCheck, CircleX, Hourglass, Images, Play, Zap } from "lucide-react";
 import { formatTimeAgo } from "@/lib/utils";
 
 interface Submission {
@@ -23,10 +25,10 @@ interface Submission {
   quest: { id: string; title: string; difficulty: string; xpReward: number } | null;
 }
 
-const statusConfig = {
-  APPROVED: { label: "Approved", color: "text-neon-green", bg: "bg-neon-green/10" },
-  REJECTED: { label: "Rejected", color: "text-destructive", bg: "bg-destructive/10" },
-  PENDING: { label: "Pending", color: "text-neon-gold", bg: "bg-neon-gold/10" },
+const STATUS = {
+  APPROVED: { label: "Батлагдсан", color: "text-volt", icon: CircleCheck },
+  PENDING: { label: "Хүлээж буй", color: "text-neon-gold", icon: Hourglass },
+  REJECTED: { label: "Татгалзсан", color: "text-neon-red", icon: CircleX },
 };
 
 export default function HistoryPage() {
@@ -44,133 +46,74 @@ export default function HistoryPage() {
   const filtered =
     filter === "ALL" ? submissions : submissions.filter((s) => s.vetoStatus === filter);
 
-  const totalXp = submissions
-    .filter((s) => s.vetoStatus === "APPROVED")
-    .reduce((sum, s) => sum + s.xpAwarded, 0);
-
-  const approved = submissions.filter((s) => s.vetoStatus === "APPROVED").length;
+  const approved = submissions.filter((s) => s.vetoStatus === "APPROVED");
+  const totalXp = approved.reduce((sum, s) => sum + s.xpAwarded, 0);
 
   return (
     <>
-      <TopBar title="Түүх" showBack />
+      <TopBar title="Quest-ийн түүх" showBack />
 
-      <AnimatedList className="px-4 py-4 space-y-3 max-w-2xl mx-auto pb-24">
-        <AnimatedItem>
-          <div className="game-card p-4 grid grid-cols-3 gap-2 text-center">
-            <div>
-              <div className="font-mono text-lg font-bold">{submissions.length}</div>
-              <div className="text-[10px] text-muted-foreground uppercase">Нийт</div>
-            </div>
-            <div>
-              <div className="font-mono text-lg font-bold text-neon-green">{approved}</div>
-              <div className="text-[10px] text-muted-foreground uppercase">Approved</div>
-            </div>
-            <div>
-              <div className="font-mono text-lg font-bold text-neon-gold">{totalXp}</div>
-              <div className="text-[10px] text-muted-foreground uppercase">XP earned</div>
-            </div>
-          </div>
-        </AnimatedItem>
+      <div className="mx-auto max-w-xl px-4 py-5">
+        <p className="font-display text-2xl font-extrabold leading-tight">
+          <span className="text-volt tnum">{approved.length}</span> quest, <span className="text-volt tnum">{totalXp.toLocaleString("en-US")}</span> XP
+        </p>
 
-        <AnimatedItem>
-          <div className="flex gap-2 overflow-x-auto no-scrollbar">
-            {(["ALL", "APPROVED", "PENDING", "REJECTED"] as const).map((f) => (
-              <button
-                key={f}
-                onClick={() => setFilter(f)}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition ${
-                  filter === f
-                    ? "bg-volt text-ink"
-                    : "bg-secondary text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {f === "ALL" ? "Бүгд" : statusConfig[f].label}
-              </button>
-            ))}
-          </div>
-        </AnimatedItem>
+        <div className="hide-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Шүүлтүүр">
+          {(["ALL", "APPROVED", "PENDING", "REJECTED"] as const).map((f) => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              aria-pressed={filter === f}
+              className={`press min-h-11 whitespace-nowrap rounded-xl px-4 text-sm font-semibold ${filter === f ? "bg-volt text-ink" : "bg-secondary text-secondary-foreground"}`}
+            >
+              {f === "ALL" ? "Бүгд" : STATUS[f].label}
+            </button>
+          ))}
+        </div>
 
         {loading ? (
-          <AnimatedItem>
-            <div className="game-card p-8 text-center text-sm text-muted-foreground animate-pulse">
-              Loading...
-            </div>
-          </AnimatedItem>
+          <div className="mt-4"><SkeletonList count={4} /></div>
         ) : filtered.length === 0 ? (
-          <AnimatedItem>
-            <div className="game-card p-10 text-center">
-              <div className="text-3xl mb-2">📜</div>
-              <div className="text-sm text-muted-foreground">
-                {filter === "ALL"
-                  ? "Та одоохондоо submission илгээгээгүй байна"
-                  : "Энэ статустай submission алга"}
-              </div>
-            </div>
-          </AnimatedItem>
+          <div className="py-16 text-center">
+            <p className="text-muted-foreground">{filter === "ALL" ? "Түүх чинь эхлээгүй байна." : "Ийм төлөвтэй quest алга."}</p>
+            {filter === "ALL" && <Link href="/quests" className="btn-game mt-5">Эхний quest-ээ сонгох</Link>}
+          </div>
         ) : (
-          filtered.map((s) => {
-            const status = statusConfig[s.vetoStatus];
-            const allUrls = [s.mediaUrl, ...(s.extraMediaUrls ?? [])];
-            return (
-              <AnimatedItem key={s.id}>
-                <Link
-                  href={s.quest ? `/quests/${s.quest.id}` : "#"}
-                  className="game-card p-3 block hover:ring-1 hover:ring-volt/30 transition-all"
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="w-20 h-20 rounded-xl overflow-hidden bg-black flex-shrink-0 relative">
+          <ul className="mt-3">
+            {filtered.map((s) => {
+              const { label, color, icon: Icon } = STATUS[s.vetoStatus];
+              const more = s.extraMediaUrls?.length ?? 0;
+              return (
+                <li key={s.id} className="border-b border-border last:border-0">
+                  <Link href={s.quest ? `/quests/${s.quest.id}` : "/quests"} className="flex items-center gap-4 py-3.5">
+                    <span className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-2xl bg-black">
                       {s.mediaType === "VIDEO" ? (
                         <>
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <video src={s.mediaUrl} className="w-full h-full object-cover" muted playsInline />
-                          <span className="absolute top-1 right-1 text-[10px]">🎥</span>
+                          <video src={s.mediaUrl} className="h-full w-full object-cover" muted playsInline preload="metadata" />
+                          <Play size={24} fill="#fff" className="absolute inset-0 m-auto text-white drop-shadow" aria-hidden="true" />
                         </>
                       ) : (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={s.mediaUrl} alt="" className="w-full h-full object-cover" />
+                        <img src={s.mediaUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
                       )}
-                      {allUrls.length > 1 && (
-                        <span className="absolute bottom-1 right-1 pill bg-black/70 text-white text-[9px]">
-                          +{allUrls.length - 1}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                        <span className={`pill ${status.bg} ${status.color} text-[10px]`}>
-                          {status.label}
-                        </span>
-                        {s.vetoStatus === "APPROVED" && (
-                          <span className="pill bg-neon-gold/10 text-neon-gold font-mono text-[10px]">
-                            +{s.xpAwarded} XP
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="text-sm font-semibold truncate">
-                        {s.quest?.title ?? "(Quest deleted)"}
-                      </h3>
-                      {s.caption && (
-                        <p className="text-xs text-muted-foreground truncate mt-0.5">{s.caption}</p>
-                      )}
-                      <div className="text-[10px] text-muted-foreground mt-1">
-                        {formatTimeAgo(new Date(s.createdAt))}
-                        {s.vetoStatus === "PENDING" && (
-                          <>
-                            <span className="mx-1">·</span>
-                            <span className="text-neon-green">{s.approveCount}</span>
-                            <span className="mx-0.5">/</span>
-                            <span className="text-destructive">{s.rejectCount}</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </Link>
-              </AnimatedItem>
-            );
-          })
+                      {more > 0 && <span className="absolute bottom-1 right-1 inline-flex items-center gap-1 rounded-md bg-black/80 px-1.5 text-xs font-bold text-white"><Images size={12} aria-hidden="true" /> {more + 1}</span>}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 font-bold leading-snug">{s.quest ? splitLeadingEmoji(s.quest.title).rest : "Устсан quest"}</span>
+                      <span className={`mt-1 flex items-center gap-1.5 text-sm font-semibold ${color}`}>
+                        <Icon size={16} aria-hidden="true" /> {label}
+                        {s.vetoStatus === "APPROVED" && <span className="ml-1 inline-flex items-center gap-0.5 tnum"><Zap size={14} fill="currentColor" aria-hidden="true" />{s.xpAwarded}</span>}
+                        {s.vetoStatus === "PENDING" && <span className="font-medium text-muted-foreground tnum">{s.approveCount} тийм, {s.rejectCount} үгүй</span>}
+                      </span>
+                      <span className="mt-0.5 block text-[13px] text-muted-foreground">{formatTimeAgo(new Date(s.createdAt))}</span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         )}
-      </AnimatedList>
+      </div>
     </>
   );
 }

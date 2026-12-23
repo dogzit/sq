@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import useSWR from "swr";
+import { Coins, Lock } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import { toast } from "sonner";
 import { fetchJson, useUser } from "@/lib/swr";
@@ -26,22 +27,14 @@ interface PushupStatus {
 
 const fetcher = (url: string) => fetchJson(url);
 
-const PRESETS = [
-  { n: 5, label: "Дасгал", emoji: "🌱" },
-  { n: 10, label: "Хөнгөн", emoji: "💪" },
-  { n: 20, label: "Дунд", emoji: "🔥" },
-  { n: 30, label: "Хүчтэй", emoji: "⚡" },
-];
+const PRESETS = [5, 10, 20, 30];
 
-function fmt(ts: string | null) {
-  if (!ts) return "—";
-  return new Date(ts).toLocaleDateString("mn-MN", {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+const fmt = (ts: string | null) => {
+  if (!ts) return "";
+  const d = new Date(ts);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getMonth() + 1}-р сарын ${d.getDate()}, ${two(d.getHours())}:${two(d.getMinutes())}`;
+};
 
 export default function PushUpsPage() {
   const { mutate: mutateUser } = useUser();
@@ -51,140 +44,67 @@ export default function PushUpsPage() {
   );
   const [target, setTarget] = useState(10);
   const [sessionId, setSessionId] = useState(0);
-  const [currentCount, setCurrentCount] = useState(0);
 
   function startSession(n: number) {
     setTarget(n);
-    setCurrentCount(0);
     setSessionId((s) => s + 1);
   }
 
   const isLoading = !status;
   const locked = !!status && !status.unlocked;
 
+  const perRep = status?.coinsPerRep ?? 2;
+
   return (
     <>
-      <TopBar title="AI Push-up Counter" showBack />
+      <TopBar title="Суниалт" showBack />
 
-      <div className="px-4 py-4 space-y-4 max-w-2xl mx-auto pb-24">
-        {/* Hero stats */}
-        <div className="game-card p-4 flex items-center justify-between bg-gradient-to-br from-volt/10 to-cyan-500/10 border-volt/30">
-          <div>
-            <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
-              Хийсэн нийт
-            </div>
-            <div className="font-display text-2xl font-bold text-foreground">
-              {status?.pushupTotalReps ?? 0}{" "}
-              <span className="text-xs text-muted-foreground font-mono">суниалт</span>
-            </div>
-          </div>
-          <div className="text-right">
-            <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
-              Шагнал/суниалт
-            </div>
-            <div className="font-display text-2xl font-bold text-neon-gold">
-              ×{status?.coinsPerRep ?? 2} 🪙
-            </div>
-          </div>
-        </div>
-
+      <div className="mx-auto max-w-xl px-4 py-5">
         {isLoading ? (
-          <div className="game-card p-8 text-center text-sm text-muted-foreground">
-            {error ? "Уншиж чадсангүй. Хуудсаа дахин ачаална уу." : "Ачаалж байна..."}
-          </div>
+          error ? <p className="py-16 text-center text-muted-foreground">Уншиж чадсангүй. Хуудсаа дахин ачаална уу.</p> : <div className="skeleton-shimmer h-96 rounded-3xl" />
         ) : locked ? (
-          <div className="game-card p-6 text-center bg-gradient-to-br from-rose-500/10 to-volt/10 border-volt/30 space-y-3">
-            <div className="text-5xl">🔒</div>
-            <div>
-              <div className="font-display text-lg font-bold text-foreground">
-                Цоожлогдсон
-              </div>
-              <div className="text-xs text-muted-foreground">
-                Дараагийн суниалт{" "}
-                <span className="font-mono font-bold text-volt">
-                  {status!.daysLeft} хоног
-                </span>
-                -ийн дараа нээгдэнэ
-              </div>
-            </div>
-            <div className="inline-block px-3 py-1.5 rounded-full bg-secondary text-[11px] font-mono text-muted-foreground">
-              {fmt(status!.nextUnlockAt)} -д нээгдэнэ
-            </div>
-            <div className="text-[11px] text-muted-foreground pt-1">
-              Сүүлчийн удаа: {fmt(status!.lastPushupAt)}
-            </div>
+          <div className="py-12 text-center">
+            <Lock size={48} strokeWidth={1.7} className="mx-auto text-neon-gold" aria-hidden="true" />
+            <h2 className="mt-4 font-display text-3xl font-black leading-tight">Булчин чинь амарч байна</h2>
+            <p className="mt-3 text-[17px] leading-relaxed text-muted-foreground">
+              {status!.daysLeft} хоногийн дараа буюу {fmt(status!.nextUnlockAt)}-д дахин нээгдэнэ.
+            </p>
+            <p className="mt-6 font-display text-xl font-bold">Нийт <span className="text-volt tnum">{status!.pushupTotalReps}</span> удаа суниалаа</p>
           </div>
         ) : (
           <>
-            {/* Target presets */}
-            <div>
-              <div className="text-xs font-medium text-muted-foreground mb-2 px-1">
-                Зорилго сонгох · бүрд {status!.coinsPerRep}🪙
-              </div>
-              <div className="grid grid-cols-4 gap-2">
-                {PRESETS.map((p) => {
-                  const active = target === p.n;
-                  return (
-                    <button
-                      key={p.n}
-                      onClick={() => startSession(p.n)}
-                      className={`game-card p-2.5 flex flex-col items-center transition-all ${
-                        active
-                          ? "ring-2 ring-volt shadow-[0_0_16px_rgba(200,255,61,0.4)]"
-                          : "hover:border-volt/40"
-                      }`}
-                    >
-                      <div className="text-xl mb-0.5">{p.emoji}</div>
-                      <div className="font-mono font-bold text-base">{p.n}</div>
-                      <div className="text-[10px] text-muted-foreground">
-                        {p.label}
-                      </div>
-                      <div className="text-[10px] text-neon-gold font-mono mt-0.5">
-                        {p.n * status!.coinsPerRep}🪙
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+            <h2 className="font-display text-2xl font-extrabold leading-tight">Хэдийг хийж чадах вэ?</h2>
+            <p className="mt-1 text-muted-foreground">
+              Камер тоолно. Нэг суниалт {perRep} coin.{status!.pushupTotalReps > 0 && ` Өмнө нь нийт ${status!.pushupTotalReps} хийсэн.`}
+            </p>
+            <div className="mb-4 mt-4 grid grid-cols-4 gap-2.5" role="group" aria-label="Зорилго">
+              {PRESETS.map((n) => (
+                <button key={n} onClick={() => startSession(n)} aria-pressed={target === n} className={`press rounded-2xl py-3 text-center ${target === n ? "bg-volt text-ink" : "bg-secondary"}`}>
+                  <span className="block font-display text-2xl font-black leading-none">{n}</span>
+                  <span className="mt-1.5 inline-flex items-center gap-1 text-sm font-semibold tnum"><Coins size={14} aria-hidden="true" /> {n * perRep}</span>
+                </button>
+              ))}
             </div>
 
-            {/* Camera + Counter */}
             <PushUpCounter
               key={sessionId}
               target={target}
-              onCount={(n) => setCurrentCount(n)}
+              cooldownDays={status!.cooldownDays}
               onSuccess={({ reps, coinsAwarded }) => {
-                toast.success(
-                  `🏆 ${reps} суниалт · +${coinsAwarded} 🪙 шагнал!`,
-                );
+                toast.success(`${reps} суниалт. ${coinsAwarded} coin нэмэгдлээ.`);
                 mutateStatus();
                 mutateUser();
               }}
             />
 
-            {/* Tips */}
-            <div className="game-card p-4 space-y-2">
-              <div className="text-xs font-display font-bold uppercase tracking-wider text-muted-foreground">
-                💡 Зөвлөмж
-              </div>
-              <ul className="text-xs text-muted-foreground space-y-1 list-disc list-inside">
-                <li>Утсаа хажуу талд босоо тавьж бүтэн биеэ харуулна уу</li>
-                <li>Тохой–мөр–бугуй гурав ил харагдах өнцөгт байрлуулна уу</li>
-                <li>Зорилгод хүрэхэд автоматаар шагнал олгогдоно</li>
-                <li>Шагнал авсны дараа дараагийн суниалт {status!.cooldownDays} хоногийн дараа</li>
-              </ul>
-            </div>
+            <h3 className="mb-2 mt-7 font-bold">Зөв тоолуулах</h3>
+            <ul className="list-disc space-y-1.5 pl-5 leading-relaxed text-muted-foreground marker:text-volt">
+              <li>Утсаа хажуу талдаа босоо тавьж, биеэ бүтнээр нь багтаа.</li>
+              <li>Мөр, тохой, бугуй гурав зэрэг харагдах ёстой.</li>
+              <li>Зорилгодоо хүрмэгц coin автоматаар орно. Дараа нь {status!.cooldownDays} хоног амарна.</li>
+            </ul>
           </>
         )}
-
-        <div className="text-center text-[11px] text-muted-foreground">
-          {currentCount > 0 && !locked && (
-            <span>
-              Идэвхтэй: {currentCount}/{target} ·{" "}
-              {currentCount * (status?.coinsPerRep ?? 2)} 🪙 шагнал хүлээгдэж байна
-            </span>
-          )}
-        </div>
       </div>
     </>
   );

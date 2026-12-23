@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { BellOff, BellRing } from "lucide-react";
 import { toast } from "sonner";
 import {
   currentSubscription,
@@ -71,54 +72,39 @@ export default function PushToggle() {
   if (state === "loading") return null;
 
   if (state === "unsupported") {
-    return (
-      <div className="game-card p-3 text-xs text-muted-foreground">
-        Энэ browser Web Push дэмждэггүй
-      </div>
-    );
+    return <p className="text-sm text-muted-foreground">Энэ хөтөч утасны мэдэгдэл дэмждэггүй.</p>;
   }
 
   if (state === "denied") {
     return (
-      <div className="game-card p-3 text-xs">
-        <div className="font-semibold mb-1">🔕 Notification хаагдсан</div>
-        <div className="text-muted-foreground">
-          Browser-ийн тохиргооноос дахин зөвшөөрнө үү.
-        </div>
-      </div>
+      <p className="flex items-start gap-3 text-sm leading-relaxed text-muted-foreground">
+        <BellOff size={20} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
+        Утасны мэдэгдэл хаалттай. Хөтчийн тохиргооноос энэ сайтад зөвшөөрвөл найзын дуудлага, санал шууд ирнэ.
+      </p>
     );
   }
 
+  const on = state === "on";
   return (
-    <div className="game-card p-3 flex items-center gap-2">
-      <div className="text-xl">{state === "on" ? "🔔" : "🔕"}</div>
-      <div className="flex-1 min-w-0">
-        <div className="text-sm font-semibold">
-          {state === "on" ? "Push идэвхтэй" : "Push идэвхгүй"}
-        </div>
-        <div className="text-[11px] text-muted-foreground">
-          Утсанд тань шууд ирнэ
-        </div>
+    <div className="flex items-center gap-3">
+      {on ? <BellRing size={22} className="flex-shrink-0 text-volt" aria-hidden="true" /> : <BellOff size={22} className="flex-shrink-0 text-muted-foreground" aria-hidden="true" />}
+      <div className="min-w-0 flex-1">
+        <div className="font-semibold">Утасны мэдэгдэл</div>
+        {on && (
+          <button onClick={sendTest} disabled={busy} className="-my-2 py-2 text-sm text-muted-foreground underline underline-offset-4 disabled:opacity-50">
+            Туршиж үзэх
+          </button>
+        )}
       </div>
-      {state === "on" && (
-        <button
-          onClick={sendTest}
-          disabled={busy}
-          className="text-[11px] px-3 py-1.5 rounded-full bg-secondary text-muted-foreground hover:bg-secondary/80 disabled:opacity-50"
-        >
-          Тест
-        </button>
-      )}
       <button
         onClick={toggle}
         disabled={busy}
-        className={`text-[11px] px-3 py-1.5 rounded-full font-semibold ${
-          state === "on"
-            ? "bg-destructive/15 text-destructive hover:bg-destructive/25"
-            : "bg-volt text-ink hover:bg-volt/80"
-        } disabled:opacity-50`}
+        role="switch"
+        aria-checked={on}
+        aria-label="Утасны мэдэгдэл"
+        className={`relative h-8 w-14 flex-shrink-0 rounded-full transition-colors before:absolute before:-inset-2 before:content-[''] disabled:opacity-50 ${on ? "bg-volt" : "bg-secondary ring-1 ring-inset ring-border"}`}
       >
-        {busy ? "..." : state === "on" ? "Унтраах" : "Идэвхжүүлэх"}
+        <span className={`absolute left-1 top-1 h-6 w-6 rounded-full transition-transform ${on ? "translate-x-6 bg-ink" : "bg-muted-foreground"}`} />
       </button>
     </div>
   );

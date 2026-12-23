@@ -25,16 +25,19 @@ interface MapViewProps {
   onFocused?: () => void;
 }
 
-const TILES = {
-  dark: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-  light: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-};
+// CARTO needs a key. Without one the map uses OpenStreetMap, darkened in globals.css (.map-night).
+const CARTO_KEY = process.env.NEXT_PUBLIC_CARTO_KEY;
+const carto = (style: string) => `https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png?api_key=${CARTO_KEY}`;
+const OSM = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const TILES = CARTO_KEY ? { dark: carto("dark_all"), light: carto("light_all") } : { dark: OSM, light: OSM };
+const OSM_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
+const CREDIT = CARTO_KEY ? `${OSM_CREDIT}, &copy; <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">CARTO</a>` : OSM_CREDIT;
 
 function timeAgo(iso: string): { label: string; live: boolean } {
   const t = new Date(iso).getTime();
   const diffMs = Date.now() - t;
   const s = Math.max(0, Math.floor(diffMs / 1000));
-  if (s < 90) return { label: "live", live: true };
+  if (s < 90) return { label: "одоо", live: true };
   const m = Math.floor(s / 60);
   if (m < 60) return { label: `${m}м`, live: false };
   const h = Math.floor(m / 60);
@@ -48,7 +51,7 @@ function frameRingHtml(frame: string | null | undefined): string {
   // mount React inside Leaflet, so we mimic the look with CSS animations.
   if (!frame) return "";
   const map: Record<string, { className: string; color: string }> = {
-    "neon-ring":       { className: "frame-anim-pulse",   color: "rgba(124, 92, 255, 0.95)" },
+    "neon-ring":       { className: "frame-anim-pulse",   color: "rgba(200, 255, 61, 0.95)" },
     "rainbow-ring":    { className: "frame-anim-hue",     color: "rgba(255, 90, 180, 0.95)" },
     "fire-ring":       { className: "frame-anim-flicker", color: "rgba(255, 120, 0, 0.95)" },
     "ice-ring":        { className: "frame-anim-pulse",   color: "rgba(120, 220, 255, 0.95)" },
@@ -187,7 +190,7 @@ export default function MapView({
   const isDark = useIsDark();
   useTick(30_000);
 
-  const myDisplay = me?.displayName ?? "Me";
+  const myDisplay = me?.displayName ?? "Чи";
   const myAvatar = me?.avatarUrl ?? null;
   const myFrame = me?.equippedFrameValue ?? null;
 
@@ -217,11 +220,12 @@ export default function MapView({
       center={center}
       zoom={14}
       zoomControl={false}
-      className="w-full h-full"
-      style={{ background: isDark ? "#07070A" : "#f8f8f8" }}
+      className={`w-full h-full ${isDark && !CARTO_KEY ? "map-night" : ""}`}
+      style={{ background: isDark ? "#0B0A12" : "#F3F2EC" }}
     >
       <TileLayer
-        attribution=""
+        attribution={CREDIT}
+        maxZoom={19}
         url={isDark ? TILES.dark : TILES.light}
       />
 
@@ -235,10 +239,10 @@ export default function MapView({
               center={[myPosition.lat, myPosition.lng]}
               radius={myPosition.accuracy}
               pathOptions={{
-                color: "#7C5CFF",
+                color: "#C8FF3D",
                 weight: 1,
                 opacity: 0.6,
-                fillColor: "#7C5CFF",
+                fillColor: "#C8FF3D",
                 fillOpacity: 0.08,
               }}
             />
@@ -249,7 +253,7 @@ export default function MapView({
               displayName: myDisplay,
               avatarUrl: myAvatar,
               isSelf: true,
-              ageLabel: "live",
+              ageLabel: "одоо",
               live: true,
               frame: myFrame,
             })}
@@ -278,7 +282,7 @@ export default function MapView({
                 <div className="font-semibold">{loc.displayName}</div>
                 <div className="opacity-70">@{loc.username}</div>
                 <div className="opacity-70 mt-1">
-                  {t.live ? "Live now" : `Updated ${t.label} ago`}
+                  {t.live ? "Яг одоо" : `${t.label} өмнө`}
                 </div>
               </div>
             </Popup>

@@ -2,8 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Check } from "lucide-react";
 import TopBar from "@/components/TopBar";
+import RewardSlider from "@/components/create/RewardSlider";
 import { toast } from "sonner";
+
+const TILE = ["bg-[#FF4D9A]", "bg-[#3DD6FF]", "bg-[#FFC83D]", "bg-[#B79CFF]"];
 
 export default function CreateTriviaPage() {
   const router = useRouter();
@@ -20,8 +24,8 @@ export default function CreateTriviaPage() {
 
   async function submit() {
     if (question.trim().length < 5) { toast.error("Асуултаа бичнэ үү"); return; }
-    if (options.some((o) => !o.trim())) { toast.error("4 сонголтыг бөглөнө үү"); return; }
-    if (correctIndex === null) { toast.error("Зөв хариултаа сонгоно уу"); return; }
+    if (options.some((o) => !o.trim())) { toast.error("Дөрвөн хариултаа бөглөөрэй"); return; }
+    if (correctIndex === null) { toast.error("Аль нь зөв бэ? Үсгэн дээр нь дар"); return; }
 
     setSubmitting(true);
     try {
@@ -32,7 +36,7 @@ export default function CreateTriviaPage() {
       });
       const data = await res.json();
       if (!res.ok) { toast.error(data.error ?? "Алдаа гарлаа"); return; }
-      toast.success("⏳ Админ батлахыг хүлээж байна");
+      toast.success("Явлаа! Админ шалгаад хариу өгнө");
       router.push("/trivia/mine");
     } catch {
       toast.error("Сүлжээний алдаа");
@@ -43,114 +47,58 @@ export default function CreateTriviaPage() {
 
   return (
     <>
-      <TopBar showBack title="Trivia үүсгэх" />
+      <TopBar showBack title="Асуулт зохиох" />
 
-      <div className="max-w-md mx-auto px-4 py-4 space-y-4">
-
-        {/* Approval notice */}
-        <div className="rounded-xl border border-neon-gold/30 bg-neon-gold/5 p-3 flex items-start gap-2.5">
-          <span className="text-base">⏳</span>
-          <div className="flex-1 text-xs leading-relaxed">
-            <span className="text-neon-gold font-semibold">Админ батлах шаардлагатай.</span>
-            <span className="text-muted-foreground"> Илгээсний дараа батлагдсаны дараа бусдад харагдана.</span>
-          </div>
-        </div>
-
-        {/* Question */}
-        <div className="game-card p-4 space-y-2">
-          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            Асуулт <span className="text-red-400">*</span>
-          </label>
+      <div className="mx-auto max-w-xl px-4 py-5">
+        <label className="block">
+          <span className="font-display text-2xl font-extrabold leading-tight">Юу асуух вэ?</span>
           <textarea
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Жишээ нь: Монгол улсын нийслэл хот юу вэ?"
+            placeholder="Дэлхийн хамгийн хүйтэн нийслэл аль нь вэ?"
             rows={3}
-            className="w-full rounded-xl bg-secondary border border-border px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-volt/60 transition-all resize-none"
+            className="mt-3 w-full resize-none rounded-2xl border border-border bg-secondary px-4 py-3 text-lg font-semibold leading-snug outline-none placeholder:font-normal placeholder:text-muted-foreground focus:border-volt"
           />
-        </div>
+        </label>
 
-        {/* Options */}
-        <div className="space-y-2">
-          <div className="px-1">
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Сонголтууд <span className="text-red-400">*</span>
-            </label>
-            <p className="text-[11px] text-muted-foreground/70 mt-0.5">
-              Зөв хариултын зүүн талын товчийг сонгоно уу
-            </p>
-          </div>
-
+        <h2 className="mt-6 font-bold">Дөрвөн хариулт</h2>
+        <p className="text-sm text-muted-foreground">Зөв хариултынхаа үсгэн дээр дар.</p>
+        <div className="mt-3 grid gap-2.5" role="radiogroup" aria-label="Зөв хариулт">
           {options.map((opt, i) => {
             const isCorrect = correctIndex === i;
+            const letter = String.fromCharCode(65 + i);
             return (
-              <div
-                key={i}
-                className={`flex items-center gap-2 rounded-xl border p-2 transition-all ${
-                  isCorrect ? "border-neon-green/60 bg-neon-green/5" : "border-border bg-card"
-                }`}
-              >
+              <div key={i} className={`flex items-center gap-3 rounded-2xl border-2 bg-secondary p-1.5 ${isCorrect ? "border-volt" : "border-transparent"}`}>
                 <button
                   type="button"
+                  role="radio"
+                  aria-checked={isCorrect}
                   onClick={() => setCorrectIndex(i)}
-                  className={`flex-shrink-0 w-9 h-9 rounded-lg flex items-center justify-center font-bold text-sm transition-all ${
-                    isCorrect
-                      ? "bg-neon-green text-white shadow-[0_0_12px_rgba(52,211,153,0.4)]"
-                      : "bg-secondary text-muted-foreground hover:bg-volt/15 hover:text-volt"
-                  }`}
-                  aria-label={`${String.fromCharCode(65 + i)}-г зөв хариулт болгох`}
+                  className={`press flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl font-display text-xl font-black text-ink ${isCorrect ? "bg-volt" : TILE[i]}`}
+                  aria-label={`${letter} зөв`}
                 >
-                  {isCorrect ? "✓" : String.fromCharCode(65 + i)}
+                  {isCorrect ? <Check size={24} strokeWidth={3.4} aria-hidden="true" /> : letter}
                 </button>
                 <input
                   value={opt}
                   onChange={(e) => updateOption(i, e.target.value)}
-                  placeholder={`Сонголт ${String.fromCharCode(65 + i)}`}
-                  className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none"
+                  placeholder={`Хариулт ${letter}`}
+                  aria-label={`Хариулт ${letter}`}
+                  className="h-12 min-w-0 flex-1 bg-transparent pr-3 text-base outline-none placeholder:text-muted-foreground"
                 />
               </div>
             );
           })}
         </div>
 
-        {/* Rewards */}
-        <div className="game-card p-4 space-y-3">
-          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            Шагнал
-          </label>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span>🪙</span> Coin (1-100)
-              </div>
-              <input
-                type="number"
-                min={1}
-                max={100}
-                value={coinReward}
-                onChange={(e) => setCoinReward(Number(e.target.value))}
-                className="w-full bg-secondary border border-border rounded-xl px-3 py-2 text-sm font-mono text-neon-gold focus:outline-none focus:border-neon-gold/60 transition-all"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span>⚡</span> XP (1-200)
-              </div>
-              <input
-                type="number"
-                min={1}
-                max={200}
-                value={xpReward}
-                onChange={(e) => setXpReward(Number(e.target.value))}
-                className="w-full bg-secondary border border-border rounded-xl px-3 py-2 text-sm font-mono text-volt focus:outline-none focus:border-volt/60 transition-all"
-              />
-            </div>
-          </div>
+        <div className="mt-7 grid gap-2">
+          <RewardSlider kind="coins" value={coinReward} min={1} max={100} onChange={setCoinReward} />
+          <RewardSlider kind="xp" value={xpReward} min={1} max={200} onChange={setXpReward} />
         </div>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Зөв хариулсан хүн энэ шагналыг авна. Админ шалгасны дараа гарна.</p>
 
-        <button onClick={submit} disabled={submitting} className="btn-game w-full disabled:opacity-40">
-          {submitting ? "Үүсгэж байна..." : "Trivia үүсгэх"}
+        <button onClick={submit} disabled={submitting} className="btn-game mt-6 w-full !py-4 text-base">
+          {submitting ? "Явуулж байна..." : "Явуулах"}
         </button>
       </div>
     </>

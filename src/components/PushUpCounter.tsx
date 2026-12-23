@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
+import { Coins, RotateCcw, VideoOff } from "lucide-react";
 import * as tf from "@tensorflow/tfjs";
 import "@tensorflow/tfjs-backend-webgl";
 import * as poseDetection from "@tensorflow-models/pose-detection";
@@ -50,11 +51,12 @@ function elbowAngle(kps: Keypoint[]) {
 
 interface Props {
   target?: number;
+  cooldownDays?: number;
   onSuccess?: (info: { reps: number; coinsAwarded: number }) => void;
   onCount?: (n: number) => void;
 }
 
-export default function PushUpCounter({ target = 10, onSuccess, onCount }: Props) {
+export default function PushUpCounter({ target = 10, cooldownDays = 5, onSuccess, onCount }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const detectorRef = useRef<poseDetection.PoseDetector | null>(null);
@@ -107,7 +109,7 @@ export default function PushUpCounter({ target = 10, onSuccess, onCount }: Props
 
     async function init() {
       try {
-        setLoading("Камер бэлдэж байна...");
+        setLoading("Камер асаж байна...");
         setError("");
         await tf.setBackend("webgl");
         await tf.ready();
@@ -127,7 +129,7 @@ export default function PushUpCounter({ target = 10, onSuccess, onCount }: Props
         });
         await video.play();
 
-        setLoading("AI модель ачаалж байна...");
+        setLoading("Тоолуур ачаалж байна...");
         const detector = await poseDetection.createDetector(
           poseDetection.SupportedModels.MoveNet,
           { modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING },
@@ -225,7 +227,7 @@ export default function PushUpCounter({ target = 10, onSuccess, onCount }: Props
       const map: Record<string, Keypoint> = {};
       for (const k of kps) if (k.name) map[k.name] = k;
 
-      const armColor = ph === "down" ? "#ff4d6a" : ph === "up" ? "#22d3ee" : "#7c5cff";
+      const armColor = ph === "down" ? "#FF4D9A" : ph === "up" ? "#C8FF3D" : "#FFC83D";
 
       ctx.lineWidth = 5;
       ctx.strokeStyle = armColor;
@@ -341,12 +343,11 @@ export default function PushUpCounter({ target = 10, onSuccess, onCount }: Props
       ? 0
       : Math.max(0, Math.min(1, (UP_ANGLE - angle) / (UP_ANGLE - DOWN_ANGLE)));
 
-  const R = 28;
-  const C = 2 * Math.PI * R;
+  const status = error ? "Алдаа" : loading ? "Ачаалж байна" : detected ? "Харж байна" : "Биеэ харуул";
 
   return (
     <div className="w-full max-w-xl mx-auto space-y-3">
-      <div className="relative aspect-[3/4] sm:aspect-[4/3] bg-black rounded-2xl overflow-hidden border border-border shadow-[0_0_24px_rgba(200,255,61,0.15)]">
+      <div className="relative aspect-[3/4] sm:aspect-[4/3] bg-black rounded-3xl overflow-hidden">
         <video
           ref={videoRef}
           playsInline
@@ -360,205 +361,82 @@ export default function PushUpCounter({ target = 10, onSuccess, onCount }: Props
           style={{ transform: "scaleX(-1)" }}
         />
 
-        {/* Top-left: status pill */}
-        <div className="absolute top-3 left-3 text-white">
-          <span
-            className={`inline-flex items-center gap-1 px-3 py-1 rounded-full backdrop-blur text-[11px] font-mono ${
-              error
-                ? "bg-red-500/70"
-                : detected
-                ? "bg-emerald-500/70"
-                : "bg-black/55"
-            }`}
-          >
-            {error ? "🔴 Алдаа" : loading ? "⏳ ачааллаж" : detected ? "🟢 LIVE" : "🟡 Биеэ харуул"}
-          </span>
+        {/* Whether the camera sees the body */}
+        <span className="absolute left-3 top-3 inline-flex items-center gap-2 rounded-xl bg-black/75 px-3 py-2 text-sm font-semibold text-white" role="status">
+          <span className={`h-2.5 w-2.5 rounded-full ${error ? "bg-[#FF5470]" : detected ? "bg-[#C8FF3D]" : "bg-[#FFC83D]"}`} /> {status}
+        </span>
+
+        <button onClick={reset} aria-label="Эхнээс нь" className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-xl bg-black/75 text-white">
+          <RotateCcw size={19} aria-hidden="true" />
+        </button>
+
+        {/* How deep the current rep is */}
+        <div className="absolute right-3 top-1/2 h-40 w-3 -translate-y-1/2 overflow-hidden rounded-full bg-white/20" aria-hidden="true">
+          <div className="absolute inset-0 origin-bottom bg-[#C8FF3D] transition-transform duration-150" style={{ transform: `scaleY(${angleProgress})` }} />
         </div>
 
-        {/* Top-right: compact counter card with mini progress ring */}
-        <div className="absolute top-3 right-3 flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-black/60 backdrop-blur-md border border-white/10 shadow-[0_0_16px_rgba(200,255,61,0.4)]">
-          <svg width="36" height="36" viewBox="0 0 64 64" className="-rotate-90">
-            <circle cx="32" cy="32" r={R} stroke="rgba(255,255,255,0.15)" strokeWidth="6" fill="none" />
-            <circle
-              cx="32"
-              cy="32"
-              r={R}
-              stroke="url(#g)"
-              strokeWidth="6"
-              strokeLinecap="round"
-              fill="none"
-              strokeDasharray={C}
-              strokeDashoffset={C * (1 - progress)}
-              style={{ transition: "stroke-dashoffset 300ms cubic-bezier(.2,.7,.2,1)" }}
-            />
-            <defs>
-              <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#22d3ee" />
-                <stop offset="100%" stopColor="#7c5cff" />
-              </linearGradient>
-            </defs>
-          </svg>
-          <div
-            key={pulse}
-            className="flex items-baseline gap-1 text-white animate-in zoom-in-50 duration-200"
-          >
-            <span className="font-display text-2xl font-black tabular-nums leading-none">
-              {count}
+        {/* The count, readable from the floor */}
+        <div className="absolute inset-x-3 bottom-3 text-white [text-shadow:0_2px_14px_rgb(0_0_0/0.8)]">
+          <div className="flex items-end justify-between">
+            <span key={pulse} className="font-display text-8xl font-black leading-[0.85] tnum animate-in zoom-in-75 duration-200">
+              {count}<span className="text-3xl font-bold text-white/80">/{target}</span>
             </span>
-            <span className="text-[11px] font-mono text-white/60">/{target}</span>
+            <span className="font-display text-2xl font-bold">{phase === "down" ? "Доош" : phase === "up" ? "Дээш" : "Бэлтгэ"}</span>
           </div>
-        </div>
-
-        {/* Side angle bar (visual rep meter) */}
-        <div className="absolute left-3 top-1/2 -translate-y-1/2 w-2 h-32 rounded-full bg-white/10 overflow-hidden">
-          <div
-            className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-rose-500 to-cyan-400 transition-[height] duration-150"
-            style={{ height: `${angleProgress * 100}%` }}
-          />
-        </div>
-
-        {/* Bottom HUD */}
-        <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 text-white">
-          <span
-            className={`px-3 py-1.5 rounded-full backdrop-blur text-xs font-mono uppercase tracking-wider ${
-              phase === "down"
-                ? "bg-rose-500/80"
-                : phase === "up"
-                ? "bg-cyan-500/80"
-                : "bg-black/55"
-            }`}
-          >
-            {phase === "down" ? "↓ Доош" : phase === "up" ? "↑ Дээш" : "● Бэлд"}
-          </span>
-          <span className="px-3 py-1.5 rounded-full bg-black/55 backdrop-blur text-xs font-mono">
-            ∠ {angle !== null ? `${angle.toFixed(0)}°` : "—"}
-          </span>
-          <button
-            onClick={reset}
-            className="px-3 py-1.5 rounded-full bg-black/55 backdrop-blur text-xs font-mono text-white"
-          >
-            ↻
-          </button>
+          <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/25">
+            <div className="h-full origin-left rounded-full bg-[#C8FF3D] transition-transform duration-300" style={{ transform: `scaleX(${progress})` }} />
+          </div>
         </div>
 
         {/* Privacy consent screen */}
         {!consented && !error && !done && (
-          <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-black/85 via-volt/20 to-cyan-500/15 backdrop-blur-sm p-5">
-            <div className="max-w-sm w-full space-y-4 text-center text-white">
-              <div className="mx-auto w-16 h-16 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-3xl shadow-[0_0_24px_rgba(200,255,61,0.4)]">
-                🔒
-              </div>
-              <div className="space-y-1.5">
-                <h3 className="font-display text-lg font-bold">
-                  Камер ашиглах зөвшөөрөл
-                </h3>
-                <p className="text-xs text-white/80 leading-relaxed">
-                  Та камераар санаа зовох хэрэггүй —{" "}
-                  <span className="text-cyan-300 font-semibold">
-                    зураг, бичлэг ердөө хадгалагдахгүй
-                  </span>
-                  . Зөвхөн таны төхөөрөмж дотор AI тохойн өнцгийг шалгаж суниалт тоолно. Сэрвэр рүү юу ч илгээгдэхгүй.
-                </p>
-              </div>
-              <ul className="text-[11px] text-white/70 space-y-1.5 text-left bg-white/5 border border-white/10 rounded-xl p-3">
-                <li className="flex items-start gap-2">
-                  <span className="text-emerald-400">✓</span>
-                  <span>Боловсруулалт зөвхөн таны browser дотор</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-emerald-400">✓</span>
-                  <span>Зураг/бичлэг хадгалахгүй, илгээхгүй</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-emerald-400">✓</span>
-                  <span>Хаахад камер шууд унтрана</span>
-                </li>
-              </ul>
-              <button
-                onClick={() => setConsented(true)}
-                className="w-full px-6 py-3 rounded-full bg-volt text-ink font-display font-bold shadow-[0_0_18px_rgba(200,255,61,0.6)] hover:brightness-110 active:scale-95 transition"
-              >
-                ▶ Зөвшөөрөх ба эхлүүлэх
-              </button>
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#0B0A12] p-6 text-white">
+            <div className="w-full max-w-sm">
+              <VideoOff size={40} strokeWidth={1.8} className="text-[#C8FF3D]" aria-hidden="true" />
+              <h3 className="mt-4 font-display text-2xl font-extrabold leading-tight">Бичлэг утаснаасаа гарахгүй</h3>
+              <p className="mt-3 text-[17px] leading-relaxed text-[#CFCBE0]">
+                Тохойн өнцгийг утас чинь өөрөө тооцоолно. Дүрс хаана ч хадгалагдахгүй, манай сервер рүү зөвхөн хийсэн тоо очно. Хуудсаа хаахад камер унтарна.
+              </p>
+              <button onClick={() => setConsented(true)} className="btn-game mt-6 w-full !py-4 text-base">Камераа асаах</button>
             </div>
           </div>
         )}
 
         {/* Loading overlay */}
         {loading && consented && !error && !done && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/55 backdrop-blur-[2px]">
-            <div className="text-center text-white">
-              <div className="text-4xl mb-2 animate-pulse">🤖</div>
-              <div className="text-sm font-mono">{loading}</div>
-            </div>
-          </div>
+          <div className="absolute inset-0 flex items-center justify-center bg-black/75 text-center font-semibold text-white">{loading}</div>
         )}
 
         {/* Hint when not detected */}
         {!error && !loading && !detected && running && !done && (
-          <div className="absolute inset-x-0 bottom-16 px-4 pointer-events-none">
-            <div className="mx-auto max-w-[80%] text-center px-3 py-2 rounded-xl bg-black/60 backdrop-blur text-white text-[11px]">
-              📷 Биеэ камерт бүтэн харуулж, мөр–тохой–бугуй ил харагдах өнцөгт байрлуулна уу
-            </div>
-          </div>
+          <p className="pointer-events-none absolute inset-x-8 top-20 rounded-xl bg-black/75 px-4 py-3 text-center font-semibold text-white">
+            Мөр, тохой, бугуйгаа камерт харуул
+          </p>
         )}
 
         {/* Rep flash effect */}
-        {pulse > 0 && (
-          <div
-            key={`flash-${pulse}`}
-            className="absolute inset-0 pointer-events-none animate-pulse"
-            style={{
-              boxShadow: "inset 0 0 60px rgba(34,211,238,0.6)",
-              animation: "fadeOut 400ms forwards",
-            }}
-          />
-        )}
+        {pulse > 0 && <div key={`flash-${pulse}`} className="rep-flash pointer-events-none absolute inset-0" />}
 
         {/* Success overlay */}
         {done && (
-          <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-black/85 via-volt/30 to-cyan-500/20 backdrop-blur-sm animate-in fade-in p-5">
-            <div className="text-center text-white max-w-xs space-y-3">
-              <div className="text-7xl animate-bounce">🏆</div>
-              <div className="space-y-0.5">
-                <div className="text-2xl font-display font-black">Амжилттай!</div>
-                <div className="text-sm text-white/70">{count} суниалт</div>
-              </div>
-              {submitting && (
-                <div className="text-xs text-white/70 font-mono">Шагнал нэхэж байна...</div>
-              )}
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#C8FF3D] p-6 text-center text-[#0B0A12] animate-in fade-in" role="status">
+            <div>
+              <div className="font-display text-9xl font-black leading-[0.85] tnum animate-in zoom-in-50 duration-300">{count}</div>
+              <div className="mt-2 font-display text-2xl font-extrabold">суниалт хийлээ!</div>
+              {submitting && <div className="mt-4 font-semibold">Coin орж байна...</div>}
               {coinsAwarded !== null && (
-                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-neon-gold/20 border border-neon-gold/40 text-neon-gold font-mono font-bold">
-                  +{coinsAwarded} 🪙
+                <div className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#0B0A12] px-5 py-3 font-display text-xl font-bold text-[#FFC83D] tnum">
+                  <Coins size={22} aria-hidden="true" /> {coinsAwarded}
                 </div>
               )}
-              {submitError && (
-                <div className="text-xs text-rose-300 font-mono px-3 py-2 rounded-lg bg-rose-500/15 border border-rose-500/30">
-                  {submitError}
-                </div>
-              )}
-              {!submitting && (coinsAwarded !== null || submitError) && (
-                <div className="text-[11px] text-white/60 leading-relaxed pt-1">
-                  Дараагийн суниалт <span className="text-cyan-300 font-semibold">5 хоногийн</span> дараа нээгдэнэ
-                </div>
-              )}
+              {submitError && <p className="mt-4 rounded-xl bg-[#0B0A12] px-4 py-3 font-semibold text-white">{submitError}</p>}
+              {!submitting && coinsAwarded !== null && <p className="mt-4 font-medium">{cooldownDays} хоног амраад дахин ирээрэй.</p>}
             </div>
           </div>
         )}
-
-        <style jsx>{`
-          @keyframes fadeOut {
-            0% { opacity: 1; }
-            100% { opacity: 0; }
-          }
-        `}</style>
       </div>
 
-      {error && (
-        <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
-          {error}
-        </div>
-      )}
+      {error && <p className="rounded-xl bg-destructive/15 p-4 font-medium text-neon-red" role="alert">{error}</p>}
     </div>
   );
 }

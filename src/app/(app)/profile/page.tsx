@@ -12,6 +12,7 @@ import { useUser, useSubmissions, useFriendships, useSuggestedUsers } from "@/li
 import AvatarUpload from "@/components/AvatarUpload";
 import ProfileCompleteModal from "@/components/ProfileCompleteModal";
 import UserAvatar from "@/components/UserAvatar";
+import DeleteAccount from "@/components/DeleteAccount";
 import FriendButton, { type FriendshipState } from "@/components/FriendButton";
 import { isPillar, type Pillar } from "@/lib/pillars";
 
@@ -210,6 +211,7 @@ export default function ProfilePage() {
               </button>
             </li>
           </ul>
+          <DeleteAccount />
         </nav>
       </div>
 

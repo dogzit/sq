@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Coins } from "lucide-react";
 import TopBar from "@/components/TopBar";
+import CityScene from "@/components/boss/CityScene";
 import { useUser } from "@/lib/swr";
 import { toast } from "sonner";
 
@@ -39,7 +41,7 @@ export default function SafeModePage() {
       });
       const data = await res.json();
       if (!res.ok) { toast.error(data.error ?? "Алдаа гарлаа"); return; }
-      toast.success(`🏕️ ${days} хоног Safe Mode идэвхжлээ!`);
+      toast.success(`${days} хоног амраарай. Streak чинь хэвээр.`);
       mutate();
     } catch {
       toast.error("Сүлжээний алдаа");
@@ -51,103 +53,48 @@ export default function SafeModePage() {
   const remaining = stillActive ? formatRemaining(expires!.getTime() - now.getTime()) : null;
 
   return (
-    <>
-      <TopBar showBack title="Camping Pass" />
+    <div className="relative">
+      <TopBar showBack overlay title="Амралтын горим" />
+      <CityScene sky="clear" className="flex h-80 items-end justify-center pb-3">
+        {/* A tent with someone awake inside while the rest is active */}
+        <svg viewBox="0 0 220 120" className="w-64" aria-hidden="true">
+          <ellipse cx="110" cy="112" rx="104" ry="7" fill="#05040A" opacity="0.6" />
+          <path d="M110 14 L196 112 H24 Z" fill="#8E5CFF" />
+          <path d="M110 14 L196 112 H150 Z" fill="#5B32C9" />
+          <path d="M110 40 L138 112 H82 Z" fill={stillActive ? "#FFC83D" : "#1B1230"} />
+          <path d="M110 40 L110 112 H82 Z" fill={stillActive ? "#FFE08A" : "#120B24"} />
+          <path d="M110 14 V4 M24 112 L8 118 M196 112 L212 118" stroke="#F1EFF9" strokeWidth="3" strokeLinecap="round" />
+        </svg>
+      </CityScene>
 
-      <div className="max-w-md mx-auto px-4 py-4 space-y-4">
-
-        {/* ── Status banner ── */}
+      <div className="mx-auto max-w-md px-4 pt-6">
         {stillActive ? (
-          <div className="rounded-2xl border border-neon-green/40 bg-neon-green/5 p-5 text-center space-y-2 shadow-[0_0_24px_rgba(52,211,153,0.1)]">
-            <div className="text-4xl">🏕️</div>
-            <div className="text-xs uppercase tracking-widest text-neon-green font-semibold">
-              Offline / Camping
-            </div>
-            <div className="font-mono text-2xl font-bold text-foreground">{remaining}</div>
-            <p className="text-xs text-muted-foreground">
-              Streak царцаасан · Өдөр бүр +{DAILY_XP} XP олж байна
-            </p>
-          </div>
+          <>
+            <h2 className="font-display text-2xl font-extrabold leading-tight">Амарч байна</h2>
+            <p className="mt-1 font-display text-4xl font-black text-volt tnum">{remaining}</p>
+          </>
         ) : (
-          <div className="game-card p-5 text-center space-y-2">
-            <div className="text-4xl">⛰️</div>
-            <h2 className="font-bold">Хөдөө явах уу?</h2>
-            <p className="text-xs text-muted-foreground leading-relaxed max-w-xs mx-auto">
-              Camping Pass идэвхжүүлбэл Streak тань царцана, өдөр бүр автоматаар <span className="text-volt font-bold">+{DAILY_XP} XP</span> олно.
-            </p>
-          </div>
+          <h2 className="font-display text-2xl font-extrabold leading-tight">Хөдөө явах уу? Streak чинь хүлээнэ.</h2>
         )}
+        <p className="mt-3 text-[17px] leading-relaxed text-muted-foreground">
+          Сүлжээгүй газар явахдаа асаа. Streak тасрахгүй, өдөр бүр {DAILY_XP} XP нэмэгдэнэ. Найзууд чинь чамайг амарч байгааг профайлаас харна.
+        </p>
 
-        {/* ── Days selector ── */}
-        <div className="game-card p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Хэдэн хоног?
-            </label>
-            <div className="text-xs text-muted-foreground">
-              🪙 {userCoins} Coin
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            {DAYS_OPTIONS.map((d) => {
-              const active = days === d;
-              return (
-                <button
-                  key={d}
-                  onClick={() => setDays(d)}
-                  className={`rounded-xl py-3 text-center transition-all border ${
-                    active
-                      ? "border-volt/60 bg-volt/10 shadow-[0_0_12px_rgba(200,255,61,0.15)]"
-                      : "border-border bg-secondary hover:border-volt/30"
-                  }`}
-                >
-                  <div className={`font-mono text-xl font-bold ${active ? "text-foreground" : "text-muted-foreground"}`}>
-                    {d}
-                  </div>
-                  <div className="text-[10px] text-muted-foreground mt-0.5">хоног</div>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center justify-between pt-2 border-t border-border">
-            <span className="text-xs text-muted-foreground">Үнэ</span>
-            <span className={`font-mono text-base font-bold ${canAfford ? "text-neon-gold" : "text-neon-red"}`}>
-              🪙 {cost}
-            </span>
-          </div>
+        <h3 className="mb-2 mt-7 font-bold">{stillActive ? "Хэд хоногоор сунгах вэ?" : "Хэдэн хоног?"}</h3>
+        <div className="grid grid-cols-3 gap-2.5" role="group" aria-label="Хоног">
+          {DAYS_OPTIONS.map((d) => (
+            <button key={d} onClick={() => setDays(d)} aria-pressed={days === d} className={`press rounded-2xl py-4 text-center ${days === d ? "bg-volt text-ink" : "bg-secondary"}`}>
+              <span className="block font-display text-3xl font-black leading-none">{d}</span>
+              <span className="mt-1.5 inline-flex items-center gap-1 text-sm font-semibold tnum"><Coins size={15} aria-hidden="true" /> {d * COIN_PER_DAY}</span>
+            </button>
+          ))}
         </div>
 
-        <button
-          onClick={activate}
-          disabled={submitting || !canAfford}
-          className="btn-game w-full disabled:opacity-40"
-        >
-          {submitting
-            ? "Идэвхжүүлж байна..."
-            : stillActive
-            ? `+${days} хоног нэмэх`
-            : "Camping Pass авах"}
+        <button onClick={activate} disabled={submitting || !canAfford} className="btn-game mt-6 w-full !py-4 text-base">
+          {submitting ? "Асааж байна..." : !canAfford ? `${cost - userCoins} coin дутуу` : stillActive ? `${days} хоног сунгах` : `${days} хоног амрах`}
         </button>
-
-        {/* ── Info ── */}
-        <div className="game-card p-4 space-y-2 text-xs text-muted-foreground">
-          <div className="flex items-start gap-2">
-            <span>✅</span>
-            <span>Streak царцана — буцаж ирэхэд хэвээр үлдэнэ</span>
-          </div>
-          <div className="flex items-start gap-2">
-            <span>⚡</span>
-            <span>Өдөр бүр +{DAILY_XP} Идэвхгүй XP</span>
-          </div>
-          <div className="flex items-start gap-2">
-            <span>📵</span>
-            <span>Бусдад &ldquo;Offline / Camping&rdquo; статус харагдана</span>
-          </div>
-        </div>
       </div>
-    </>
+    </div>
   );
 }
 

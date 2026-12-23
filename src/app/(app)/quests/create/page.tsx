@@ -3,49 +3,57 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import TopBar from "@/components/TopBar";
+import PillarIcon from "@/components/PillarIcon";
+import { Difficulty as Bolts } from "@/components/QuestCard";
+import { QuestFace } from "@/components/QuestDeck";
+import RewardSlider from "@/components/create/RewardSlider";
+import { DIFFICULTY_MN, PILLARS, PILLAR_INFO, type Pillar } from "@/lib/pillars";
 import { toast } from "sonner";
 
 type Difficulty = "EASY" | "MEDIUM" | "HARD" | "LEGENDARY";
 
-const DIFFICULTIES: { value: Difficulty; label: string; color: string; bg: string; maxXp: number; maxCoins: number }[] = [
-  { value: "EASY",      label: "Easy",      color: "text-neon-green",  bg: "bg-neon-green/10",  maxXp: 40,  maxCoins: 15 },
-  { value: "MEDIUM",    label: "Medium",    color: "text-blue-400",    bg: "bg-blue-400/10",    maxXp: 80,  maxCoins: 30 },
-  { value: "HARD",      label: "Hard",      color: "text-neon-orange", bg: "bg-neon-orange/10", maxXp: 150, maxCoins: 55 },
-  { value: "LEGENDARY", label: "Legendary", color: "text-neon-red",    bg: "bg-neon-red/10",    maxXp: 250, maxCoins: 100 },
-];
+// The server applies the same limits
+const CAPS: Record<Difficulty, { xp: number; coins: number }> = {
+  EASY: { xp: 40, coins: 15 },
+  MEDIUM: { xp: 80, coins: 30 },
+  HARD: { xp: 150, coins: 55 },
+  LEGENDARY: { xp: 250, coins: 100 },
+};
+
+const FIELD = "mt-2 w-full rounded-xl border border-border bg-secondary px-4 text-base outline-none placeholder:text-muted-foreground focus:border-volt";
 
 export default function CreateQuestPage() {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [pillar, setPillar] = useState<Pillar>("MOVE");
   const [difficulty, setDifficulty] = useState<Difficulty>("MEDIUM");
   const [xpReward, setXpReward] = useState(50);
   const [coinReward, setCoinReward] = useState(15);
   const [submitting, setSubmitting] = useState(false);
 
-  const cap = DIFFICULTIES.find((d) => d.value === difficulty)!;
+  const cap = CAPS[difficulty];
 
   function pickDifficulty(d: Difficulty) {
     setDifficulty(d);
-    const c = DIFFICULTIES.find((x) => x.value === d)!;
-    setXpReward(Math.min(xpReward, c.maxXp));
-    setCoinReward(Math.min(coinReward, c.maxCoins));
+    setXpReward(Math.min(xpReward, CAPS[d].xp));
+    setCoinReward(Math.min(coinReward, CAPS[d].coins));
   }
 
   async function submit() {
-    if (title.trim().length < 4) { toast.error("Гарчиг хэт богино"); return; }
-    if (description.trim().length < 10) { toast.error("Тайлбар хэт богино"); return; }
+    if (title.trim().length < 4) { toast.error("Нэрээ арай урт бич"); return; }
+    if (description.trim().length < 10) { toast.error("Яаж хийхийг нь тайлбарлаарай"); return; }
 
     setSubmitting(true);
     try {
       const res = await fetch("/api/quests/templates", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, description, difficulty, xpReward, coinReward }),
+        body: JSON.stringify({ title, description, difficulty, pillar, xpReward, coinReward }),
       });
       const data = await res.json();
       if (!res.ok) { toast.error(data.error ?? "Алдаа гарлаа"); return; }
-      toast.success("⏳ Админ батлахыг хүлээж байна");
+      toast.success("Явлаа! Админ шалгаад хариу өгнө");
       router.push("/quests/mine");
     } catch {
       toast.error("Сүлжээний алдаа");
@@ -56,109 +64,79 @@ export default function CreateQuestPage() {
 
   return (
     <>
-      <TopBar showBack title="Quest үүсгэх" />
+      <TopBar showBack title="Quest зохиох" />
 
-      <div className="max-w-md mx-auto px-4 py-4 space-y-4">
-
-        <div className="rounded-xl border border-neon-gold/30 bg-neon-gold/5 p-3 flex items-start gap-2.5">
-          <span className="text-base">⏳</span>
-          <div className="flex-1 text-xs leading-relaxed">
-            <span className="text-neon-gold font-semibold">Админ батлах шаардлагатай.</span>
-            <span className="text-muted-foreground"> Батлагдсан quest бусдад харагдах ба та өөрөө шагнал авна.</span>
-          </div>
-        </div>
-
-        <div className="game-card p-4 space-y-2">
-          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            Гарчиг <span className="text-red-400">*</span>
-          </label>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Жишээ нь: Танихгүй хүнтэй мэндчилэх"
-            maxLength={80}
-            className="w-full rounded-xl bg-secondary border border-border px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-volt/60 transition-all"
+      <div className="mx-auto max-w-xl px-4 py-5">
+        {/* The card is drawn while the author types */}
+        <div className="mx-auto h-[19rem] max-w-[19rem] -rotate-2">
+          <QuestFace
+            quest={{ title: title.trim() || "Quest-ийн нэр", description: description.trim() || "Юу хийх, ямар зургаар батлахыг доор бич.", difficulty, pillar, xpReward, coinReward }}
           />
-          <div className="text-[10px] text-muted-foreground/60 text-right">{title.length}/80</div>
         </div>
 
-        <div className="game-card p-4 space-y-2">
-          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            Тайлбар <span className="text-red-400">*</span>
-          </label>
+        <fieldset className="mt-8">
+          <legend className="font-bold">Аль талын quest вэ?</legend>
+          <div className="mt-2 grid grid-cols-5 gap-2">
+            {PILLARS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                data-pillar={p}
+                onClick={() => setPillar(p)}
+                aria-pressed={pillar === p}
+                className={`press flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl text-[13px] font-bold ${pillar === p ? "pillar-solid" : "bg-secondary"}`}
+              >
+                <PillarIcon pillar={p} size={22} /> {PILLAR_INFO[p].mn}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">{PILLAR_INFO[pillar].hintMn}</p>
+        </fieldset>
+
+        <label className="mt-6 block">
+          <span className="font-bold">Нэр</span>
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Хөршдөө цай аягалж өг" maxLength={80} className={`h-12 ${FIELD}`} />
+        </label>
+
+        <label className="mt-5 block">
+          <span className="flex items-baseline justify-between font-bold">
+            Яаж хийх вэ? <span className="text-sm font-medium text-muted-foreground tnum">{description.length}/500</span>
+          </span>
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Quest-ийг хэрхэн биелүүлэх вэ? Ямар нотолгоо илгээх шаардлагатай вэ?"
+            placeholder="Алхмыг нь бич. Ямар зураг илгээвэл батлагдахыг нь хэл."
             rows={4}
             maxLength={500}
-            className="w-full rounded-xl bg-secondary border border-border px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-volt/60 transition-all resize-none"
+            className={`resize-none py-3 leading-relaxed ${FIELD}`}
           />
-          <div className="text-[10px] text-muted-foreground/60 text-right">{description.length}/500</div>
-        </div>
+        </label>
 
-        <div className="game-card p-4 space-y-3">
-          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            Хүндрэлийн зэрэг
-          </label>
-          <div className="grid grid-cols-4 gap-1.5">
-            {DIFFICULTIES.map((d) => {
-              const active = difficulty === d.value;
-              return (
-                <button
-                  key={d.value}
-                  type="button"
-                  onClick={() => pickDifficulty(d.value)}
-                  className={`py-2 rounded-lg text-xs font-semibold transition-all ${
-                    active ? `${d.bg} ${d.color} ring-1 ring-current` : "bg-secondary text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {d.label}
-                </button>
-              );
-            })}
+        <fieldset className="mt-5">
+          <legend className="font-bold">Хэр хэцүү вэ?</legend>
+          <div className="mt-2 grid grid-cols-4 gap-2">
+            {(Object.keys(CAPS) as Difficulty[]).map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => pickDifficulty(d)}
+                aria-pressed={difficulty === d}
+                className={`press flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-2xl text-[13px] font-bold ${difficulty === d ? "bg-volt text-ink" : "bg-secondary"}`}
+              >
+                <Bolts level={d} size={13} /> {DIFFICULTY_MN[d]}
+              </button>
+            ))}
           </div>
-        </div>
+        </fieldset>
 
-        <div className="game-card p-4 space-y-3">
-          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            Шагнал
-          </label>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span>⚡</span> XP (5 - {cap.maxXp})
-              </div>
-              <input
-                type="number"
-                min={5}
-                max={cap.maxXp}
-                value={xpReward}
-                onChange={(e) => setXpReward(Math.min(Math.max(Number(e.target.value) || 0, 5), cap.maxXp))}
-                className="w-full bg-secondary border border-border rounded-xl px-3 py-2 text-sm font-mono text-volt focus:outline-none focus:border-volt/60 transition-all"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span>🪙</span> Coin (0 - {cap.maxCoins})
-              </div>
-              <input
-                type="number"
-                min={0}
-                max={cap.maxCoins}
-                value={coinReward}
-                onChange={(e) => setCoinReward(Math.min(Math.max(Number(e.target.value) || 0, 0), cap.maxCoins))}
-                className="w-full bg-secondary border border-border rounded-xl px-3 py-2 text-sm font-mono text-neon-gold focus:outline-none focus:border-neon-gold/60 transition-all"
-              />
-            </div>
-          </div>
-          <p className="text-[10px] text-muted-foreground/70">
-            Батлагдсан үед та өөрөө {xpReward} XP, {coinReward} 🪙 шагнал авна.
-          </p>
+        <div className="mt-6 grid gap-2">
+          <RewardSlider kind="xp" value={xpReward} min={5} max={cap.xp} onChange={setXpReward} />
+          <RewardSlider kind="coins" value={coinReward} min={0} max={cap.coins} onChange={setCoinReward} />
         </div>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Админ шалгасны дараа бүгдэд харагдана. Батлагдвал зохиогч нь яг энэ шагналыг авна.</p>
 
-        <button onClick={submit} disabled={submitting} className="btn-game w-full disabled:opacity-40">
-          {submitting ? "Илгээж байна..." : "Quest илгээх"}
+        <button onClick={submit} disabled={submitting} className="btn-game mt-6 w-full !py-4 text-base">
+          {submitting ? "Явуулж байна..." : "Явуулах"}
         </button>
       </div>
     </>

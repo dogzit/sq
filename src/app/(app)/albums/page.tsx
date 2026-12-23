@@ -3,9 +3,11 @@
 import { useMemo, useState } from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
+import { Images, Play, Plus, Trash2 } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import { SkeletonList } from "@/components/Skeleton";
-import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
+import Sheet from "@/components/Sheet";
+import { splitLeadingEmoji } from "@/components/QuestCard";
 import { ApiError, fetchJson, useSubmissions } from "@/lib/swr";
 
 type MediaType = "IMAGE" | "VIDEO";
@@ -38,12 +40,17 @@ interface Submission {
 
 function Media({ url, type, alt }: { url: string; type: MediaType; alt: string }) {
   return type === "VIDEO" ? (
-    <video src={url} className="w-full h-full object-cover" muted playsInline preload="metadata" />
+    <span className="relative block h-full w-full">
+      <video src={url} className="h-full w-full object-cover" muted playsInline preload="metadata" />
+      <Play size={26} fill="#fff" className="absolute inset-0 m-auto text-white drop-shadow" aria-hidden="true" />
+    </span>
   ) : (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={url} alt={alt} loading="lazy" className="w-full h-full object-cover" />
+    <img src={url} alt={alt} loading="lazy" className="h-full w-full object-cover" />
   );
 }
+
+const TILT = ["-rotate-6 -translate-x-3", "rotate-3 translate-x-3", "-rotate-1"];
 
 export default function AlbumsPage() {
   const { data, error, isLoading, mutate } = useSWR<{ albums: Album[] }>("/api/albums", (url: string) =>
@@ -56,6 +63,7 @@ export default function AlbumsPage() {
   // In the order they were tapped: that is the order inside the album
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   const albums = useMemo(() => data?.albums ?? [], [data]);
 
@@ -77,7 +85,7 @@ export default function AlbumsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title: title.trim(), submissionIds: picked }),
       });
-      toast.success("Album үүслээ!");
+      toast.success("Цомог бэлэн боллоо");
       setCreating(false);
       setTitle("");
       setPicked([]);
@@ -90,11 +98,10 @@ export default function AlbumsPage() {
   }
 
   async function remove(album: Album) {
-    if (!confirm(`"${album.title}" album-ыг устгах уу? Зургууд тань хэвээр үлдэнэ.`)) return;
     setBusy(true);
     try {
       await fetchJson(`/api/albums/${album.id}`, { method: "DELETE" });
-      toast.success("Album устлаа");
+      toast.success("Цомог устлаа. Зургууд чинь түүхэнд үлдсэн.");
       setOpenId(null);
       await mutate();
     } catch (e) {
@@ -104,162 +111,130 @@ export default function AlbumsPage() {
     }
   }
 
+  const opened = albums.find((a) => a.id === openId) ?? null;
+
+  function close() {
+    setOpenId(null);
+    setConfirming(false);
+  }
+
   return (
     <>
       <TopBar
         showBack
-        title="Albums"
+        title="Дурсамж"
         rightAction={
-          <button
-            onClick={() => setCreating((v) => !v)}
-            className="text-xs px-3 py-1.5 rounded-full font-semibold bg-volt/15 text-volt"
-          >
-            {creating ? "Болих" : "+ Шинэ"}
+          <button onClick={() => setCreating(true)} aria-label="Шинэ цомог" className="press flex h-11 w-11 items-center justify-center rounded-xl bg-volt text-ink">
+            <Plus size={22} strokeWidth={2.8} aria-hidden="true" />
           </button>
         }
       />
 
-      <AnimatedList className="px-4 py-4 space-y-4 max-w-2xl mx-auto pb-24">
-        {creating && (
-          <AnimatedItem>
-            <div className="game-card p-4 space-y-3">
-              <h3 className="font-display text-sm font-semibold">Шинэ album</h3>
-              <input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Album-ын нэр"
-                aria-label="Album-ын нэр"
-                maxLength={60}
-                className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 focus:border-volt transition-all placeholder:text-muted-foreground/50"
-              />
-              {subsLoading || isLoading ? (
-                <SkeletonList count={1} />
-              ) : available.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-4">
-                  Album-д оруулах батлагдсан зураг алга
-                </p>
-              ) : (
-                <>
-                  <p className="text-xs text-muted-foreground">
-                    Батлагдсан зургуудаа дарааллаар нь сонго. Эхний зураг cover болно.
-                  </p>
-                  <div className="grid grid-cols-3 gap-2 max-h-[50vh] overflow-y-auto">
-                    {available.map((s) => {
-                      const index = picked.indexOf(s.id);
-                      return (
-                        <button
-                          key={s.id}
-                          onClick={() => toggle(s.id)}
-                          aria-pressed={index >= 0}
-                          aria-label={s.quest?.title ?? "Зураг"}
-                          className={`relative aspect-square rounded-xl overflow-hidden border-2 transition-all ${
-                            index >= 0 ? "border-volt" : "border-transparent"
-                          }`}
-                        >
-                          <Media url={s.mediaUrl} type={s.mediaType} alt="" />
-                          {index >= 0 && (
-                            <span className="absolute top-1 right-1 w-6 h-6 rounded-full bg-volt text-ink text-xs font-bold flex items-center justify-center">
-                              {index + 1}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-              <button
-                onClick={create}
-                disabled={busy || !title.trim() || picked.length === 0}
-                className="btn-game w-full text-sm disabled:opacity-50"
-              >
-                {busy ? "..." : `Үүсгэх (${picked.length})`}
-              </button>
-            </div>
-          </AnimatedItem>
-        )}
-
+      <div className="mx-auto max-w-xl px-4 py-5">
         {isLoading ? (
           <SkeletonList count={3} />
         ) : error ? (
-          <AnimatedItem>
-            <div className="game-card p-8 text-center space-y-3">
-              <p className="text-sm text-muted-foreground">Album-уудыг уншиж чадсангүй</p>
-              <button onClick={() => mutate()} className="btn-game-outline text-sm px-4">
-                Дахин оролдох
-              </button>
-            </div>
-          </AnimatedItem>
+          <div className="py-16 text-center">
+            <p className="text-muted-foreground">Цомгуудыг уншиж чадсангүй.</p>
+            <button onClick={() => mutate()} className="btn-game-outline mt-5">Дахин оролдох</button>
+          </div>
         ) : albums.length === 0 ? (
-          <AnimatedItem>
-            <div className="game-card p-10 text-center">
-              <div className="emoji-ring mx-auto mb-4 w-16 h-16 text-2xl">🖼️</div>
-              <h3 className="font-display text-base font-bold mb-1">Album алга</h3>
-              <p className="text-sm text-muted-foreground">
-                Батлагдсан quest-ийн зургуудаасаа эхний album-аа үүсгээрэй.
-              </p>
-            </div>
-          </AnimatedItem>
+          <div className="py-14 text-center">
+            <Images size={46} strokeWidth={1.6} className="mx-auto text-neon-pink" aria-hidden="true" />
+            <h2 className="mt-4 font-display text-2xl font-extrabold leading-tight">Хийсэн зүйлсээ нэг дор хадгал</h2>
+            <p className="mx-auto mt-2 max-w-xs text-muted-foreground">Батлагдсан quest-ийнхээ зургуудаас цомог угсарна.</p>
+            <button onClick={() => setCreating(true)} className="btn-game mt-6">Эхний цомог</button>
+          </div>
         ) : (
-          albums.map((album) => {
-            const open = openId === album.id;
-            return (
-              <AnimatedItem key={album.id}>
-                <div className="game-card overflow-hidden">
-                  <button
-                    onClick={() => setOpenId(open ? null : album.id)}
-                    aria-expanded={open}
-                    className="w-full p-3 flex items-center gap-3 text-left"
-                  >
-                    <div className="w-14 h-14 rounded-xl overflow-hidden bg-secondary flex items-center justify-center flex-shrink-0">
-                      {album.coverUrl ? (
-                        <Media url={album.coverUrl} type="IMAGE" alt="" />
-                      ) : (
-                        <span className="text-xl">🎥</span>
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-semibold truncate">{album.title}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {album.photos.length} зураг · {new Date(album.createdAt).toLocaleDateString("mn-MN")}
-                      </div>
-                    </div>
-                    <span className="text-muted-foreground">{open ? "▴" : "▾"}</span>
-                  </button>
-                  {open && (
-                    <div className="px-3 pb-3 space-y-3">
-                      <div className="grid grid-cols-2 gap-2">
-                        {album.photos.map(({ id, submission: s }) => (
-                          <figure key={id} className="space-y-1">
-                            <a
-                              href={s.mediaUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="block aspect-square rounded-xl overflow-hidden bg-secondary"
-                            >
-                              <Media url={s.mediaUrl} type={s.mediaType} alt={s.caption || s.quest.title} />
-                            </a>
-                            <figcaption className="text-[11px] text-muted-foreground truncate">
-                              {s.quest.title}
-                            </figcaption>
-                          </figure>
-                        ))}
-                      </div>
-                      <button
-                        onClick={() => remove(album)}
-                        disabled={busy}
-                        className="w-full py-2 text-xs font-medium text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
-                      >
-                        Album устгах
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </AnimatedItem>
-            );
-          })
+          <ul className="grid grid-cols-2 gap-x-5 gap-y-8 pt-3">
+            {albums.map((album) => (
+              <li key={album.id}>
+                <button onClick={() => setOpenId(album.id)} className="press block w-full text-left">
+                  <span className="relative mx-auto block aspect-square w-[86%]">
+                    {album.photos.slice(0, 3).reverse().map(({ id, submission: s }, i, all) => (
+                      <span key={id} className={`absolute inset-0 overflow-hidden rounded-xl border-4 border-white bg-secondary shadow-lg ${TILT[i + 3 - all.length]}`}>
+                        <Media url={s.mediaUrl} type={s.mediaType} alt="" />
+                      </span>
+                    ))}
+                  </span>
+                  <span className="mt-4 block truncate font-bold">{album.title}</span>
+                  <span className="block text-sm text-muted-foreground tnum">{album.photos.length} зураг</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
-      </AnimatedList>
+      </div>
+
+      <Sheet open={!!opened} onClose={close} title={opened?.title ?? ""}>
+        {opened && (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              {opened.photos.map(({ id, submission: s }) => (
+                <figure key={id}>
+                  <a href={s.mediaUrl} target="_blank" rel="noopener noreferrer" className="block aspect-square overflow-hidden rounded-2xl bg-secondary">
+                    <Media url={s.mediaUrl} type={s.mediaType} alt={s.caption || s.quest.title} />
+                  </a>
+                  <figcaption className="mt-1.5 line-clamp-2 text-sm leading-snug">{splitLeadingEmoji(s.quest.title).rest}</figcaption>
+                </figure>
+              ))}
+            </div>
+            {confirming ? (
+              <div className="mt-6">
+                <p className="text-muted-foreground">Цомог устна. Зургууд чинь түүхэнд хэвээр үлдэнэ.</p>
+                <div className="mt-3 flex gap-3">
+                  <button onClick={() => setConfirming(false)} className="btn-game-outline flex-1">Үлдээх</button>
+                  <button onClick={() => remove(opened).then(() => setConfirming(false))} disabled={busy} className="btn-game btn-pink flex-1">Устгах</button>
+                </div>
+              </div>
+            ) : (
+              <button onClick={() => setConfirming(true)} className="mx-auto mt-5 flex min-h-11 items-center gap-2 px-3 text-sm text-muted-foreground">
+                <Trash2 size={17} aria-hidden="true" /> Цомог устгах
+              </button>
+            )}
+          </>
+        )}
+      </Sheet>
+
+      <Sheet open={creating} onClose={() => setCreating(false)} title="Шинэ цомог">
+        {subsLoading || isLoading ? (
+          <SkeletonList count={1} />
+        ) : available.length === 0 ? (
+          <p className="py-6 text-center text-muted-foreground">Цомогт орох зураг алга. Нэг quest батлуулаад буцаад ирээрэй.</p>
+        ) : (
+          <>
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Цомгийн нэр"
+              aria-label="Цомгийн нэр"
+              maxLength={60}
+              className="h-12 w-full rounded-xl border border-border bg-secondary px-4 text-base outline-none placeholder:text-muted-foreground focus:border-volt"
+            />
+            <p className="mb-2 mt-4 text-sm text-muted-foreground">Дарааллаар нь дар. Эхний зураг нүүр болно.</p>
+            <div className="grid max-h-[42vh] grid-cols-3 gap-2 overflow-y-auto">
+              {available.map((s) => {
+                const index = picked.indexOf(s.id);
+                return (
+                  <button
+                    key={s.id}
+                    onClick={() => toggle(s.id)}
+                    aria-pressed={index >= 0}
+                    aria-label={s.quest?.title ?? "Зураг"}
+                    className={`relative aspect-square overflow-hidden rounded-xl border-4 ${index >= 0 ? "border-volt" : "border-transparent"}`}
+                  >
+                    <Media url={s.mediaUrl} type={s.mediaType} alt="" />
+                    {index >= 0 && <span className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-volt text-sm font-bold text-ink">{index + 1}</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <button onClick={create} disabled={busy || !title.trim() || picked.length === 0} className="btn-game mt-5 w-full">
+              {busy ? "Угсарч байна..." : picked.length ? `${picked.length} зургаар угсрах` : "Зураг сонго"}
+            </button>
+          </>
+        )}
+      </Sheet>
     </>
   );
 }

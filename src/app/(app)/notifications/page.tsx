@@ -3,48 +3,33 @@
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import TopBar from "@/components/TopBar";
-import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
+import Sheet from "@/components/Sheet";
 import { SkeletonList } from "@/components/Skeleton";
 import { useNotifications } from "@/lib/swr";
 import { formatTimeAgo } from "@/lib/utils";
 import { notificationHref } from "@/lib/notification-links";
 import PushToggle from "@/components/PushToggle";
 import { toast } from "sonner";
-import { Trash2, CheckCheck, CheckSquare, X } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import {
+  Bell, Check, CheckCheck, CircleCheck, CircleX, ListChecks, Megaphone, MessageCircle, Skull, Sparkles, Swords, Tent, Trash2, Trophy, Users, Vote, X, Zap,
+  type LucideIcon,
+} from "lucide-react";
 
-const typeIcons: Record<string, string> = {
-  vote_needed: "🗳️",
-  vote_approve: "👍",
-  vote_reject: "👎",
-  submission_approved: "✅",
-  submission_rejected: "❌",
-  buff_received: "✨",
-  debuff_received: "💀",
-  lobby_invite: "📩",
-  achievement_unlocked: "🏆",
-  quest_assigned: "⚡",
-  friend_request: "👋",
-  friend_accepted: "🤝",
-  TRIVIA_APPROVED: "✅",
-  TRIVIA_REJECTED: "❌",
-  TRIVIA_PENDING: "🧠",
-  SAFE_MODE_DAILY_XP: "🏕️",
-  game_challenge: "🎮",
-  game_accepted: "🎮",
-  game_declined: "❌",
-  chat_mention: "📣",
-  chat_reply: "💬",
-  submission_comment: "💬",
-  game_ended: "⌛",
-  lobby_owner: "👑",
-  lobby_kicked: "🚪",
-  QUEST_TEMPLATE_PENDING: "🎯",
-  QUEST_TEMPLATE_APPROVED: "✅",
-  QUEST_TEMPLATE_REJECTED: "❌",
-  SAFE_MODE_ACTIVATED: "🏕️",
-  ADMIN_BROADCAST: "📣",
-};
+const LOOK: [RegExp, LucideIcon, string][] = [
+  [/^boss_defeated|^achievement/, Trophy, "text-neon-gold"],
+  [/approved|vote_approve|_APPROVED/, CircleCheck, "text-volt"],
+  [/rejected|vote_reject|_REJECTED|declined|kicked/, CircleX, "text-neon-red"],
+  [/vote_needed|_PENDING/, Vote, "text-neon-blue"],
+  [/^game_/, Swords, "text-neon-pink"],
+  [/^friend_|lobby_invite|lobby_owner/, Users, "text-neon-blue"],
+  [/^chat_|comment/, MessageCircle, "text-neon-violet"],
+  [/debuff/, Skull, "text-neon-red"],
+  [/buff/, Sparkles, "text-neon-gold"],
+  [/quest/i, Zap, "text-volt"],
+  [/SAFE_MODE/, Tent, "text-neon-green"],
+  [/BROADCAST/, Megaphone, "text-neon-gold"],
+];
+const lookOf = (type: string) => LOOK.find(([re]) => re.test(type)) ?? [/./, Bell, "text-muted-foreground"];
 
 type Notif = {
   id: string;
@@ -186,254 +171,122 @@ export default function NotificationsPage() {
     if (href) router.push(href);
   }
 
+  const ICON_BTN = "press flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground";
+
   return (
     <>
       <TopBar
         showBack
-        title="Notifications"
+        title={selectMode ? `${selected.size} сонгосон` : "Мэдэгдэл"}
         rightAction={
-          notifications.length > 0 ? (
-            <div className="flex items-center gap-1">
-              {selectMode ? (
-                <button
-                  onClick={exitSelectMode}
-                  title="Болих"
-                  aria-label="Болих"
-                  className="p-2 rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
-                >
-                  <X className="w-[18px] h-[18px]" />
-                </button>
-              ) : (
-                <>
-                  <button
-                    onClick={markAllRead}
-                    title="Бүгдийг уншсан болгох"
-                    aria-label="Бүгдийг уншсан болгох"
-                    className="p-2 rounded-lg text-volt hover:bg-volt/10 transition-colors"
-                  >
-                    <CheckCheck className="w-[18px] h-[18px]" />
-                  </button>
-                  <button
-                    onClick={() => setSelectMode(true)}
-                    title="Сонгож устгах"
-                    aria-label="Сонгож устгах"
-                    className="p-2 rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
-                  >
-                    <CheckSquare className="w-[18px] h-[18px]" />
-                  </button>
-                </>
-              )}
-            </div>
-          ) : null
+          notifications.length === 0 ? null : selectMode ? (
+            <button onClick={exitSelectMode} aria-label="Болих" className={ICON_BTN}><X size={21} aria-hidden="true" /></button>
+          ) : (
+            <>
+              <button onClick={markAllRead} disabled={unreadCount === 0} aria-label="Бүгдийг уншсан болгох" className={`${ICON_BTN} disabled:opacity-40`}><CheckCheck size={21} aria-hidden="true" /></button>
+              <button onClick={() => setSelectMode(true)} aria-label="Сонгож устгах" className={ICON_BTN}><ListChecks size={21} aria-hidden="true" /></button>
+            </>
+          )
         }
       />
 
-      <AnimatedList className="px-4 py-4 space-y-2 max-w-2xl mx-auto pb-24">
-        <AnimatedItem><PushToggle /></AnimatedItem>
+      <div className={`mx-auto max-w-xl px-4 py-4 ${selectMode ? "pb-24" : ""}`}>
+        <PushToggle />
 
-        {/* Filter tabs */}
         {notifications.length > 0 && (
-          <AnimatedItem>
-            <div className="flex gap-2">
+          <div className="mt-3 flex gap-2" role="group" aria-label="Шүүлтүүр">
+            {([["all", "Бүгд"], ["unread", `Уншаагүй ${unreadCount}`]] as const).map(([id, label]) => (
               <button
-                onClick={() => setFilter("all")}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium transition ${
-                  filter === "all"
-                    ? "bg-volt text-ink"
-                    : "bg-secondary text-muted-foreground hover:text-foreground"
-                }`}
+                key={id}
+                onClick={() => setFilter(id)}
+                aria-pressed={filter === id}
+                className={`press min-h-11 rounded-xl px-4 text-sm font-semibold ${filter === id ? "bg-volt text-ink" : "bg-secondary text-secondary-foreground"}`}
               >
-                Бүгд ({notifications.length})
+                {label}
               </button>
-              <button
-                onClick={() => setFilter("unread")}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium transition ${
-                  filter === "unread"
-                    ? "bg-volt text-ink"
-                    : "bg-secondary text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Уншаагүй ({unreadCount})
-              </button>
-            </div>
-          </AnimatedItem>
+            ))}
+          </div>
         )}
 
         {isLoading ? (
-          <AnimatedItem><SkeletonList count={5} /></AnimatedItem>
+          <div className="mt-4"><SkeletonList count={5} /></div>
         ) : filtered.length === 0 ? (
-          <AnimatedItem>
-            <div className="game-card p-8 text-center">
-              <div className="text-3xl mb-2">🔔</div>
-              <div className="text-sm text-muted-foreground">
-                {filter === "unread" ? "Уншаагүй мэдэгдэл алга" : "No notifications yet"}
-              </div>
-            </div>
-          </AnimatedItem>
+          <div className="py-16 text-center">
+            <Bell size={42} strokeWidth={1.6} className="mx-auto text-muted-foreground" aria-hidden="true" />
+            <p className="mt-3 text-muted-foreground">{filter === "unread" ? "Бүгдийг уншчихсан байна." : "Одоохондоо нам гүм. Найзаа дуудвал эндээс дуу гарна."}</p>
+          </div>
         ) : (
           groups.map((group) => (
-            <AnimatedItem key={group.label}>
-              <div className="space-y-2">
-                <div className="text-[11px] uppercase tracking-wider text-muted-foreground/70 font-semibold px-1 pt-1">
-                  {group.label}
-                </div>
+            <section key={group.label} className="mt-7">
+              <h2 className="mb-1 font-bold text-muted-foreground">{group.label}</h2>
+              <ul>
                 {group.items.map((notif) => {
                   const isSelected = selected.has(notif.id);
+                  const [, Icon, color] = lookOf(notif.type);
                   return (
-                    <div
-                      key={notif.id}
-                      className={`game-card w-full flex items-start gap-3 transition-all relative ${
-                        isSelected
-                          ? "ring-2 ring-destructive/60 bg-destructive/5"
-                          : !notif.read
-                            ? "border-volt/30 bg-volt/5"
-                            : "opacity-60"
-                      }`}
-                    >
-                      <button
-                        onClick={() => handleClick(notif)}
-                        className="flex-1 min-w-0 text-left p-4 flex items-start gap-3"
-                      >
-                        {selectMode && (
-                          <div
-                            className={`mt-0.5 w-5 h-5 rounded-md flex items-center justify-center text-[11px] flex-shrink-0 ring-1 transition-colors ${
-                              isSelected
-                                ? "bg-destructive text-white ring-destructive"
-                                : "bg-secondary ring-border text-transparent"
-                            }`}
-                            aria-hidden
-                          >
-                            ✓
-                          </div>
-                        )}
-                        <div className="text-xl flex-shrink-0 mt-0.5">
-                          {typeIcons[notif.type] || "🔔"}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-sm font-semibold truncate">{notif.title}</h3>
-                            {!notif.read && !selectMode && (
-                              <span className="w-2 h-2 rounded-full bg-volt flex-shrink-0" />
-                            )}
-                          </div>
-                          <p className="text-xs text-muted-foreground mt-0.5">{notif.body}</p>
-                          <span className="text-[10px] text-muted-foreground">
-                            {formatTimeAgo(new Date(notif.createdAt))}
+                    <li key={notif.id} className={`flex items-stretch border-b border-border last:border-0 ${isSelected ? "-mx-3 rounded-xl bg-secondary px-3" : ""}`}>
+                      <button onClick={() => handleClick(notif)} aria-pressed={selectMode ? isSelected : undefined} className="flex min-w-0 flex-1 items-start gap-3.5 py-3.5 text-left">
+                        {selectMode ? (
+                          <span className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border-2 ${isSelected ? "border-volt bg-volt text-ink" : "border-border"}`}>
+                            {isSelected && <Check size={20} strokeWidth={3.2} aria-hidden="true" />}
                           </span>
-                        </div>
+                        ) : (
+                          <span className={`relative flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-secondary ${color}`}>
+                            <Icon size={21} aria-hidden="true" />
+                            {!notif.read && <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-neon-pink ring-2 ring-background"><span className="sr-only">Уншаагүй</span></span>}
+                          </span>
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className={`block leading-snug ${notif.read ? "font-medium" : "font-bold"}`}>{notif.title}</span>
+                          <span className="mt-0.5 block text-sm leading-snug text-muted-foreground [overflow-wrap:anywhere]">{notif.body}</span>
+                          <span className="mt-1 block text-[13px] text-muted-foreground">{formatTimeAgo(new Date(notif.createdAt))}</span>
+                        </span>
                       </button>
                       {!selectMode && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setConfirmDelete({ kind: "single", id: notif.id, title: notif.title });
-                          }}
-                          title="Устгах"
-                          aria-label="Устгах"
-                          className="self-stretch px-3 text-muted-foreground hover:text-destructive transition-colors flex items-center"
-                        >
-                          <Trash2 className="w-4 h-4" />
+                        <button onClick={() => setConfirmDelete({ kind: "single", id: notif.id, title: notif.title })} aria-label={`Устгах: ${notif.title}`} className="flex w-11 flex-shrink-0 items-center justify-center text-muted-foreground hover:text-neon-red">
+                          <Trash2 size={18} aria-hidden="true" />
                         </button>
                       )}
-                    </div>
+                    </li>
                   );
                 })}
-              </div>
-            </AnimatedItem>
+              </ul>
+            </section>
           ))
         )}
-      </AnimatedList>
+      </div>
 
-      {/* Floating action bar — sits ABOVE BottomNav while in select mode */}
+      {/* Action bar: sits above the bottom navigation while in select mode */}
       {selectMode && (
-        <div
-          className="fixed left-0 right-0 z-[60] px-4"
-          style={{ bottom: "calc(env(safe-area-inset-bottom) + 64px)" }}
-        >
-          <div className="max-w-2xl mx-auto flex items-center gap-2 game-card !rounded-2xl px-3 py-2.5 shadow-lg bg-background/95 backdrop-blur-xl">
-            <button
-              onClick={() => setSelected(new Set(filtered.map((n) => n.id)))}
-              className="text-xs px-3 py-2 rounded-xl bg-secondary text-foreground font-medium"
-            >
-              Бүгдийг
+        <div className="fixed inset-x-0 bottom-[calc(4.1rem+env(safe-area-inset-bottom))] z-[60] border-t border-border bg-card px-4 py-3">
+          <div className="mx-auto flex max-w-xl gap-3">
+            <button onClick={() => setSelected(selected.size === filtered.length ? new Set() : new Set(filtered.map((n) => n.id)))} className="btn-game-outline flex-1">
+              {selected.size === filtered.length ? "Болиулах" : "Бүгдийг сонгох"}
             </button>
-            <button
-              onClick={() => setSelected(new Set())}
-              disabled={selected.size === 0}
-              className="text-xs px-3 py-2 rounded-xl bg-secondary text-muted-foreground font-medium disabled:opacity-40"
-            >
-              Цэвэрлэх
-            </button>
-            <button
-              onClick={() => selected.size > 0 && setConfirmDelete({ kind: "bulk", count: selected.size })}
-              disabled={selected.size === 0}
-              aria-label={`${selected.size} мэдэгдэл устгах`}
-              title={`${selected.size} мэдэгдэл устгах`}
-              className="ml-auto flex items-center gap-1.5 px-4 py-2 rounded-xl bg-destructive text-white font-semibold disabled:opacity-40"
-            >
-              <Trash2 className="w-4 h-4" />
-              <span className="text-xs font-mono">{selected.size}</span>
+            <button onClick={() => setConfirmDelete({ kind: "bulk", count: selected.size })} disabled={selected.size === 0} className="btn-game btn-pink flex-1">
+              Устгах
             </button>
           </div>
         </div>
       )}
 
-      {/* Confirmation modal */}
-      <AnimatePresence>
-        {confirmDelete && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm"
-            onClick={() => setConfirmDelete(null)}
+      <Sheet open={!!confirmDelete} onClose={() => setConfirmDelete(null)} title={confirmDelete?.kind === "bulk" ? `${confirmDelete.count} мэдэгдлийг устгах уу?` : "Мэдэгдлийг устгах уу?"}>
+        <p className="text-muted-foreground">{confirmDelete?.kind === "single" ? confirmDelete.title : "Сонгосон мэдэгдлүүд бүрмөсөн арилна."}</p>
+        <div className="mt-5 flex gap-3">
+          <button onClick={() => setConfirmDelete(null)} className="btn-game-outline flex-1">Үлдээх</button>
+          <button
+            onClick={() => {
+              const target = confirmDelete;
+              setConfirmDelete(null);
+              if (target?.kind === "single") doDeleteOne(target.id);
+              else if (target) doDeleteSelected();
+            }}
+            className="btn-game btn-pink flex-1"
           >
-            <motion.div
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
-              className="game-card p-5 w-full max-w-xs text-center space-y-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="mx-auto w-12 h-12 rounded-full bg-destructive/15 text-destructive flex items-center justify-center">
-                <Trash2 className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="font-bold text-sm mb-1">
-                  {confirmDelete.kind === "bulk"
-                    ? `${confirmDelete.count} мэдэгдэл устгах уу?`
-                    : "Энэ мэдэгдлийг устгах уу?"}
-                </h3>
-                <p className="text-xs text-muted-foreground line-clamp-2">
-                  {confirmDelete.kind === "single"
-                    ? confirmDelete.title
-                    : "Сонгосон мэдэгдлүүд бүрмөсөн арилна."}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setConfirmDelete(null)}
-                  className="btn-game-outline flex-1 text-sm"
-                >
-                  Үгүй
-                </button>
-                <button
-                  onClick={() => {
-                    const target = confirmDelete;
-                    setConfirmDelete(null);
-                    if (target.kind === "single") doDeleteOne(target.id);
-                    else doDeleteSelected();
-                  }}
-                  className="flex-1 py-2.5 rounded-xl font-semibold text-sm bg-destructive text-white flex items-center justify-center gap-1.5"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  Устгах
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            Устгах
+          </button>
+        </div>
+      </Sheet>
     </>
   );
 }

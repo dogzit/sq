@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { toast } from "sonner";
+import { ChevronDown, CloudFog, LocateFixed, MapPin, Radio } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import UserAvatar from "@/components/UserAvatar";
 import { FadeIn } from "@/components/AnimatedList";
@@ -30,7 +32,7 @@ type IncomingLocation = {
 function timeAgo(iso: string): string {
   const diff = Math.max(0, Date.now() - new Date(iso).getTime());
   const s = Math.floor(diff / 1000);
-  if (s < 90) return "live";
+  if (s < 90) return "одоо";
   const m = Math.floor(s / 60);
   if (m < 60) return `${m}м`;
   const h = Math.floor(m / 60);
@@ -154,7 +156,7 @@ export default function MapPage() {
 
   const startSharing = useCallback(() => {
     if (!("geolocation" in navigator)) {
-      toast.error("Энэ төхөөрөмжид geolocation дэмжигдэхгүй");
+      toast.error("Энэ төхөөрөмж байршил тогтоож чадахгүй байна");
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -165,7 +167,7 @@ export default function MapPage() {
         setMyPos({ lat: latitude, lng: longitude, accuracy });
         setSharing(true);
         postLocation(latitude, longitude, accuracy ?? null, heading ?? null, speed ?? null);
-        toast.success("Байршил хуваалцаж эхэллээ");
+        toast.success("Багийнхан чинь чамайг харж байна");
 
         const id = navigator.geolocation.watchPosition(
           (p) => {
@@ -259,24 +261,15 @@ export default function MapPage() {
     <div className="flex flex-col h-[calc(100dvh-5rem)] overflow-hidden">
       <TopBar
         showBack
-        title="Map"
+        title="Хаана"
         rightAction={
           <button
             onClick={toggleSharing}
-            className={`text-xs px-3 py-1.5 rounded-full font-semibold transition-all flex items-center gap-1.5 ${
-              sharing
-                ? "bg-neon-green/15 text-neon-green ring-1 ring-neon-green/30"
-                : "bg-secondary text-muted-foreground"
-            }`}
+            aria-pressed={sharing}
+            className={`press inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 text-sm font-bold ${sharing ? "bg-volt text-ink" : "bg-secondary"}`}
           >
-            {sharing ? (
-              <>
-                <span className="w-1.5 h-1.5 rounded-full bg-neon-green animate-pulse" />
-                LIVE
-              </>
-            ) : (
-              "Байршил хуваалцах"
-            )}
+            <Radio size={17} aria-hidden="true" className={sharing ? "animate-pulse" : ""} />
+            {sharing ? "Зогсоох" : "Харуулах"}
           </button>
         }
       />
@@ -287,28 +280,25 @@ export default function MapPage() {
             <select
               value={selectedLobby}
               onChange={(e) => setSelectedLobby(e.target.value)}
-              className="w-full bg-secondary/80 backdrop-blur border border-border rounded-xl px-4 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-volt/40 appearance-none pr-9"
+              aria-label="Баг"
+              className="h-11 w-full bg-secondary border border-border rounded-xl px-4 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-volt/40 appearance-none pr-9"
             >
               {(lobbies ?? []).map((l: any) => (
                 <option key={l.id} value={l.id}>{l.name}</option>
               ))}
             </select>
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none">
-              ▾
-            </span>
+            <ChevronDown size={19} aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           </div>
         )}
-        <div className="text-[11px] font-mono px-3 py-2 rounded-xl bg-secondary/80 text-muted-foreground whitespace-nowrap">
-          <span className="text-neon-green">●</span>{" "}
-          <span className="text-foreground font-semibold">{onlineCount}</span>{" "}
-          online
+        <div className="flex h-11 items-center gap-2 whitespace-nowrap rounded-xl bg-secondary px-3.5 text-sm font-semibold">
+          <span className={`h-2.5 w-2.5 rounded-full ${onlineCount ? "bg-neon-green" : "bg-muted-foreground"}`} /> {onlineCount} гадаа
         </div>
       </div>
 
       {/* MAP */}
       <div className="relative flex-1 min-h-0">
         {(lobbies?.length ?? 0) === 0 ? (
-          <EmptyState reason="no-lobby" />
+          <EmptyState />
         ) : fogOfWar && !isLoading ? (
           <>
             <MapView locations={[]} myPosition={myPos} me={user ? {
@@ -319,8 +309,8 @@ export default function MapPage() {
             <FogOverlay />
           </>
         ) : isLoading ? (
-          <div className="flex items-center justify-center h-full">
-            <div className="text-muted-foreground animate-pulse font-display">Loading map...</div>
+          <div className="h-full">
+            <div className="skeleton-shimmer h-full w-full" />
           </div>
         ) : (
           <MapView
@@ -356,13 +346,10 @@ export default function MapPage() {
         {!fogOfWar && myPos && (
           <button
             onClick={() => setFocusUserId("__me__")}
-            className="absolute top-3 right-3 z-[400] w-11 h-11 rounded-full bg-background/85 backdrop-blur-xl border border-border flex items-center justify-center text-foreground shadow-lg hover:text-volt transition-colors"
+            className="absolute top-3 right-3 z-[400] w-11 h-11 rounded-full bg-background border border-border flex items-center justify-center text-foreground shadow-lg hover:text-volt transition-colors"
             aria-label="Намайг харах"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-            </svg>
+            <LocateFixed size={20} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -376,35 +363,28 @@ export default function MapPage() {
 
 function FogOverlay() {
   return (
-    <div className="absolute inset-0 z-[500] flex items-end justify-center p-4 pb-32 pointer-events-none">
-      <FadeIn>
-        <div className="game-card p-5 max-w-sm pointer-events-auto text-center backdrop-blur-xl bg-background/85 border-volt/30">
-          <div className="text-3xl mb-2">🌫️</div>
-          <h3 className="font-display text-sm font-semibold">Fog of War</h3>
-          <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-            Quest биелүүлээд approve хийлгэснээр найзуудын байршил <strong>1 цаг</strong> нээгдэнэ.
-          </p>
-        </div>
+    <div className="absolute inset-0 z-[500] flex items-center justify-center bg-background/70 p-6">
+      <FadeIn className="max-w-xs text-center">
+        <CloudFog size={52} strokeWidth={1.5} className="mx-auto text-neon-blue" aria-hidden="true" />
+        <h2 className="mt-3 font-display text-2xl font-extrabold">Манан дундуур юу ч харагдахгүй</h2>
+        <p className="mt-2 leading-relaxed">Нэг quest батлуул. Багийнхан чинь газрын зураг дээр 1 цаг харагдана, чи ч бас тэдэнд харагдана.</p>
+        <Link href="/quests" className="btn-game mt-5">Манан арилгах</Link>
       </FadeIn>
     </div>
   );
 }
 
-function EmptyState({ reason }: { reason: "no-lobby" }) {
-  if (reason === "no-lobby") {
-    return (
-      <div className="absolute inset-0 flex items-center justify-center p-6">
-        <div className="game-card p-8 max-w-sm text-center space-y-2">
-          <div className="text-3xl">🗺️</div>
-          <h3 className="font-display text-base font-bold">Lobby байхгүй</h3>
-          <p className="text-xs text-muted-foreground">
-            Map нь lobby-ийн гишүүдтэй байршил хуваалцах boломж. Эхлээд lobby үүсгэх эсвэл нэгдээрэй.
-          </p>
-        </div>
+function EmptyState() {
+  return (
+    <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
+      <div className="max-w-xs">
+        <MapPin size={46} strokeWidth={1.6} className="mx-auto text-muted-foreground" aria-hidden="true" />
+        <h2 className="mt-3 font-display text-xl font-bold">Эхлээд багтай бол</h2>
+        <p className="mt-2 text-muted-foreground">Байршлыг зөвхөн багийнхан хоорондоо хардаг.</p>
+        <Link href="/lobbies" className="btn-game mt-5">Багууд</Link>
       </div>
-    );
-  }
-  return null;
+    </div>
+  );
 }
 
 function FriendCarousel({
@@ -420,21 +400,20 @@ function FriendCarousel({
 }) {
   return (
     <div className="absolute bottom-3 left-0 right-0 z-[400] px-3 pointer-events-none">
-      <div className="pointer-events-auto bg-background/75 backdrop-blur-xl border border-border/60 rounded-2xl p-2 shadow-2xl">
+      <div className="pointer-events-auto bg-background border border-border rounded-2xl p-2 shadow-2xl">
         <div className="flex gap-2 overflow-x-auto hide-scrollbar snap-x">
           {me && (
             <CarouselCard
-              isMe
               onClick={onFocusMe}
-              displayName="Та"
+              displayName="Чи"
               avatarUrl={me.avatarUrl}
               frame={me.equippedFrameValue}
-              status={me.live ? "live" : "off"}
+              status={me.live ? "одоо" : "унтраалттай"}
             />
           )}
           {friends.length === 0 && !me && (
             <div className="px-4 py-2 text-xs text-muted-foreground">
-              Найз live байхгүй
+              Одоо хэн ч харагдахгүй байна
             </div>
           )}
           {friends.map((f) => (
@@ -459,21 +438,19 @@ function CarouselCard({
   frame,
   status,
   onClick,
-  isMe,
 }: {
   displayName: string;
   avatarUrl: string | null;
   frame?: string | null;
   status: string;
   onClick: () => void;
-  isMe?: boolean;
 }) {
-  const live = status === "live";
+  const live = status === "одоо";
   return (
     <button
       onClick={onClick}
-      className="snap-start flex-shrink-0 flex flex-col items-center gap-1 px-2 py-1.5 rounded-xl hover:bg-secondary/60 transition-all active:scale-95"
-      style={{ minWidth: 64 }}
+      className="snap-start flex-shrink-0 flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl hover:bg-secondary/60 transition-all active:scale-95"
+      style={{ minWidth: 76 }}
     >
       <div className="relative">
         <UserAvatar
@@ -484,17 +461,12 @@ function CarouselCard({
         {live && (
           <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-neon-green border-2 border-background animate-pulse" />
         )}
-        {isMe && (
-          <span className="absolute -top-1 -right-1 text-[8px] font-bold px-1 rounded-full bg-volt text-ink">
-            ME
-          </span>
-        )}
       </div>
-      <div className="text-[10px] font-semibold text-foreground max-w-[64px] truncate">
+      <div className="text-[13px] font-semibold text-foreground max-w-[72px] truncate">
         {displayName}
       </div>
       <div
-        className={`text-[9px] font-mono uppercase tracking-wide ${
+        className={`text-[12px] ${
           live ? "text-neon-green" : "text-muted-foreground"
         }`}
       >

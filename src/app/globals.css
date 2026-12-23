@@ -710,8 +710,18 @@ input[type="range"] { accent-color: var(--volt); }
   transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Hide ugly default leaflet attribution/controls; we render our own */
-.leaflet-control-attribution { display: none !important; }
+/* Map data credit: required by OpenStreetMap, so it stays visible */
+.leaflet-container .leaflet-control-attribution.leaflet-control-attribution {
+  background: color-mix(in srgb, var(--background) 82%, transparent);
+  color: var(--foreground);
+  font-size: 11px;
+  border-radius: 0 0.5rem 0 0;
+  padding: 2px 7px;
+}
+.leaflet-container .leaflet-control-attribution.leaflet-control-attribution a { color: inherit; text-decoration: underline; }
+.leaflet-control-attribution svg { display: none !important; }
+/* OpenStreetMap only draws day tiles. This turns them into night. */
+.map-night .leaflet-tile-pane { filter: invert(1) hue-rotate(205deg) brightness(0.78) contrast(0.92) saturate(0.55); }
 
 /* ═══════════════════════════════════════════
    HELP PAGE PROSE
@@ -853,3 +863,8 @@ input[type="range"] { accent-color: var(--volt); }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* One flash of light when a push-up counts */
+.rep-flash { background: #C8FF3D; opacity: 0; animation: rep-flash 420ms ease-out; }
+@keyframes rep-flash { from { opacity: 0.45; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rep-flash { animation: none; } }
