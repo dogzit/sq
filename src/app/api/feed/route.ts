@@ -5,6 +5,8 @@ import { getCurrentUser } from "@/lib/auth";
 const PAGE_SIZE = 10;
 // Pull a wider window from each source so interleaving doesn't drop events.
 const FETCH_BUFFER = 25;
+// The feed ends on purpose: a week of friends, then nothing more to scroll.
+const WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 export async function GET(request: Request) {
   const user = await getCurrentUser();
@@ -32,12 +34,13 @@ export async function GET(request: Request) {
     return NextResponse.json({ events: [], nextCursor: null });
   }
 
-  const [subs, achs] = await Promise.all([
+  const range = { gte: new Date(Date.now() - WINDOW_MS), ...(cursorDate ? { lt: cursorDate } : {}) };
+  const [subs, achs, memberships] = await Promise.all([
     prisma.questSubmission.findMany({
       where: {
         userId: { in: friendIds },
         vetoStatus: "APPROVED",
-        ...(cursorDate ? { createdAt: { lt: cursorDate } } : {}),
+        createdAt: range,
       },
       orderBy: { createdAt: "desc" },
       take: FETCH_BUFFER,
@@ -51,14 +54,14 @@ export async function GET(request: Request) {
         user: {
           select: { id: true, username: true, displayName: true, avatarUrl: true, equippedFrameValue: true },
         },
-        quest: { select: { id: true, title: true } },
+        quest: { select: { id: true, title: true, pillar: true, lobbyId: true, forUserId: true } },
       },
     }),
     prisma.userAchievement.findMany({
       where: {
         userId: { in: friendIds },
         claimed: true,
-        ...(cursorDate ? { unlockedAt: { lt: cursorDate } } : {}),
+        unlockedAt: range,
       },
       orderBy: { unlockedAt: "desc" },
       take: FETCH_BUFFER,
@@ -71,7 +74,9 @@ export async function GET(request: Request) {
         achievement: { select: { name: true, iconEmoji: true, rarity: true } },
       },
     }),
+    prisma.lobbyMember.findMany({ where: { userId: user.id }, select: { lobbyId: true } }),
   ]);
+  const myLobbies = new Set(memberships.map((m) => m.lobbyId));
 
   type FeedEvent =
     | {
@@ -79,7 +84,7 @@ export async function GET(request: Request) {
         id: string;
         at: string;
         user: typeof subs[number]["user"];
-        quest: { id: string; title: string } | null;
+        quest: { id: string; title: string; pillar: string | null; open: boolean } | null;
         mediaUrl: string;
         mediaType: string;
         xpAwarded: number;
@@ -99,7 +104,13 @@ export async function GET(request: Request) {
       id: `sub_${s.id}`,
       at: s.createdAt.toISOString(),
       user: s.user,
-      quest: s.quest,
+      quest: s.quest && {
+        id: s.quest.id,
+        title: s.quest.title,
+        pillar: s.quest.pillar,
+        // Quests of other groups and personal quests have no page this viewer may open
+        open: s.quest.forUserId ? s.quest.forUserId === user.id : !s.quest.lobbyId || myLobbies.has(s.quest.lobbyId),
+      },
       mediaUrl: s.mediaUrl,
       mediaType: s.mediaType,
       xpAwarded: s.xpAwarded,

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import confetti from "canvas-confetti";
+import { Coins, Zap } from "lucide-react";
 
 interface AchievementLike {
   id: string;
@@ -30,16 +31,16 @@ const rarityRing: Record<string, string> = {
 
 const rarityText: Record<string, string> = {
   COMMON: "text-white",
-  RARE: "text-neon-blue",
-  EPIC: "text-neon-violet",
-  LEGENDARY: "text-neon-gold",
+  RARE: "text-[#3DD9FF]",
+  EPIC: "text-[#B39BFF]",
+  LEGENDARY: "text-[#FFC83D]",
 };
 
 const rarityLabel: Record<string, string> = {
-  COMMON: "ACHIEVEMENT UNLOCKED",
-  RARE: "RARE UNLOCK",
-  EPIC: "EPIC UNLOCK",
-  LEGENDARY: "LEGENDARY UNLOCK",
+  COMMON: "Шинэ цол",
+  RARE: "Ховор цол",
+  EPIC: "Гоц цол",
+  LEGENDARY: "Домог цол",
 };
 
 export function AchievementCelebration({
@@ -151,9 +152,9 @@ export function AchievementCelebration({
               initial={{ y: -10, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ delay: 0.15 }}
-              className={`mb-4 text-xs font-mono font-bold tracking-[0.25em] ${rarityText[achievement.rarity] || "text-white"}`}
+              className={`mb-5 font-display text-lg font-bold ${rarityText[achievement.rarity] || "text-white"}`}
             >
-              ★ {rarityLabel[achievement.rarity] || "ACHIEVEMENT UNLOCKED"} ★
+              {rarityLabel[achievement.rarity] || "Шинэ цол"}
             </motion.div>
 
             <motion.div
@@ -185,7 +186,7 @@ export function AchievementCelebration({
               initial={{ y: 20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ delay: 0.4 }}
-              className="mt-2 text-sm text-white/70"
+              className="mt-2 text-[17px] text-white/85"
             >
               {achievement.description}
             </motion.p>
@@ -195,16 +196,16 @@ export function AchievementCelebration({
                 initial={{ y: 20, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={{ delay: 0.55 }}
-                className="mt-5 flex items-center justify-center gap-3"
+                className="mt-5 flex items-center justify-center gap-6"
               >
                 {achievement.xpReward > 0 && (
-                  <div className="px-4 py-2 rounded-full bg-volt/20 ring-1 ring-volt/50 text-volt font-mono font-bold text-sm">
-                    +{achievement.xpReward} XP
+                  <div className="inline-flex items-center gap-1.5 font-display text-xl font-bold text-[#C8FF3D]">
+                    <Zap size={21} fill="currentColor" aria-hidden="true" /> +{achievement.xpReward} XP
                   </div>
                 )}
                 {achievement.coinReward > 0 && (
-                  <div className="px-4 py-2 rounded-full bg-neon-gold/20 ring-1 ring-neon-gold/50 text-neon-gold font-mono font-bold text-sm">
-                    +{achievement.coinReward} 🪙
+                  <div className="inline-flex items-center gap-1.5 font-display text-xl font-bold text-[#FFC83D]">
+                    <Coins size={21} aria-hidden="true" /> +{achievement.coinReward}
                   </div>
                 )}
               </motion.div>
@@ -215,9 +216,9 @@ export function AchievementCelebration({
               animate={{ y: 0, opacity: 1 }}
               transition={{ delay: 0.8 }}
               onClick={onClose}
-              className="mt-8 px-6 py-2.5 rounded-full bg-white/10 hover:bg-white/20 ring-1 ring-white/20 text-white text-xs font-semibold tracking-wider transition-colors"
+              className="btn-game mt-8"
             >
-              ҮРГЭЛЖЛҮҮЛЭХ
+              Үргэлжлүүлэх
             </motion.button>
           </motion.div>
         </motion.div>

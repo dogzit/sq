@@ -51,11 +51,11 @@ export default function AvatarUpload({ avatarUrl, displayName = "?", size = 80, 
   const initials = displayName[0]?.toUpperCase() ?? "?";
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex flex-col items-center gap-2">
       <button
         type="button"
         onClick={() => !uploading && inputRef.current?.click()}
-        className="relative group focus:outline-none"
+        className="relative group rounded-full"
         style={{ width: size, height: size }}
         aria-label="Профайл зураг солих"
       >
@@ -65,7 +65,7 @@ export default function AvatarUpload({ avatarUrl, displayName = "?", size = 80, 
             className={`w-full h-full rounded-full overflow-hidden transition-all ${
               hasFrame(frameValue)
                 ? ""
-                : "ring-2 ring-cyan-500/40 ring-offset-2 ring-offset-gray-950 group-hover:ring-cyan-400/70 group-hover:shadow-[0_0_20px_rgba(0,255,255,0.25)]"
+                : "ring-4 ring-[#C8FF3D]"
             }`}
           >
             {src ? (
@@ -75,7 +75,7 @@ export default function AvatarUpload({ avatarUrl, displayName = "?", size = 80, 
                 className="w-full h-full object-cover"
               />
             ) : (
-              <div className="w-full h-full bg-gradient-to-br from-cyan-600/30 to-purple-600/30 flex items-center justify-center text-white font-bold"
+              <div className="w-full h-full bg-secondary flex items-center justify-center text-foreground font-display font-bold"
                 style={{ fontSize: size * 0.35 }}
               >
                 {initials}
@@ -89,7 +89,7 @@ export default function AvatarUpload({ avatarUrl, displayName = "?", size = 80, 
           uploading ? "opacity-100 bg-black/60" : "opacity-0 group-hover:opacity-100 bg-black/50"
         }`}>
           {uploading ? (
-            <svg className="w-6 h-6 text-cyan-400 animate-spin" viewBox="0 0 24 24" fill="none">
+            <svg className="w-6 h-6 text-[#C8FF3D] animate-spin" viewBox="0 0 24 24" fill="none">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3"/>
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 100 16v-4l-3 3 3 3v-4a8 8 0 01-8-8z"/>
             </svg>
@@ -106,7 +106,7 @@ export default function AvatarUpload({ avatarUrl, displayName = "?", size = 80, 
         type="button"
         onClick={() => !uploading && inputRef.current?.click()}
         disabled={uploading}
-        className="text-xs font-medium text-cyan-400 hover:text-cyan-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        className="-my-2 min-h-11 px-3 text-sm font-semibold text-white transition-colors [text-shadow:0_1px_6px_rgba(0,0,0,.8)] disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {uploading ? "Хуулж байна..." : "Зураг солих"}
       </button>

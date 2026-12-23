@@ -2,31 +2,51 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Camera, ChevronRight, CircleHelp, History, Images, LogOut, Medal, PencilLine, Play, Tent, Trophy, Users } from "lucide-react";
 import TopBar from "@/components/TopBar";
+import Sheet from "@/components/Sheet";
+import PlayerCard, { PillarMix } from "@/components/PlayerCard";
 import { SkeletonList } from "@/components/Skeleton";
-import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
 import { useUser, useSubmissions, useFriendships, useSuggestedUsers } from "@/lib/swr";
 import AvatarUpload from "@/components/AvatarUpload";
 import ProfileCompleteModal from "@/components/ProfileCompleteModal";
 import UserAvatar from "@/components/UserAvatar";
 import FriendButton, { type FriendshipState } from "@/components/FriendButton";
-import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { isPillar, type Pillar } from "@/lib/pillars";
 
+type Person = { id: string; username: string; displayName: string; avatarUrl: string | null; level: number };
 interface FriendshipRow {
   id: string;
   status: string;
-  requester: { id: string; username: string; displayName: string; avatarUrl: string | null; level: number };
-  addressee: { id: string; username: string; displayName: string; avatarUrl: string | null; level: number };
+  requester: Person;
+  addressee: Person;
 }
+type SuggestedUser = Person & { friendship: FriendshipState };
 
-interface SuggestedUser {
-  id: string;
-  username: string;
-  displayName: string;
-  avatarUrl: string | null;
-  level: number;
-  friendship: FriendshipState;
+const LINKS = [
+  { href: "/achievements", label: "Цол, шагнал", icon: Medal },
+  { href: "/leaderboard", label: "Чансаа", icon: Trophy },
+  { href: "/feed", label: "Найзуудын долоо хоног", icon: Users },
+  { href: "/albums", label: "Зургийн цомог", icon: Images },
+  { href: "/history", label: "Quest-ийн түүх", icon: History },
+  { href: "/safe-mode", label: "Амралтын горим", icon: Tent },
+  { href: "/help", label: "Тусламж", icon: CircleHelp },
+];
+
+function PersonRow({ person, action }: { person: Person; action?: React.ReactNode }) {
+  return (
+    <li className="flex items-center gap-3 border-b border-border py-2.5 last:border-0">
+      <Link href={`/users/${person.username}`} className="flex min-w-0 flex-1 items-center gap-3">
+        <UserAvatar user={person} size={42} linkToProfile={false} />
+        <span className="min-w-0">
+          <span className="block truncate font-semibold leading-tight">{person.displayName}</span>
+          <span className="block truncate text-[13px] text-muted-foreground">{person.level}-р түвшин</span>
+        </span>
+      </Link>
+      {action}
+    </li>
+  );
 }
 
 export default function ProfilePage() {
@@ -36,17 +56,16 @@ export default function ProfilePage() {
   const { friendships: accepted, mutate: mutateAccepted } = useFriendships("ACCEPTED");
   const { friendships: pending, mutate: mutatePending } = useFriendships("PENDING");
   const { users: suggested, mutate: mutateSuggested } = useSuggestedUsers();
-  const [tab, setTab] = useState<"stats" | "album" | "friends">("stats");
   const [showLogout, setShowLogout] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
 
-  const incomingRequests = (pending as FriendshipRow[]).filter(
-    (f) => f.addressee.id === user?.id
-  );
-
-  const friends = (accepted as FriendshipRow[]).map((f) =>
-    f.requester.id === user?.id ? f.addressee : f.requester
-  );
+  const incoming = (pending as FriendshipRow[]).filter((f) => f.addressee.id === user?.id);
+  const friends = (accepted as FriendshipRow[]).map((f) => (f.requester.id === user?.id ? f.addressee : f.requester));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const approved = submissions.filter((s: any) => s.vetoStatus === "APPROVED");
+  const mix: Record<Pillar, number> = { MOVE: 0, CREATE: 0, CONNECT: 0, KIND: 0, EXPLORE: 0 };
+  for (const s of approved) if (isPillar(s.quest?.pillar)) mix[s.quest.pillar as Pillar]++;
+  const unclaimed = user?.unclaimedAchievements ?? 0;
 
   function refreshFriendData() {
     mutateAccepted();
@@ -60,346 +79,150 @@ export default function ProfilePage() {
   }
 
   return (
-    <>
+    <div className="relative">
       <TopBar
-        showBack
+        overlay
         title="Профайл"
         rightAction={
-          <button
-            onClick={() => setShowLogout(true)}
-            className="text-xs px-3 py-1.5 rounded-full font-semibold bg-destructive/10 text-destructive"
-          >
-            Гарах
+          <button onClick={() => setShowEdit(true)} aria-label="Профайл засах" className="press flex h-11 w-11 items-center justify-center">
+            <PencilLine size={20} aria-hidden="true" />
           </button>
         }
       />
+      {isLoading || !user ? (
+        <div className="skeleton-shimmer h-[26rem]" />
+      ) : (
+        <PlayerCard
+          user={user}
+          avatar={
+            <AvatarUpload
+              avatarUrl={user.avatarUrl}
+              displayName={user.displayName}
+              size={112}
+              frameValue={user.equippedFrameValue}
+              onUpload={(url) =>
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                mutate((curr: any) => ({ ...curr, user: { ...curr?.user, avatarUrl: url } }), { revalidate: true })
+              }
+            />
+          }
+        />
+      )}
 
-      <AnimatedList className="max-w-sm mx-auto px-4 py-4 space-y-3">
-
-        {/* ── Unclaimed achievements reminder ── */}
-        {(user?.unclaimedAchievements ?? 0) > 0 && (
-          <AnimatedItem>
-            <Link
-              href="/achievements"
-              className="block game-card p-3.5 ring-1 ring-neon-gold/40 bg-gradient-to-r from-neon-gold/10 via-neon-orange/10 to-transparent relative overflow-hidden"
-            >
-              <div className="flex items-center gap-3">
-                <span className="text-2xl animate-wiggle">🎖️</span>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-bold text-foreground">
-                    {user!.unclaimedAchievements} шинэ achievement!
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    XP+ Coin шагналаа аваарай — товшоод нээ
-                  </div>
-                </div>
-                <span className="pill bg-neon-gold/25 text-neon-gold font-mono animate-sparkle-pop">
-                  Аваx →
-                </span>
-              </div>
-            </Link>
-          </AnimatedItem>
+      <div className="mx-auto max-w-xl space-y-10 px-4 pt-6">
+        {unclaimed > 0 && (
+          <Link href="/achievements" className="press flex items-center gap-3 rounded-2xl bg-neon-gold p-4 text-[#241800]">
+            <Medal size={30} className="animate-wiggle flex-shrink-0" aria-hidden="true" />
+            <span className="flex-1 font-bold leading-snug">{unclaimed} шагнал чамайг хүлээж байна</span>
+            <ChevronRight size={22} aria-hidden="true" />
+          </Link>
         )}
 
-        {/* ── 3:4 Profile Card ── */}
-        <AnimatedItem>
-          {isLoading ? (
-            <div className="aspect-[3/4] rounded-2xl bg-secondary animate-pulse" />
+        <section>
+          <h2 className="mb-4 font-display text-xl font-bold">Чи ямар тоглогч вэ?</h2>
+          {subLoading ? <div className="skeleton-shimmer h-40 rounded-2xl" /> : <PillarMix counts={mix} />}
+        </section>
+
+        <section>
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="font-display text-xl font-bold">Хийсэн зүйлс</h2>
+            {!subLoading && <span className="text-sm text-muted-foreground tnum">{approved.length} батлагдсан</span>}
+          </div>
+          {subLoading ? (
+            <SkeletonList count={2} />
+          ) : submissions.length === 0 ? (
+            <div className="rounded-2xl bg-secondary p-6 text-center">
+              <Camera size={32} strokeWidth={1.7} className="mx-auto text-muted-foreground" aria-hidden="true" />
+              <p className="mt-2 text-muted-foreground">Батлуулсан зураг бүр энд хадгалагдана.</p>
+              <Link href="/quests" className="btn-game mt-4">Эхний quest-ээ сонгох</Link>
+            </div>
           ) : (
-            <div className="aspect-[3/4] relative rounded-2xl overflow-hidden border border-border">
-              {/* Blurred avatar background */}
-              <div className="absolute inset-0">
-                {user?.avatarUrl ? (
-                  <img src={user.avatarUrl} alt="" className="w-full h-full object-cover scale-110 blur-2xl opacity-40" />
-                ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-volt/20 to-neon-blue/10" />
-                )}
-              </div>
-
-              {/* Edit button */}
-              <button
-                onClick={() => setShowEdit(true)}
-                className="absolute top-3 right-3 z-10 text-xs px-3 py-1.5 rounded-full bg-black/40 text-white backdrop-blur-sm border border-white/10 hover:bg-black/60 transition-all"
-              >
-                ✏️ Засах
-              </button>
-
-              {/* Content */}
-              <div className="absolute inset-0 flex flex-col items-center justify-end pb-6 px-4">
-                {/* Gradient fade */}
-                <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/80 to-transparent" />
-
-                <div className="relative z-10 flex flex-col items-center text-center gap-2 w-full">
-                  <AvatarUpload
-                    avatarUrl={user?.avatarUrl}
-                    displayName={user?.displayName}
-                    size={80}
-                    frameValue={user?.equippedFrameValue}
-                    onUpload={(url) =>
-                      mutate(
-                        (curr: any) => ({ ...curr, user: { ...curr?.user, avatarUrl: url } }),
-                        { revalidate: true }
-                      )
-                    }
-                  />
-                  <div>
-                    <h2 className="text-xl font-bold text-white leading-tight">{user?.displayName}</h2>
-                    <p className="text-sm text-white/60">@{user?.username}</p>
-                    {user?.bio && (
-                      <p className="mt-1.5 text-sm text-white/80 max-w-[220px] mx-auto leading-snug">{user.bio}</p>
-                    )}
-                  </div>
-
-                  {/* Stats row */}
-                  <div className="flex gap-4 mt-1">
-                    {[
-                      { val: user?.xp, label: "XP", color: "text-neon-gold" },
-                      { val: user?.level, label: "Level", color: "text-volt" },
-                      { val: user?.streak, label: "Streak", color: "text-neon-orange" },
-                    ].map(({ val, label, color }) => (
-                      <div key={label} className="text-center">
-                        <div className={`font-mono text-lg font-bold ${color}`}>{val}</div>
-                        <div className="text-[10px] text-white/50">{label}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </AnimatedItem>
-
-        {/* ── Quick links ── */}
-        <AnimatedItem>
-          <div className="grid grid-cols-2 gap-2">
-            {[
-              { href: "/feed", emoji: "📰", label: "Найзууд" },
-              { href: "/games", emoji: "🎮", label: "Games" },
-              { href: "/leaderboard", emoji: "🏆", label: "Leaderboard" },
-              { href: "/achievements", emoji: "🎖️", label: "Achievements" },
-              { href: "/history", emoji: "📜", label: "Quest түүх" },
-            { href: "/albums", emoji: "🖼️", label: "Albums" },
-              { href: "/trivia/mine", emoji: "🧠", label: "Миний Trivia" },
-              { href: "/safe-mode", emoji: "🏕️", label: "Camping Pass" },
-              { href: "/help", emoji: "❓", label: "Тусламж" },
-            ].map(({ href, emoji, label }) => {
-              const isAchievements = href === "/achievements";
-              const badgeCount = isAchievements ? (user?.unclaimedAchievements ?? 0) : 0;
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  className={`game-card p-3 flex items-center gap-2 relative ${badgeCount > 0 ? "ring-1 ring-neon-gold/40 bg-neon-gold/5" : ""}`}
-                >
-                  <span className={`text-lg ${badgeCount > 0 ? "animate-wiggle" : ""}`}>{emoji}</span>
-                  <span className="text-sm font-medium">{label}</span>
-                  {badgeCount > 0 && (
-                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-neon-red text-[10px] font-bold text-white flex items-center justify-center ring-2 ring-background">
-                      {badgeCount > 9 ? "9+" : badgeCount}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </div>
-        </AnimatedItem>
-
-        {/* ── Tabs ── */}
-        <AnimatedItem>
-          <div className="flex border-b border-border">
-            {(["stats", "album", "friends"] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={`flex-1 py-2.5 text-xs font-medium tracking-wide transition-all relative ${tab === t ? "text-volt border-b-2 border-volt" : "text-muted-foreground"
-                  }`}
-              >
-                {t === "stats" && "Stats"}
-                {t === "album" && `Album (${subLoading ? "…" : submissions.length})`}
-                {t === "friends" && (
-                  <>
-                    Найз ({friends.length})
-                    {incomingRequests.length > 0 && (
-                      <span className="absolute top-1.5 right-2 w-1.5 h-1.5 rounded-full bg-neon-orange" />
-                    )}
-                  </>
-                )}
-              </button>
-            ))}
-          </div>
-        </AnimatedItem>
-
-        <AnimatedItem>
-          {tab === "stats" && (
-            subLoading ? <SkeletonList count={2} /> : (
-              <div className="space-y-2">
-                <div className="game-card p-3 flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Quests Completed</span>
-                  <span className="font-mono font-bold text-volt">{submissions.filter((sub: any) => sub.vetoStatus === "APPROVED").length}</span>
-                </div>
-                <div className="game-card p-3 flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Total XP Earned</span>
-                  <span className="font-mono font-bold text-neon-gold">
-                    {submissions.reduce((s: number, sub: any) => s + sub.xpAwarded, 0)}
-                  </span>
-                </div>
-              </div>
-            )
-          )}
-
-          {tab === "album" && (
-            subLoading ? <SkeletonList count={2} /> : (
-              <div className="grid grid-cols-3 gap-1.5">
-                {submissions.map((sub: any) => (
-                  <div key={sub.id} className="aspect-square relative overflow-hidden rounded-xl border border-border">
+            <ul className="grid grid-cols-3 gap-1.5 overflow-hidden rounded-2xl">
+              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+              {submissions.slice(0, 9).map((sub: any) => (
+                <li key={sub.id}>
+                  <Link href={`/quests/${sub.questId}`} className="relative block aspect-square bg-secondary" aria-label={sub.quest?.title}>
                     {sub.mediaType === "VIDEO" ? (
-                      <video src={sub.mediaUrl} muted playsInline className="w-full h-full object-cover bg-black" />
+                      <>
+                        <video src={sub.mediaUrl} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                        <Play size={20} fill="#fff" className="absolute right-1.5 top-1.5 text-white drop-shadow" aria-hidden="true" />
+                      </>
                     ) : (
-                      <img src={sub.mediaUrl} alt={sub.caption || ""} className="w-full h-full object-cover" />
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={sub.mediaUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
                     )}
-                    {sub.mediaType === "VIDEO" && (
-                      <span className="absolute top-1 right-1 text-[9px] px-1 py-0.5 rounded bg-black/60 text-white">🎥</span>
-                    )}
-                    <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 p-1">
-                      <p className="text-[9px] text-white truncate">{sub.quest?.title}</p>
-                    </div>
-                  </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section>
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="font-display text-xl font-bold">
+              Найзууд <span className="text-muted-foreground tnum">{friends.length}</span>
+            </h2>
+            <Link href="/users" className="flex min-h-11 items-center text-sm font-semibold text-volt">Хүн хайх</Link>
+          </div>
+          {incoming.length > 0 && (
+            <ul className="mb-4 rounded-2xl bg-volt/12 px-4 py-1">
+              {incoming.map((f) => (
+                <PersonRow
+                  key={f.id}
+                  person={f.requester}
+                  action={<FriendButton userId={f.requester.id} friendship={{ id: f.id, status: "PENDING", direction: "incoming" }} onChange={refreshFriendData} />}
+                />
+              ))}
+            </ul>
+          )}
+          {friends.length === 0 ? (
+            <p className="text-muted-foreground">Найз хараахан алга. Boss-ыг ганцаараа ялах хэцүү шүү.</p>
+          ) : (
+            <ul>{friends.map((p) => <PersonRow key={p.id} person={p} />)}</ul>
+          )}
+          {suggested.length > 0 && (
+            <>
+              <h3 className="mb-1 mt-6 font-bold">Таньж магадгүй</h3>
+              <ul>
+                {(suggested as SuggestedUser[]).map((p) => (
+                  <PersonRow key={p.id} person={p} action={<FriendButton userId={p.id} friendship={p.friendship} onChange={refreshFriendData} />} />
                 ))}
-                {submissions.length === 0 && (
-                  <div className="col-span-3 text-center py-8 text-muted-foreground text-sm">
-                    Одоохондоо хоосон байна
-                  </div>
-                )}
-              </div>
-            )
+              </ul>
+            </>
           )}
+        </section>
 
-          {tab === "friends" && (
-            <div className="space-y-4">
-              {/* Incoming requests */}
-              {incomingRequests.length > 0 && (
-                <div className="space-y-1.5">
-                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground px-1">
-                    Шинэ хүсэлт ({incomingRequests.length})
-                  </div>
-                  {incomingRequests.map((f) => (
-                    <div key={f.id} className="game-card p-2.5 flex items-center gap-2.5">
-                      <Link
-                        href={`/users/${f.requester.username}`}
-                        className="flex items-center gap-2.5 flex-1 min-w-0"
-                      >
-                        <UserAvatar user={f.requester} size={36} linkToProfile={false} />
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm font-semibold truncate">{f.requester.displayName}</div>
-                          <div className="text-xs text-muted-foreground truncate">
-                            @{f.requester.username}
-                          </div>
-                        </div>
-                      </Link>
-                      <FriendButton
-                        userId={f.requester.id}
-                        friendship={{ id: f.id, status: "PENDING", direction: "incoming" }}
-                        onChange={refreshFriendData}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
+        <nav aria-label="Бусад хуудас">
+          <ul>
+            {LINKS.map(({ href, label, icon: Icon }) => (
+              <li key={href} className="border-b border-border">
+                <Link href={href} className="flex min-h-14 items-center gap-3.5 font-semibold">
+                  <Icon size={21} className="text-muted-foreground" aria-hidden="true" />
+                  <span className="flex-1">{label}</span>
+                  <ChevronRight size={19} className="text-muted-foreground" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+            <li>
+              <button onClick={() => setShowLogout(true)} className="flex min-h-14 w-full items-center gap-3.5 font-semibold text-neon-red">
+                <LogOut size={21} aria-hidden="true" /> Гарах
+              </button>
+            </li>
+          </ul>
+        </nav>
+      </div>
 
-              {/* Friends list */}
-              <div className="space-y-1.5">
-                <div className="text-[10px] uppercase tracking-wide text-muted-foreground px-1">
-                  Найзууд ({friends.length})
-                </div>
-                {friends.length === 0 ? (
-                  <div className="game-card p-6 text-center text-sm text-muted-foreground">
-                    Найз хараахан алга
-                  </div>
-                ) : (
-                  friends.map((u) => (
-                    <Link
-                      key={u.id}
-                      href={`/users/${u.username}`}
-                      className="game-card p-2.5 flex items-center gap-2.5 hover:border-volt/40 transition"
-                    >
-                      <UserAvatar user={u} size={36} linkToProfile={false} />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-semibold truncate">{u.displayName}</div>
-                        <div className="text-xs text-muted-foreground truncate">@{u.username}</div>
-                      </div>
-                      <span className="pill bg-volt/10 text-volt text-[10px]">
-                        Lvl {u.level}
-                      </span>
-                    </Link>
-                  ))
-                )}
-              </div>
-
-              {/* Suggestions */}
-              {suggested.length > 0 && (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between px-1">
-                    <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                      Санал болгох
-                    </div>
-                    <Link href="/users" className="text-[10px] text-volt hover:underline">
-                      Бүгд →
-                    </Link>
-                  </div>
-                  {(suggested as SuggestedUser[]).map((u) => (
-                    <div key={u.id} className="game-card p-2.5 flex items-center gap-2.5">
-                      <Link
-                        href={`/users/${u.username}`}
-                        className="flex items-center gap-2.5 flex-1 min-w-0"
-                      >
-                        <UserAvatar user={u} size={36} linkToProfile={false} />
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm font-semibold truncate">{u.displayName}</div>
-                          <div className="text-xs text-muted-foreground truncate">
-                            @{u.username} · Lvl {u.level}
-                          </div>
-                        </div>
-                      </Link>
-                      <FriendButton
-                        userId={u.id}
-                        friendship={u.friendship}
-                        onChange={refreshFriendData}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </AnimatedItem>
-      </AnimatedList>
-
-      {/* Logout modal */}
-      <AnimatePresence>
-        {showLogout && (
-          <motion.div
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm"
-            onClick={() => setShowLogout(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }}
-              className="game-card p-5 w-full max-w-xs text-center space-y-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="text-3xl">👋</div>
-              <h3 className="font-bold">Гарах уу?</h3>
-              <div className="flex gap-2">
-                <button onClick={() => setShowLogout(false)} className="btn-game-outline flex-1">Үгүй</button>
-                <button onClick={logout} className="flex-1 py-2.5 rounded-xl font-semibold text-sm bg-destructive text-white">Гарах</button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <Sheet open={showLogout} onClose={() => setShowLogout(false)} title="Бүртгэлээсээ гарах уу?">
+        <p className="text-muted-foreground">XP, coin, найзууд чинь хэвээр үлдэнэ. Дараа дахин нэвтрэхэд болно.</p>
+        <div className="mt-5 flex gap-3">
+          <button onClick={() => setShowLogout(false)} className="btn-game-outline flex-1">Үлдэх</button>
+          <button onClick={logout} className="btn-game btn-pink flex-1">Гарах</button>
+        </div>
+      </Sheet>
 
       {/* Edit profile modal — reuses ProfileCompleteModal in edit mode */}
       <ProfileCompleteModal mode="edit" open={showEdit} onClose={() => setShowEdit(false)} />
-    </>
+    </div>
   );
 }

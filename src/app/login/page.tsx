@@ -3,9 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { toast } from "sonner";
-import ThemeToggle from "@/components/ThemeToggle";
+import AuthScreen, { Field } from "@/components/auth/AuthScreen";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -47,80 +46,26 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center px-4 relative">
-      {/* ── Top right controls ── */}
-      <div className="absolute top-4 right-4 flex items-center gap-2">
-        <Link
-          href="/help"
-          className="text-xs font-medium text-muted-foreground hover:text-volt transition-colors bg-secondary px-3 py-1.5 rounded-full"
-        >
-          Тусламж
+    <AuthScreen
+      title="Буцаад ирсэн үү?"
+      lead="Boss чамайг хүлээж байна."
+      footer={
+        <>
+          Бүртгэлгүй юу?{" "}
+          <Link href="/register" className="inline-flex min-h-11 items-center font-bold text-[#C8FF3D]">Бүртгүүлэх</Link>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Field label="Имэйл" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" placeholder="ner@email.com" />
+        <Field label="Нууц үг" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+        <button type="submit" disabled={loading} className="btn-game w-full !py-4 text-base">
+          {loading ? "Нэвтэрч байна..." : "Нэвтрэх"}
+        </button>
+        <Link href="/forgot-password" className="flex min-h-11 items-center justify-center text-sm font-semibold text-[#C9C4DC]">
+          Нууц үгээ мартсан?
         </Link>
-        <ThemeToggle />
-      </div>
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-        className="w-full max-w-sm"
-      >
-        <div className="text-center mb-8">
-          <h1 className="font-display text-4xl font-bold tracking-tight text-foreground">
-            Side<span className="text-volt">Quest</span>
-          </h1>
-          <p className="text-muted-foreground text-sm mt-2">
-            Sign in to continue your adventure
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="game-card p-6 space-y-4">
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 focus:border-volt transition-all placeholder:text-muted-foreground/50"
-              placeholder="you@email.com"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 focus:border-volt transition-all placeholder:text-muted-foreground/50"
-              placeholder="Enter your password"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-game w-full text-center"
-          >
-            {loading ? "Signing in..." : "Sign in"}
-          </button>
-
-          <div className="text-right">
-            <Link href="/forgot-password" className="text-xs text-muted-foreground hover:text-volt transition-colors">
-              Нууц үгээ мартсан?
-            </Link>
-          </div>
-        </form>
-
-        <p className="text-center text-sm text-muted-foreground mt-5">
-          Don&apos;t have an account?{" "}
-          <Link href="/register" className="text-volt font-medium hover:underline">
-            Sign up
-          </Link>
-        </p>
-      </motion.div>
-    </div>
+      </form>
+    </AuthScreen>
   );
 }

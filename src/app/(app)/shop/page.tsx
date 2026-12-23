@@ -1,10 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Backpack, Check, Coins } from "lucide-react";
 import TopBar from "@/components/TopBar";
-import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
+import Sheet from "@/components/Sheet";
+import CityScene from "@/components/boss/CityScene";
+import CountUp from "@/components/CountUp";
 import { fetchJson, useUser } from "@/lib/swr";
 import { toast } from "sonner";
+import { buzz } from "@/lib/haptics";
 import UserAvatar from "@/components/UserAvatar";
 
 interface ShopItem {
@@ -25,27 +30,21 @@ interface Purchase {
   item: ShopItem;
 }
 
-const typeConfig: Record<string, { label: string; color: string; bg: string }> = {
-  TITLE: { label: "Title", color: "text-volt", bg: "bg-volt/10" },
-  BUFF: { label: "Buff", color: "text-neon-green", bg: "bg-neon-green/10" },
-  DEBUFF: { label: "Debuff", color: "text-neon-red", bg: "bg-neon-red/10" },
-  XP_BOOST: { label: "XP Boost", color: "text-neon-blue", bg: "bg-neon-blue/10" },
-  QUEST_REROLL: { label: "Reroll", color: "text-neon-orange", bg: "bg-neon-orange/10" },
-  AVATAR_FRAME: { label: "Frame", color: "text-neon-gold", bg: "bg-neon-gold/10" },
-};
+const isCosmetic = (i: ShopItem) => i.itemType === "TITLE" || i.itemType === "AVATAR_FRAME";
 
-const rarityConfig: Record<string, { label: string; border: string; glow: string }> = {
-  COMMON: { label: "", border: "border-border", glow: "" },
-  RARE: { label: "Rare", border: "border-neon-blue/40", glow: "" },
-  EPIC: { label: "Epic", border: "border-neon-violet/50", glow: "shadow-[0_0_12px_rgba(155,123,255,0.15)]" },
-  LEGENDARY: { label: "Legendary", border: "border-neon-gold/50", glow: "shadow-[0_0_16px_rgba(255,200,50,0.2)]" },
-};
+/** Shelves in the order a player looks at them. */
+const SHELVES: { title: string; hint: string; types: string[] }[] = [
+  { title: "Хүрээ", hint: "Дараад зүүж үз", types: ["AVATAR_FRAME"] },
+  { title: "Цол", hint: "Багийн чансаанд нэрийн чинь доор гарна", types: ["TITLE"] },
+  { title: "Хүч", hint: "Өөртөө эсвэл найздаа", types: ["XP_BOOST", "QUEST_REROLL", "BUFF"] },
+  { title: "Шоглоом", hint: "Найзынхаа өдрийг жаахан төвөгтэй болго", types: ["DEBUFF"] },
+];
 
-const rarityTextColor: Record<string, string> = {
-  COMMON: "text-muted-foreground",
-  RARE: "text-neon-blue",
-  EPIC: "text-neon-violet",
-  LEGENDARY: "text-neon-gold",
+const RARITY: Record<string, { mn: string; ring: string }> = {
+  COMMON: { mn: "Энгийн", ring: "border-transparent" },
+  RARE: { mn: "Ховор", ring: "border-neon-blue" },
+  EPIC: { mn: "Гоц", ring: "border-neon-violet" },
+  LEGENDARY: { mn: "Домог", ring: "border-neon-gold" },
 };
 
 export default function ShopPage() {
@@ -54,7 +53,7 @@ export default function ShopPage() {
   const [purchased, setPurchased] = useState<Purchase[]>([]);
   const [buying, setBuying] = useState<string | null>(null);
   const [tab, setTab] = useState<"shop" | "inventory">("shop");
-  const [filter, setFilter] = useState<string>("ALL");
+  const [picked, setPicked] = useState<ShopItem | null>(null);
 
   useEffect(() => {
     fetchJson("/api/shop")
@@ -78,7 +77,8 @@ export default function ShopPage() {
         toast.error(data.error || "Худалдаж авахад алдаа гарлаа");
         return;
       }
-      toast.success("Амжилттай худалдаж авлаа!");
+      buzz([20, 40, 30]);
+      toast.success(`${data.purchase.item.name} чинийх боллоо`);
       setPurchased((prev) => [...prev, data.purchase]);
       mutateUser();
     } catch {
@@ -97,10 +97,10 @@ export default function ShopPage() {
       });
       if (!res.ok) {
         const d = await res.json();
-        toast.error(d.error || "Title тавихад алдаа гарлаа");
+        toast.error(d.error || "Цол зүүхэд алдаа гарлаа");
         return;
       }
-      toast.success(purchaseId ? "Title амжилттай тавигдлаа!" : "Title тайлагдлаа");
+      toast.success(purchaseId ? "Цол зүүлээ" : "Цол тайллаа");
       mutateUser();
     } catch {
       toast.error("Сүлжээний алдаа гарлаа");
@@ -119,7 +119,7 @@ export default function ShopPage() {
         toast.error(data.error || "Зүүхэд алдаа гарлаа");
         return;
       }
-      toast.success(purchaseId ? "Frame зүүлээ!" : "Frame тайлагдлаа");
+      toast.success(purchaseId ? "Хүрээ зүүлээ" : "Хүрээ тайллаа");
       mutateUser();
     } catch {
       toast.error("Сүлжээний алдаа гарлаа");
@@ -138,7 +138,7 @@ export default function ShopPage() {
         toast.error(data.error || "Ашиглахад алдаа гарлаа");
         return;
       }
-      toast.success("Амжилттай ашиглагдлаа!");
+      toast.success("Ашиглалаа");
       setPurchased((prev) =>
         prev.map((p) => (p.id === purchaseId ? { ...p, used: true } : p))
       );
@@ -148,248 +148,174 @@ export default function ShopPage() {
   }
 
   const unusedItems = purchased.filter((p) => !p.used);
-  const itemTypes = ["ALL", ...new Set(items.map((i) => i.itemType))];
   const coins = user?.coins ?? 0;
+  const owned = (item: ShopItem) => isCosmetic(item) && purchased.some((p) => p.shopItemId === item.id);
+  const byPrice = [...items].sort((a, b) => a.price - b.price);
 
-  // Show items the user can act on first: affordable & not yet owned → can't
-  // afford yet → already owned. Within each bucket keep cheapest first so the
-  // next achievable goal is visible.
-  const sortedItems = [...items].sort((a, b) => {
-    const ownedA =
-      (a.itemType === "TITLE" || a.itemType === "AVATAR_FRAME") &&
-      purchased.some((p) => p.shopItemId === a.id);
-    const ownedB =
-      (b.itemType === "TITLE" || b.itemType === "AVATAR_FRAME") &&
-      purchased.some((p) => p.shopItemId === b.id);
-    const rankA = ownedA ? 2 : coins >= a.price ? 0 : 1;
-    const rankB = ownedB ? 2 : coins >= b.price ? 0 : 1;
-    if (rankA !== rankB) return rankA - rankB;
-    return a.price - b.price;
-  });
-
-  const filteredItems =
-    filter === "ALL" ? sortedItems : sortedItems.filter((i) => i.itemType === filter);
+  const frame = picked?.itemType === "AVATAR_FRAME" ? picked.value : user?.equippedFrameValue;
+  const title = picked?.itemType === "TITLE" ? picked.value : null;
+  const me = { displayName: user?.displayName ?? "?", avatarUrl: user?.avatarUrl ?? null };
 
   return (
-    <>
-      <TopBar title="Shop" showBack />
+    <div className="relative">
+      <TopBar
+        title="Дэлгүүр"
+        overlay
+        showBack
+        rightAction={
+          <span className="inline-flex items-center gap-1.5 rounded-xl bg-black/50 px-3 py-2 font-display text-[15px] font-bold text-[#FFC83D]">
+            <Coins size={18} aria-hidden="true" /> <CountUp value={coins} from={coins} />
+            <span className="sr-only">coin</span>
+          </span>
+        }
+      />
 
-      <AnimatedList className="px-4 py-4 space-y-4 max-w-2xl mx-auto pb-24">
-        {/* Coin Balance */}
-        <AnimatedItem>
-          <div className="game-card p-4 flex items-center justify-between">
-            <div>
-              <div className="text-xs text-muted-foreground">Таны Coin</div>
-              <div className="font-mono text-2xl font-bold text-neon-gold">{user?.coins ?? 0}</div>
-            </div>
-            <div className="text-3xl">🪙</div>
-          </div>
-        </AnimatedItem>
+      {/* Fitting room: whatever is picked below is worn here first */}
+      <CityScene className="flex h-72 flex-col items-center justify-end pb-7 text-center">
+        <motion.div key={frame ?? "none"} initial={{ scale: 0.82, rotate: -6 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 380, damping: 15 }}>
+          <UserAvatar user={me} size={118} linkToProfile={false} frameValue={frame} />
+        </motion.div>
+        <div className="mt-3 font-display text-xl font-extrabold leading-tight [text-shadow:0_2px_10px_rgba(0,0,0,.6)]">{me.displayName}</div>
+        <div className="h-6 text-[15px] font-bold text-[#C8FF3D] [text-shadow:0_1px_6px_rgba(0,0,0,.8)]">
+          <AnimatePresence mode="wait">
+            {title && (
+              <motion.span key={title} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="inline-block">
+                {title}
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </div>
+      </CityScene>
 
-        {/* Tabs */}
-        <AnimatedItem>
-          <div className="flex border-b border-border">
+      <div className={`mx-auto max-w-xl px-4 pt-4 ${picked ? "pb-40" : ""}`}>
+        <div className="flex gap-2" role="group" aria-label="Дэлгүүрийн хэсэг">
+          {([["shop", "Тавиур"], ["inventory", `Цүнх ${unusedItems.length}`]] as const).map(([id, label]) => (
             <button
-              onClick={() => setTab("shop")}
-              className={`flex-1 py-3 text-sm font-medium transition-all ${
-                tab === "shop" ? "text-volt border-b-2 border-volt" : "text-muted-foreground"
-              }`}
+              key={id}
+              onClick={() => {
+                setTab(id);
+                setPicked(null);
+              }}
+              aria-pressed={tab === id}
+              className={`press min-h-11 flex-1 rounded-xl px-4 font-semibold ${tab === id ? "bg-volt text-ink" : "bg-secondary text-secondary-foreground"}`}
             >
-              Дэлгүүр ({items.length})
+              {label}
             </button>
-            <button
-              onClick={() => setTab("inventory")}
-              className={`flex-1 py-3 text-sm font-medium transition-all ${
-                tab === "inventory" ? "text-volt border-b-2 border-volt" : "text-muted-foreground"
-              }`}
-            >
-              Inventory ({unusedItems.length})
-            </button>
-          </div>
-        </AnimatedItem>
+          ))}
+        </div>
 
-        {/* Shop Tab */}
-        {tab === "shop" && (
-          <>
-            {/* Type Filter */}
-            <AnimatedItem>
-              <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-                {itemTypes.map((type) => (
-                  <button
-                    key={type}
-                    onClick={() => setFilter(type)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
-                      filter === type
-                        ? "bg-volt text-ink"
-                        : "bg-secondary text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {type === "ALL" ? "All" : typeConfig[type]?.label || type}
-                  </button>
-                ))}
-              </div>
-            </AnimatedItem>
-
-            <AnimatedItem>
-              <div className="space-y-2">
-                {filteredItems.length === 0 ? (
-                  <div className="game-card p-8 text-center text-sm text-muted-foreground">
-                    Дэлгүүр хоосон байна
-                  </div>
-                ) : (
-                  filteredItems.map((item) => {
-                    const tc = typeConfig[item.itemType] || typeConfig.TITLE;
-                    const rc = rarityConfig[item.rarity] || rarityConfig.COMMON;
-                    const canAfford = (user?.coins ?? 0) >= item.price;
-                    const alreadyOwned = (item.itemType === "TITLE" || item.itemType === "AVATAR_FRAME")
-                      && purchased.some((p) => p.shopItemId === item.id);
-
-                    const isFramePreview = item.itemType === "AVATAR_FRAME";
-
+        {tab === "shop" &&
+          SHELVES.map((shelf) => {
+            const list = byPrice.filter((i) => shelf.types.includes(i.itemType));
+            if (list.length === 0) return null;
+            const frames = shelf.types[0] === "AVATAR_FRAME";
+            return (
+              <section key={shelf.title} className="mt-8">
+                <h2 className="font-display text-xl font-bold leading-tight">{shelf.title}</h2>
+                <p className="mb-3 text-sm text-muted-foreground">{shelf.hint}</p>
+                <ul className={frames ? "grid grid-cols-3 gap-2 sm:grid-cols-4" : "grid grid-cols-2 gap-2"}>
+                  {list.map((item) => {
+                    const on = picked?.id === item.id;
                     return (
-                      <div key={item.id} className={`game-card p-4 ${rc.border} ${rc.glow}`}>
-                        <div className="flex items-start gap-3">
-                          {isFramePreview ? (
-                            <div className="flex-shrink-0">
-                              <UserAvatar
-                                user={{
-                                  displayName: user?.displayName ?? "?",
-                                  avatarUrl: user?.avatarUrl ?? null,
-                                }}
-                                size={52}
-                                linkToProfile={false}
-                                frameValue={item.value}
-                              />
-                            </div>
+                      <li key={item.id}>
+                        <button
+                          onClick={() => {
+                            buzz(10);
+                            setPicked(on ? null : item);
+                          }}
+                          aria-pressed={on}
+                          className={`press flex h-full w-full rounded-2xl border-2 bg-secondary p-3 ${on ? "border-volt" : (RARITY[item.rarity] ?? RARITY.COMMON).ring} ${item.rarity === "LEGENDARY" ? "foil" : ""} ${frames ? "flex-col items-center gap-2 text-center" : "flex-col items-start gap-1.5 text-left"}`}
+                        >
+                          {frames ? (
+                            <UserAvatar user={me} size={58} linkToProfile={false} frameValue={item.value} />
                           ) : (
-                            <div className="text-3xl flex-shrink-0">{item.iconEmoji}</div>
+                            <span className="text-2xl leading-none" aria-hidden="true">{item.iconEmoji}</span>
                           )}
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-1 flex-wrap">
-                              <h3 className="text-sm font-semibold">{item.name}</h3>
-                              <span className={`pill ${tc.bg} ${tc.color}`}>{tc.label}</span>
-                              {item.rarity !== "COMMON" && (
-                                <span className={`text-[10px] font-bold ${rarityTextColor[item.rarity]}`}>
-                                  {rc.label}
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs text-muted-foreground mb-3">{item.description}</p>
-                            <div className="flex items-center justify-between">
-                              <span className="pill bg-neon-gold/10 text-neon-gold font-mono">
-                                🪙 {item.price}
-                              </span>
-                              {alreadyOwned ? (
-                                <span className="text-xs text-neon-green font-medium">Авсан</span>
-                              ) : (
-                                <button
-                                  onClick={() => handleBuy(item.id)}
-                                  disabled={!canAfford || buying === item.id}
-                                  className={`text-xs py-2 px-4 rounded-xl font-semibold transition-colors ${
-                                    canAfford
-                                      ? "bg-volt text-ink hover:bg-volt/80"
-                                      : "bg-secondary text-muted-foreground cursor-not-allowed"
-                                  }`}
-                                >
-                                  {buying === item.id ? "..." : canAfford ? "Худалдаж авах" : "Coin хүрэхгүй"}
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
+                          <span className="line-clamp-2 text-[13px] font-semibold leading-tight">{item.name}</span>
+                          <span className={`mt-auto inline-flex items-center gap-1 text-[13px] font-bold ${owned(item) ? "text-volt" : coins >= item.price ? "text-neon-gold" : "text-muted-foreground"}`}>
+                            {owned(item) ? <><Check size={15} strokeWidth={3} aria-hidden="true" /> Чинийх</> : <><Coins size={15} aria-hidden="true" /> <span className="tnum">{item.price}</span></>}
+                          </span>
+                        </button>
+                      </li>
                     );
-                  })
-                )}
-              </div>
-            </AnimatedItem>
-          </>
-        )}
+                  })}
+                </ul>
+              </section>
+            );
+          })}
 
-        {/* Inventory Tab */}
-        {tab === "inventory" && (
-          <AnimatedItem>
-            <div className="space-y-2">
-              {unusedItems.length === 0 ? (
-                <div className="game-card p-8 text-center">
-                  <div className="text-3xl mb-2">🎒</div>
-                  <div className="text-sm text-muted-foreground">Inventory хоосон</div>
+        {tab === "inventory" &&
+          (unusedItems.length === 0 ? (
+            <div className="py-14 text-center">
+              <Backpack size={42} strokeWidth={1.6} className="mx-auto text-muted-foreground" aria-hidden="true" />
+              <p className="mt-3 text-muted-foreground">Цүнх хоосон байна. Quest хийж coin цуглуулаад тавиураас сонго.</p>
+            </div>
+          ) : (
+            <ul className="mt-4">
+              {unusedItems.map((p) => {
+                const type = p.item.itemType;
+                const worn = user?.equippedFrameValue === p.item.value;
+                return (
+                  <li key={p.id} className="flex items-center gap-3.5 border-b border-border py-3.5 last:border-0">
+                    {type === "AVATAR_FRAME" ? (
+                      <UserAvatar user={me} size={48} linkToProfile={false} frameValue={p.item.value} />
+                    ) : (
+                      <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-secondary text-2xl" aria-hidden="true">{p.item.iconEmoji}</span>
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold leading-tight">{p.item.name}</span>
+                      <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{p.item.description}</span>
+                    </span>
+                    {type === "TITLE" ? (
+                      <EquipTitleButton purchase={p} onEquip={handleEquipTitle} />
+                    ) : type === "AVATAR_FRAME" ? (
+                      <button onClick={() => handleEquipFrame(worn ? null : p.id)} className={ACTION}>{worn ? "Тайлах" : "Зүүх"}</button>
+                    ) : type === "XP_BOOST" ? (
+                      <button onClick={() => user && handleUseItem(p.id, user.id)} className={ACTION}>Асаах</button>
+                    ) : type === "QUEST_REROLL" ? (
+                      <span className="max-w-20 text-right text-[13px] leading-snug text-muted-foreground">Quest дотроос ашиглана</span>
+                    ) : (
+                      <UseItemButton purchase={p} onUse={handleUseItem} />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ))}
+      </div>
+
+      <AnimatePresence>
+        {picked && tab === "shop" && (
+          <motion.div
+            initial={{ y: 140 }}
+            animate={{ y: 0 }}
+            exit={{ y: 140 }}
+            transition={{ type: "spring", stiffness: 420, damping: 36 }}
+            className="fixed inset-x-0 bottom-[calc(4.1rem+env(safe-area-inset-bottom))] z-[60] border-t border-border bg-card px-4 py-3.5"
+          >
+            <div className="mx-auto flex max-w-xl items-center gap-4">
+              <div className="min-w-0 flex-1">
+                <div className="font-bold leading-tight">
+                  {picked.name} <span className="font-medium text-muted-foreground">{(RARITY[picked.rarity] ?? RARITY.COMMON).mn}</span>
                 </div>
+                <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">{picked.description}</p>
+              </div>
+              {owned(picked) ? (
+                <button onClick={() => { setTab("inventory"); setPicked(null); }} className="btn-game-outline flex-shrink-0">Цүнхнээс</button>
               ) : (
-                unusedItems.map((p) => {
-                  const tc = typeConfig[p.item.itemType] || typeConfig.TITLE;
-                  const isTitle = p.item.itemType === "TITLE";
-                  const isFrame = p.item.itemType === "AVATAR_FRAME";
-                  const isSelfBuff = p.item.itemType === "XP_BOOST";
-                  const isReroll = p.item.itemType === "QUEST_REROLL";
-
-                  return (
-                    <div key={p.id} className="game-card p-4">
-                      <div className="flex items-center gap-3">
-                        {isFrame ? (
-                          <div className="flex-shrink-0">
-                            <UserAvatar
-                              user={{
-                                displayName: user?.displayName ?? "?",
-                                avatarUrl: user?.avatarUrl ?? null,
-                              }}
-                              size={44}
-                              linkToProfile={false}
-                              frameValue={p.item.value}
-                            />
-                          </div>
-                        ) : (
-                          <div className="text-2xl flex-shrink-0">{p.item.iconEmoji}</div>
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-semibold">{p.item.name}</span>
-                            <span className={`pill ${tc.bg} ${tc.color}`}>{tc.label}</span>
-                          </div>
-                          <p className="text-xs text-muted-foreground">{p.item.description}</p>
-                        </div>
-                        {isTitle ? (
-                          <EquipTitleButton purchase={p} onEquip={handleEquipTitle} />
-                        ) : isFrame ? (
-                          (() => {
-                            const isEquipped = user?.equippedFrameValue === p.item.value;
-                            return (
-                              <button
-                                onClick={() => handleEquipFrame(isEquipped ? null : p.id)}
-                                className={`text-xs py-2 px-3 rounded-xl font-semibold transition-colors ${
-                                  isEquipped
-                                    ? "bg-neon-green/15 text-neon-green hover:bg-neon-green/25"
-                                    : "bg-neon-gold/10 text-neon-gold hover:bg-neon-gold/20"
-                                }`}
-                              >
-                                {isEquipped ? "Тайлах" : "Зүүх"}
-                              </button>
-                            );
-                          })()
-                        ) : isSelfBuff ? (
-                          <button
-                            onClick={() => user && handleUseItem(p.id, user.id)}
-                            className="text-xs py-2 px-3 rounded-xl bg-neon-blue/10 text-neon-blue font-semibold hover:bg-neon-blue/20 transition-colors"
-                          >
-                            Идэвхжүүлэх
-                          </button>
-                        ) : isReroll ? (
-                          <span className="text-xs text-muted-foreground">Quest-д ашиглана</span>
-                        ) : (
-                          <UseItemButton purchase={p} onUse={handleUseItem} />
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
+                <button onClick={() => handleBuy(picked.id)} disabled={coins < picked.price || buying === picked.id} className="btn-game btn-gold flex-shrink-0">
+                  {coins < picked.price ? `${picked.price - coins} дутуу` : `${picked.price} coin`}
+                </button>
               )}
             </div>
-          </AnimatedItem>
+          </motion.div>
         )}
-      </AnimatedList>
-    </>
+      </AnimatePresence>
+    </div>
   );
 }
+
+const ACTION = "press min-h-11 flex-shrink-0 rounded-xl bg-secondary px-4 text-sm font-bold";
 
 // Component to pick a lobby to equip a title in
 function EquipTitleButton({
@@ -413,64 +339,41 @@ function EquipTitleButton({
       });
   }
 
-  if (!open) {
-    return (
-      <button
-        onClick={handleOpen}
-        className="text-xs py-2 px-3 rounded-xl bg-volt/10 text-volt font-semibold hover:bg-volt/20 transition-colors"
-      >
-        Зүүх
-      </button>
-    );
-  }
-
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
-      onClick={() => setOpen(false)}
-    >
-      <div className="game-card p-5 w-full max-w-sm space-y-3 max-h-[70vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <h3 className="font-display text-sm font-bold">
-          {purchase.item.iconEmoji} {purchase.item.name} — Аль lobby-д?
-        </h3>
+    <>
+      <button onClick={handleOpen} className={ACTION}>Зүүх</button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={`${purchase.item.name}: аль багт зүүх вэ?`}>
         {!lobbies ? (
-          <div className="text-sm text-muted-foreground text-center py-4">Loading...</div>
+          <div className="skeleton-shimmer h-24 rounded-2xl" />
         ) : lobbies.length === 0 ? (
-          <div className="text-sm text-muted-foreground text-center py-4">
-            Та эхлээд lobby-д нэгдэх хэрэгтэй
-          </div>
+          <p className="text-muted-foreground">Эхлээд багт нэгдэх хэрэгтэй.</p>
         ) : (
-          <div className="space-y-1.5">
+          <ul className="space-y-2">
+            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
             {lobbies.map((l: any) => {
               const current: string | null =
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 l.members?.find((m: any) => m.userId === user?.id)?.customTitle ?? null;
               const isOn = current === purchase.item.value;
               return (
-              <button
-                key={l.id}
-                onClick={() => { onEquip(isOn ? null : purchase.id, l.id); setOpen(false); }}
-                className="w-full game-card p-3 flex items-center gap-3 hover:ring-1 hover:ring-volt/40 transition-all"
-              >
-                <div className="w-8 h-8 rounded-full bg-volt/15 flex items-center justify-center text-xs font-bold text-volt">
-                  {l.name?.[0] || "?"}
-                </div>
-                <div className="text-left">
-                  <div className="text-sm font-medium">{l.name}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {current ? `Одоо: ${current}` : "Title зүүгээгүй"}
-                  </div>
-                </div>
-                <span className={`ml-auto text-xs font-semibold ${isOn ? "text-neon-green" : "text-volt"}`}>
-                  {isOn ? "Тайлах" : "Зүүх"}
-                </span>
-              </button>
+                <li key={l.id}>
+                  <button
+                    onClick={() => { onEquip(isOn ? null : purchase.id, l.id); setOpen(false); }}
+                    className="press flex min-h-14 w-full items-center gap-3 rounded-2xl bg-secondary px-4 py-2.5 text-left"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{l.name}</span>
+                      <span className="block truncate text-[13px] text-muted-foreground">{current ? `Одоо: ${current}` : "Цолгүй"}</span>
+                    </span>
+                    <span className="text-sm font-bold text-volt">{isOn ? "Тайлах" : "Зүүх"}</span>
+                  </button>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
-        <button onClick={() => setOpen(false)} className="btn-game-outline w-full text-sm">Цуцлах</button>
-      </div>
-    </div>
+      </Sheet>
+    </>
   );
 }
 
@@ -501,54 +404,34 @@ function UseItemButton({ purchase, onUse }: { purchase: Purchase; onUse: (id: st
     }
   }
 
-  if (!open) {
-    return (
-      <button
-        onClick={handleOpen}
-        className={`text-xs py-2 px-3 rounded-xl font-semibold transition-colors ${
-          purchase.item.itemType === "BUFF"
-            ? "bg-neon-green/10 text-neon-green hover:bg-neon-green/20"
-            : "bg-neon-red/10 text-neon-red hover:bg-neon-red/20"
-        }`}
-      >
-        Ашиглах
-      </button>
-    );
-  }
-
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4" onClick={() => setOpen(false)}>
-      <div className="game-card p-5 w-full max-w-sm space-y-3 max-h-[70vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <h3 className="font-display text-sm font-bold">
-          {purchase.item.iconEmoji} {purchase.item.name} — Хэн дээр?
-        </h3>
+    <>
+      <button onClick={handleOpen} className={ACTION}>Ашиглах</button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={`${purchase.item.name}: хэн дээр?`}>
         {!members ? (
-          <div className="text-sm text-muted-foreground text-center py-4">Loading...</div>
+          <div className="skeleton-shimmer h-24 rounded-2xl" />
         ) : members.length === 0 ? (
-          <div className="text-sm text-muted-foreground text-center py-4">
-            Найз эсвэл lobby-ийн гишүүн алга
-          </div>
+          <p className="text-muted-foreground">Найз эсвэл багийн гишүүн хараахан алга.</p>
         ) : (
-          <div className="space-y-1.5">
+          <ul className="space-y-2">
+            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
             {members.map((m: any) => (
-              <button
-                key={m.id}
-                onClick={() => { onUse(purchase.id, m.id); setOpen(false); }}
-                className="w-full game-card p-3 flex items-center gap-3 hover:ring-1 hover:ring-volt/40 transition-all"
-              >
-                <div className="w-8 h-8 rounded-full bg-volt/15 flex items-center justify-center text-xs font-bold text-volt">
-                  {m.displayName?.[0] || "?"}
-                </div>
-                <div className="text-left">
-                  <div className="text-sm font-medium">{m.displayName}</div>
-                  <div className="text-xs text-muted-foreground">@{m.username}</div>
-                </div>
-              </button>
+              <li key={m.id}>
+                <button
+                  onClick={() => { onUse(purchase.id, m.id); setOpen(false); }}
+                  className="press flex min-h-14 w-full items-center gap-3 rounded-2xl bg-secondary px-3 py-2 text-left"
+                >
+                  <UserAvatar user={m} size={40} linkToProfile={false} />
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold leading-tight">{m.displayName}</span>
+                    <span className="block truncate text-[13px] text-muted-foreground">@{m.username}</span>
+                  </span>
+                </button>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-        <button onClick={() => setOpen(false)} className="btn-game-outline w-full text-sm">Цуцлах</button>
-      </div>
-    </div>
+      </Sheet>
+    </>
   );
 }

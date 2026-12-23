@@ -38,8 +38,8 @@ export default function FriendButton({
 
   const baseClass =
     size === "sm"
-      ? "text-[11px] px-3 py-1.5 rounded-full font-semibold transition disabled:opacity-50 whitespace-nowrap"
-      : "text-sm px-4 py-2 rounded-xl font-semibold transition disabled:opacity-50 whitespace-nowrap";
+      ? "press text-[13px] min-h-11 px-3.5 rounded-xl font-semibold transition disabled:opacity-50 whitespace-nowrap"
+      : "press text-[15px] min-h-12 px-5 rounded-xl font-bold transition disabled:opacity-50 whitespace-nowrap";
 
   async function sendRequest(e: React.MouseEvent) {
     wrap(e);
@@ -120,7 +120,7 @@ export default function FriendButton({
         disabled={busy}
         className={`${baseClass} bg-volt text-ink hover:bg-volt/80`}
       >
-        + Найз
+        Найз болох
       </button>
     );
   }
@@ -143,7 +143,7 @@ export default function FriendButton({
         <button
           onClick={(e) => respond(e, "ACCEPT")}
           disabled={busy}
-          className={`${baseClass} bg-neon-green text-white hover:bg-neon-green/80`}
+          className={`${baseClass} bg-volt text-ink hover:bg-volt/80`}
         >
           Зөвшөөр
         </button>
@@ -152,7 +152,7 @@ export default function FriendButton({
           disabled={busy}
           className={`${baseClass} bg-secondary text-muted-foreground hover:bg-secondary/80`}
         >
-          ✕
+          Үгүй
         </button>
       </div>
     );
@@ -163,9 +163,9 @@ export default function FriendButton({
       <button
         onClick={remove}
         disabled={busy}
-        className={`${baseClass} bg-neon-green/15 text-neon-green hover:bg-destructive/15 hover:text-destructive`}
+        className={`${baseClass} bg-secondary text-foreground`}
       >
-        ✓ Найз
+        Найз
       </button>
     );
   }
@@ -177,7 +177,7 @@ export default function FriendButton({
       disabled={busy}
       className={`${baseClass} bg-volt text-ink hover:bg-volt/80`}
     >
-      + Найз
+      Найз болох
     </button>
   );
 }

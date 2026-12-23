@@ -2,47 +2,108 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { motion } from "framer-motion";
+import { Crown, Flame, UserPlus } from "lucide-react";
 import TopBar from "@/components/TopBar";
+import CountUp from "@/components/CountUp";
 import { SkeletonList } from "@/components/Skeleton";
-import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
 import UserAvatar from "@/components/UserAvatar";
-import { useLeaderboard, useLobbies } from "@/lib/swr";
+import { useLeaderboard, useLobbies, useUser } from "@/lib/swr";
 
-const rankEmoji = ["🥇", "🥈", "🥉"];
+type Entry = {
+  id: string;
+  rank: number;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  equippedFrameValue: string | null;
+  xp: number;
+  xpInLobby?: number;
+  level: number;
+  streak: number;
+  customTitle?: string | null;
+};
+
+const xpOf = (e: Entry) => e.xpInLobby ?? e.xp;
+
+const STEP: Record<number, { h: number; cls: string; delay: number }> = {
+  1: { h: 148, cls: "bg-neon-gold text-[#241800]", delay: 0.32 },
+  2: { h: 104, cls: "bg-neon-blue text-[#00202A]", delay: 0.16 },
+  3: { h: 76, cls: "bg-neon-pink text-[#22000E]", delay: 0 },
+};
+
+function Podium({ top, meId }: { top: Entry[]; meId?: string }) {
+  const order = [top[1], top[0], top[2]].filter(Boolean);
+  return (
+    <ol className="flex items-end justify-center gap-2 pt-8" aria-label="Эхний гурав">
+      {order.map((e) => {
+        const s = STEP[e.rank];
+        return (
+          <li key={e.id} className="w-[31%] max-w-[9rem]">
+            <Link href={`/users/${e.username}`} className="press block text-center">
+              <motion.div
+                initial={{ opacity: 0, y: -26 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ type: "spring", stiffness: 320, damping: 17, delay: s.delay + 0.22 }}
+              >
+                {e.rank === 1 && <Crown size={30} className="mx-auto mb-1 text-neon-gold" fill="currentColor" aria-hidden="true" />}
+                <div className="flex justify-center">
+                  <UserAvatar user={e} size={e.rank === 1 ? 76 : 60} linkToProfile={false} />
+                </div>
+                <div className="mt-2 truncate text-[15px] font-bold leading-tight">{e.id === meId ? "Чи" : e.displayName}</div>
+                {e.customTitle && <div className="truncate text-xs font-semibold text-muted-foreground">{e.customTitle}</div>}
+              </motion.div>
+              <motion.div
+                initial={{ scaleY: 0 }}
+                animate={{ scaleY: 1 }}
+                transition={{ type: "spring", stiffness: 210, damping: 20, delay: s.delay }}
+                style={{ height: s.h, originY: 1 }}
+                className={`mt-2.5 flex flex-col items-center justify-start rounded-t-2xl pt-3 ${s.cls}`}
+              >
+                <span className="font-display text-4xl font-black leading-none">{e.rank}</span>
+                <span className="mt-1.5 font-display text-[15px] font-bold tnum">
+                  <CountUp value={xpOf(e)} />
+                </span>
+              </motion.div>
+            </Link>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 export default function LeaderboardPage() {
   const [lobbyId, setLobbyId] = useState("");
+  const { user } = useUser();
   const { lobbies } = useLobbies();
   const { leaderboard, isLoading, isError } = useLeaderboard(lobbyId || undefined);
+  const list = leaderboard as Entry[];
+
+  const mine = list.findIndex((e) => e.id === user?.id);
+  const above = mine > 0 ? list[mine - 1] : null;
 
   return (
     <>
       <TopBar
-        title="Leaderboard"
+        title="Чансаа"
         showBack
         rightAction={
-          <Link
-            href="/users"
-            className="text-xs px-3 py-1.5 rounded-full font-semibold bg-volt/10 text-volt"
-          >
-            Хүмүүс
+          <Link href="/users" aria-label="Хүн хайх" className="press flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground">
+            <UserPlus size={20} aria-hidden="true" />
           </Link>
         }
       />
 
-      <div className="px-4 py-4 space-y-2 max-w-2xl mx-auto">
+      <div className="mx-auto max-w-xl px-4 py-4">
         {lobbies.length > 0 && (
-          <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
-            {[{ id: "", name: "🌍 Бүгд" }, ...lobbies].map((l: { id: string; name: string }) => (
+          <div className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+            {[{ id: "", name: "Бүгд" }, ...lobbies].map((l: { id: string; name: string }) => (
               <button
                 key={l.id}
                 onClick={() => setLobbyId(l.id)}
                 aria-pressed={lobbyId === l.id}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
-                  lobbyId === l.id
-                    ? "bg-volt text-ink"
-                    : "bg-secondary text-muted-foreground hover:text-foreground"
-                }`}
+                className={`press min-h-11 whitespace-nowrap rounded-xl px-4 text-sm font-semibold ${lobbyId === l.id ? "bg-volt text-ink" : "bg-secondary text-secondary-foreground"}`}
               >
                 {l.name}
               </button>
@@ -51,46 +112,49 @@ export default function LeaderboardPage() {
         )}
 
         {isLoading ? (
-          <SkeletonList count={5} />
+          <div className="mt-6"><SkeletonList count={5} /></div>
         ) : isError ? (
-          <div className="game-card p-8 text-center text-sm text-muted-foreground">
-            Уншиж чадсангүй. Дахин оролдоно уу.
-          </div>
+          <p className="py-16 text-center text-muted-foreground">Уншиж чадсангүй. Дахин оролдоно уу.</p>
         ) : (
-          <AnimatedList className="space-y-2">
-            {leaderboard.map((entry: any) => (
-              <AnimatedItem key={entry.id}>
-                <Link
-                  href={`/users/${entry.username}`}
-                  className={`game-card p-3.5 flex items-center gap-3 hover:border-volt/40 transition-all ${entry.rank <= 3 ? "ring-1 ring-volt/20" : ""}`}
-                >
-                  <div className="w-8 text-center text-lg font-bold flex-shrink-0">
-                    {entry.rank <= 3 ? rankEmoji[entry.rank - 1] : (
-                      <span className="text-muted-foreground text-sm font-mono">#{entry.rank}</span>
-                    )}
-                  </div>
-                  <UserAvatar user={entry} size={40} linkToProfile={false} />
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-semibold truncate">{entry.displayName}</div>
-                    {entry.customTitle && (
-                      <div className="text-[11px] font-semibold text-volt truncate">
-                        {entry.customTitle}
-                      </div>
-                    )}
-                    <div className="text-xs text-muted-foreground">
-                      @{entry.username} · Lvl {entry.level} · {entry.streak} streak
-                    </div>
-                  </div>
-                  <div className="text-right flex-shrink-0">
-                    <div className="font-mono text-base font-bold text-neon-gold text-glow-gold">
-                      {entry.xpInLobby ?? entry.xp}
-                    </div>
-                    <div className="text-[10px] text-muted-foreground">XP</div>
-                  </div>
-                </Link>
-              </AnimatedItem>
-            ))}
-          </AnimatedList>
+          <div key={lobbyId}>
+            <Podium top={list.slice(0, 3)} meId={user?.id} />
+            <div className="border-t-4 border-secondary" />
+
+            {above && (
+              <p className="mt-4 rounded-xl bg-volt/12 px-4 py-3 text-[15px]">
+                <span className="font-bold">{above.displayName}</span>-г гүйцэхэд{" "}
+                <span className="font-display font-bold text-volt tnum">{xpOf(above) - xpOf(list[mine]) + 1} XP</span> дутуу байна.
+              </p>
+            )}
+
+            <ol start={4} className="mt-2">
+              {list.slice(3).map((e) => (
+                <li key={e.id} className="border-b border-border last:border-0">
+                  <Link
+                    href={`/users/${e.username}`}
+                    aria-current={e.id === user?.id ? "true" : undefined}
+                    className={`flex items-center gap-3 py-3 ${e.id === user?.id ? "-mx-3 rounded-xl bg-secondary px-3" : ""}`}
+                  >
+                    <span className="w-7 flex-shrink-0 text-center font-display text-[15px] font-bold text-muted-foreground tnum">{e.rank}</span>
+                    <UserAvatar user={e} size={42} linkToProfile={false} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold leading-tight">{e.displayName}</span>
+                      <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
+                        <span className="truncate">{e.customTitle ?? `${e.level}-р түвшин`}</span>
+                        {e.streak > 0 && (
+                          <span className="inline-flex items-center gap-0.5 text-neon-orange">
+                            <Flame size={13} fill="currentColor" aria-hidden="true" /> <span className="tnum">{e.streak}</span>
+                            <span className="sr-only"> өдөр дараалсан</span>
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    <span className="font-display text-base font-bold tnum">{xpOf(e).toLocaleString("en-US")}</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </div>
         )}
       </div>
     </>

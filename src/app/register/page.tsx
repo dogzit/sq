@@ -3,9 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { toast } from "sonner";
-import ThemeToggle from "@/components/ThemeToggle";
+import AuthScreen, { Field } from "@/components/auth/AuthScreen";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -49,66 +48,26 @@ export default function RegisterPage() {
     }
   }
 
-  const fields = [
-    { id: "email", label: "Email", type: "email", placeholder: "you@email.com" },
-    { id: "username", label: "Username", type: "text", placeholder: "your_username" },
-    { id: "displayName", label: "Display Name", type: "text", placeholder: "Your Name" },
-    { id: "password", label: "Password", type: "password", placeholder: "Min 6 characters" },
-  ];
-
   return (
-    <div className="flex min-h-dvh items-center justify-center px-4 py-8 relative">
-      <div className="absolute top-4 right-4">
-        <ThemeToggle />
-      </div>
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-        className="w-full max-w-sm"
-      >
-        <div className="text-center mb-8">
-          <h1 className="font-display text-4xl font-bold tracking-tight text-foreground">
-            Side<span className="text-volt">Quest</span>
-          </h1>
-          <p className="text-muted-foreground text-sm mt-2">
-            Create your account to start questing
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="game-card p-6 space-y-4">
-          {fields.map((f) => (
-            <div key={f.id} className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">{f.label}</label>
-              <input
-                type={f.type}
-                value={form[f.id as keyof typeof form]}
-                onChange={(e) => update(f.id, e.target.value)}
-                required
-                minLength={f.id === "password" ? 6 : undefined}
-                className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 focus:border-volt transition-all placeholder:text-muted-foreground/50"
-                placeholder={f.placeholder}
-              />
-            </div>
-          ))}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-game w-full text-center"
-          >
-            {loading ? "Creating account..." : "Create account"}
-          </button>
-        </form>
-
-        <p className="text-center text-sm text-muted-foreground mt-5">
-          Already have an account?{" "}
-          <Link href="/login" className="text-volt font-medium hover:underline">
-            Sign in
-          </Link>
-        </p>
-      </motion.div>
-    </div>
+    <AuthScreen
+      title="Тоглогчоо үүсгэ"
+      lead="Нэг минут. Дараа нь найзуудаа дуудна."
+      footer={
+        <>
+          Бүртгэлтэй юу?{" "}
+          <Link href="/login" className="inline-flex min-h-11 items-center font-bold text-[#C8FF3D]">Нэвтрэх</Link>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Field label="Чамайг юу гэж дууддаг вэ?" value={form.displayName} onChange={(e) => update("displayName", e.target.value)} required autoComplete="nickname" placeholder="Тэмүүлэн" />
+        <Field label="Хэрэглэгчийн нэр" value={form.username} onChange={(e) => update("username", e.target.value)} required autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="temuulen_07" hint="Латин үсэг, тоо, доогуур зураас. Найзууд чинь үүгээр олно." />
+        <Field label="Имэйл" type="email" value={form.email} onChange={(e) => update("email", e.target.value)} required autoComplete="email" placeholder="ner@email.com" />
+        <Field label="Нууц үг" type="password" value={form.password} onChange={(e) => update("password", e.target.value)} required minLength={6} autoComplete="new-password" hint="Хамгийн багадаа 6 тэмдэгт" />
+        <button type="submit" disabled={loading} className="btn-game w-full !py-4 text-base">
+          {loading ? "Үүсгэж байна..." : "Тоглож эхлэх"}
+        </button>
+      </form>
+    </AuthScreen>
   );
 }

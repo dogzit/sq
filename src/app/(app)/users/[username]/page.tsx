@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { PencilLine, Play, Tent } from "lucide-react";
 import TopBar from "@/components/TopBar";
-import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
+import PlayerCard from "@/components/PlayerCard";
 import UserAvatar from "@/components/UserAvatar";
 
 interface ProfileData {
@@ -21,6 +22,7 @@ interface ProfileData {
     createdAt: string;
     age: number | null;
     isCamping: boolean;
+    equippedFrameValue: string | null;
     interests: string[];
     isProfileComplete: boolean;
     _count: { submissions: number; achievements: number };
@@ -129,11 +131,8 @@ export default function PublicProfilePage() {
   if (loading) {
     return (
       <>
-        <TopBar showBack title="..." />
-        <div className="px-4 py-6 space-y-3 max-w-md mx-auto">
-          <div className="aspect-[3/4] rounded-2xl bg-secondary animate-pulse" />
-          <div className="h-20 rounded-2xl bg-secondary animate-pulse" />
-        </div>
+        <TopBar showBack title="" />
+        <div className="skeleton-shimmer h-[26rem]" />
       </>
     );
   }
@@ -142,9 +141,7 @@ export default function PublicProfilePage() {
     return (
       <>
         <TopBar showBack title="Олдсонгүй" />
-        <div className="px-4 py-12 text-center text-sm text-muted-foreground">
-          Хэрэглэгч олдсонгүй
-        </div>
+        <p className="px-4 py-16 text-center text-muted-foreground">Ийм хүн алга. Нэрээ солисон байж магадгүй.</p>
       </>
     );
   }
@@ -152,200 +149,93 @@ export default function PublicProfilePage() {
   const { user, isSelf, friendship } = data;
 
   return (
-    <>
+    <div className="relative">
       <TopBar
+        overlay
         showBack
-        title={`@${user.username}`}
+        title=""
         rightAction={
           isSelf ? (
-            <button
-              onClick={() => router.push("/profile")}
-              className="text-xs px-3 py-1.5 rounded-full font-semibold bg-volt/10 text-volt"
-            >
-              Засах
+            <button onClick={() => router.push("/profile")} aria-label="Профайл засах" className="press flex h-11 w-11 items-center justify-center">
+              <PencilLine size={20} aria-hidden="true" />
             </button>
           ) : null
         }
       />
+      <PlayerCard user={user} avatar={<UserAvatar user={user} size={112} linkToProfile={false} />} />
 
-      <AnimatedList className="max-w-md mx-auto px-4 py-4 space-y-3 pb-24">
-        {/* Hero card */}
-        <AnimatedItem>
-          <div className="aspect-[3/4] relative rounded-2xl overflow-hidden border border-border">
-            <div className="absolute inset-0">
-              {user.avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={user.avatarUrl} alt="" className="w-full h-full object-cover scale-110 blur-2xl opacity-40" />
-              ) : (
-                <div className="w-full h-full bg-gradient-to-br from-volt/20 to-neon-blue/10" />
-              )}
-            </div>
-            <div className="relative h-full flex flex-col items-center justify-center gap-3 p-5">
-              <UserAvatar user={user} size={128} linkToProfile={false} ring />
-              <div className="text-center">
-                <div className="font-display text-xl font-bold">{user.displayName}</div>
-                <div className="text-xs text-muted-foreground">@{user.username}</div>
-              </div>
-              {user.isCamping && (
-                <span className="pill bg-secondary text-muted-foreground text-xs">🏕️ Offline / Camping</span>
-              )}
-              {user.bio && (
-                <p className="text-sm text-center text-muted-foreground max-w-[260px] line-clamp-3">
-                  {user.bio}
-                </p>
-              )}
-              <div className="flex gap-2 mt-2">
-                <span className="pill bg-volt/10 text-volt text-xs">Lvl {user.level}</span>
-                <span className="pill bg-neon-gold/10 text-neon-gold text-xs">🪙 {user.coins}</span>
-                <span className="pill bg-neon-orange/10 text-neon-orange text-xs">🔥 {user.streak}</span>
-              </div>
-            </div>
-          </div>
-        </AnimatedItem>
+      <div className="mx-auto max-w-xl space-y-9 px-4 pt-6">
+        {user.isCamping && (
+          <p className="flex items-center gap-2.5 rounded-2xl bg-secondary px-4 py-3 text-[15px]">
+            <Tent size={20} aria-hidden="true" /> Амралтын горимтой. Утаснаасаа хол байгаа.
+          </p>
+        )}
 
-        {/* Friend / Action button */}
         {!isSelf && (
-          <AnimatedItem>
-            <div className="game-card p-3">
-              {!friendship && (
-                <button
-                  onClick={sendRequest}
-                  disabled={busy}
-                  className="w-full py-2.5 rounded-xl bg-volt text-ink font-semibold text-sm hover:bg-volt/80 transition disabled:opacity-50"
-                >
-                  + Найз нэмэх
-                </button>
-              )}
-              {friendship?.status === "PENDING" && friendship.direction === "outgoing" && (
-                <button
-                  onClick={unfriend}
-                  disabled={busy}
-                  className="w-full py-2.5 rounded-xl bg-secondary text-muted-foreground font-semibold text-sm hover:bg-secondary/80 transition disabled:opacity-50"
-                >
-                  Хүсэлт цуцлах
-                </button>
-              )}
-              {friendship?.status === "PENDING" && friendship.direction === "incoming" && (
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => respond("ACCEPT")}
-                    disabled={busy}
-                    className="flex-1 py-2.5 rounded-xl bg-neon-green text-white font-semibold text-sm hover:bg-neon-green/80 transition disabled:opacity-50"
-                  >
-                    Зөвшөөрөх
-                  </button>
-                  <button
-                    onClick={() => respond("DECLINE")}
-                    disabled={busy}
-                    className="flex-1 py-2.5 rounded-xl bg-secondary text-muted-foreground font-semibold text-sm hover:bg-secondary/80 transition disabled:opacity-50"
-                  >
-                    Татгалзах
-                  </button>
-                </div>
-              )}
-              {friendship?.status === "ACCEPTED" && (
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => router.push(`/games?opponent=${user.username}`)}
-                    className="flex-1 py-2.5 rounded-xl bg-volt text-ink font-semibold text-sm hover:bg-volt/80 transition"
-                  >
-                    🎮 Тоглох
-                  </button>
-                  <button
-                    onClick={unfriend}
-                    disabled={busy}
-                    className="flex-1 py-2.5 rounded-xl bg-neon-green/10 text-neon-green font-semibold text-sm hover:bg-neon-red/10 hover:text-neon-red transition disabled:opacity-50"
-                  >
-                    ✓ Найзууд
-                  </button>
-                </div>
-              )}
-            </div>
-          </AnimatedItem>
-        )}
-
-        {/* Stats grid */}
-        <AnimatedItem>
-          <div className="grid grid-cols-3 gap-2">
-            <div className="game-card p-3 text-center">
-              <div className="text-lg font-display font-bold text-volt">{user.xp}</div>
-              <div className="text-[10px] text-muted-foreground uppercase">XP</div>
-            </div>
-            <div className="game-card p-3 text-center">
-              <div className="text-lg font-display font-bold text-neon-blue">{data.friendCount}</div>
-              <div className="text-[10px] text-muted-foreground uppercase">Найз</div>
-            </div>
-            <div className="game-card p-3 text-center">
-              <div className="text-lg font-display font-bold text-neon-green">{user._count.submissions}</div>
-              <div className="text-[10px] text-muted-foreground uppercase">Quest</div>
-            </div>
+          <div className="flex gap-3">
+            {friendship?.status === "ACCEPTED" ? (
+              <>
+                <button onClick={() => router.push(`/games?opponent=${user.username}`)} className="btn-game flex-1">Тоглоомд дуудах</button>
+                <button onClick={unfriend} disabled={busy} className="btn-game-outline">Найзаас хасах</button>
+              </>
+            ) : friendship?.status === "PENDING" && friendship.direction === "outgoing" ? (
+              <button onClick={unfriend} disabled={busy} className="btn-game-outline flex-1">Хүсэлтээ цуцлах</button>
+            ) : friendship?.status === "PENDING" ? (
+              <>
+                <button onClick={() => respond("ACCEPT")} disabled={busy} className="btn-game flex-1">Найз болох</button>
+                <button onClick={() => respond("DECLINE")} disabled={busy} className="btn-game-outline">Татгалзах</button>
+              </>
+            ) : (
+              <button onClick={sendRequest} disabled={busy} className="btn-game flex-1">Найз болох</button>
+            )}
           </div>
-        </AnimatedItem>
-
-        {/* Profile details */}
-        {user.isProfileComplete && (user.interests?.length > 0 || user.age !== null) && (
-          <AnimatedItem>
-            <div className="game-card p-4 space-y-3">
-              {user.age !== null && (
-                <div className="flex items-center gap-2 text-sm">
-                  <span className="text-base">🎂</span>
-                  <span className="text-muted-foreground">{user.age} нас</span>
-                </div>
-              )}
-              <div className="flex items-center gap-2 text-sm">
-                <span className="text-base">📅</span>
-                <span className="text-muted-foreground">
-                  {new Date(user.createdAt).toLocaleDateString("mn-MN", {
-                    year: "numeric",
-                    month: "short",
-                  })}
-                  -с нэгдсэн
-                </span>
-              </div>
-              {user.interests?.length > 0 && (
-                <div>
-                  <div className="text-[10px] uppercase text-muted-foreground mb-1.5">
-                    Сонирхол
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {user.interests.map((i) => (
-                      <span
-                        key={i}
-                        className="pill bg-volt/10 text-volt text-xs"
-                      >
-                        {i}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </AnimatedItem>
         )}
 
-        {/* Recent submissions */}
-        <AnimatedItem>
-          <div className="text-xs font-bold uppercase text-muted-foreground mb-2 mt-2">Сүүлийн идэвх</div>
+        <section>
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="font-display text-xl font-bold">Хийсэн зүйлс</h2>
+            <span className="text-sm text-muted-foreground tnum">
+              {user._count.submissions} quest, {data.friendCount} найз
+            </span>
+          </div>
           {data.recentSubmissions.length === 0 ? (
-            <div className="game-card p-6 text-center text-sm text-muted-foreground">
-              Quest хараахан биелүүлээгүй
-            </div>
+            <p className="text-muted-foreground">Батлагдсан quest хараахан алга.</p>
           ) : (
-            <div className="grid grid-cols-3 gap-1.5">
+            <ul className="grid grid-cols-3 gap-1.5 overflow-hidden rounded-2xl">
               {data.recentSubmissions.map((s) => (
-                <div key={s.id} className="aspect-square rounded-lg overflow-hidden bg-secondary relative">
+                <li key={s.id} className="relative aspect-square bg-secondary">
                   {s.mediaType === "VIDEO" ? (
-                    <video src={s.mediaUrl} className="w-full h-full object-cover" muted />
+                    <>
+                      <video src={s.mediaUrl} className="h-full w-full object-cover" muted playsInline preload="metadata" aria-label={s.quest.title} />
+                      <Play size={20} fill="#fff" className="absolute right-1.5 top-1.5 text-white drop-shadow" aria-hidden="true" />
+                    </>
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={s.mediaUrl} alt={s.quest.title} className="w-full h-full object-cover" />
+                    <img src={s.mediaUrl} alt={s.quest.title} loading="lazy" className="h-full w-full object-cover" />
                   )}
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
-        </AnimatedItem>
-      </AnimatedList>
-    </>
+        </section>
+
+        {user.isProfileComplete && (user.interests?.length > 0 || user.age !== null) && (
+          <section>
+            <h2 className="mb-3 font-display text-xl font-bold">Сонирхол</h2>
+            {user.interests?.length > 0 && (
+              <ul className="flex flex-wrap gap-2">
+                {user.interests.map((i) => (
+                  <li key={i} className="rounded-xl bg-secondary px-3 py-1.5 text-sm font-semibold">{i}</li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-3 text-sm text-muted-foreground">
+              {user.age !== null && `${user.age} настай, `}
+              {new Date(user.createdAt).getFullYear()} оны {new Date(user.createdAt).getMonth() + 1}-р сараас тоглож байна
+            </p>
+          </section>
+        )}
+      </div>
+    </div>
   );
 }

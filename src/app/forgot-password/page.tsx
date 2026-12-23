@@ -1,11 +1,10 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
-import ThemeToggle from "@/components/ThemeToggle";
+import AuthScreen, { CodeInput, Field } from "@/components/auth/AuthScreen";
 
 type Step = "email" | "code" | "password";
 
@@ -13,12 +12,11 @@ export default function ForgotPasswordPage() {
   const router = useRouter();
   const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
-  const [digits, setDigits] = useState(["", "", "", "", "", ""]);
+  const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [cooldown, setCooldown] = useState(0);
-  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -42,7 +40,6 @@ export default function ForgotPasswordPage() {
       toast.success("Нууц үг сэргээх код илгээлээ");
       setStep("code");
       setCooldown(60);
-      setTimeout(() => inputRefs.current[0]?.focus(), 100);
     } catch {
       toast.error("Сүлжээний алдаа гарлаа");
     } finally {
@@ -50,35 +47,9 @@ export default function ForgotPasswordPage() {
     }
   }
 
-  function handleDigit(index: number, value: string) {
-    if (!/^\d*$/.test(value)) return;
-    const next = [...digits];
-    next[index] = value.slice(-1);
-    setDigits(next);
-
-    if (value && index < 5) {
-      inputRefs.current[index + 1]?.focus();
-    }
-
-    // Auto-advance when all digits filled
-    if (next.every((d) => d !== "")) {
-      setStep("password");
-    }
-  }
-
-  function handleKeyDown(index: number, e: React.KeyboardEvent) {
-    if (e.key === "Backspace" && !digits[index] && index > 0) {
-      inputRefs.current[index - 1]?.focus();
-    }
-  }
-
-  function handlePaste(e: React.ClipboardEvent) {
-    e.preventDefault();
-    const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
-    if (pasted.length === 6) {
-      setDigits(pasted.split(""));
-      setStep("password");
-    }
+  function handleCode(next: string) {
+    setCode(next);
+    if (next.length === 6) setStep("password");
   }
 
   async function resetPassword() {
@@ -98,7 +69,7 @@ export default function ForgotPasswordPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email,
-          code: digits.join(""),
+          code,
           newPassword,
         }),
       });
@@ -108,7 +79,7 @@ export default function ForgotPasswordPage() {
         toast.error(data.error || "Нууц үг солих амжилтгүй боллоо");
         if (data.error?.includes("Код")) {
           setStep("code");
-          setDigits(["", "", "", "", "", ""]);
+          setCode("");
         }
         return;
       }
@@ -137,155 +108,39 @@ export default function ForgotPasswordPage() {
     }
   }
 
+  const lead = {
+    email: "Имэйлээ бич. Сэргээх код явуулна.",
+    code: <><span className="font-semibold text-white">{email}</span> руу 6 оронтой код явуулсан.</>,
+    password: "Шинэ нууц үгээ хоёр удаа бич.",
+  }[step];
+
   return (
-    <div className="flex min-h-dvh items-center justify-center px-4 relative">
-      <div className="absolute top-4 right-4">
-        <ThemeToggle />
-      </div>
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-        className="w-full max-w-sm"
-      >
-        <div className="text-center mb-8">
-          <h1 className="font-display text-4xl font-bold tracking-tight text-foreground">
-            Side<span className="text-volt">Quest</span>
-          </h1>
-          <p className="text-muted-foreground text-sm mt-2">
-            Нууц үг сэргээх
-          </p>
-        </div>
-
-        <AnimatePresence mode="wait">
-          {step === "email" && (
-            <motion.div
-              key="email"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 20 }}
-              className="game-card p-6 space-y-4"
-            >
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Email хаяг</label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@email.com"
-                  className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 transition-all placeholder:text-muted-foreground/50"
-                  autoFocus
-                />
-              </div>
-              <button
-                onClick={sendCode}
-                disabled={loading || !email}
-                className="btn-game w-full text-center"
-              >
-                {loading ? "Илгээж байна..." : "Код илгээх"}
-              </button>
-            </motion.div>
-          )}
-
-          {step === "code" && (
-            <motion.div
-              key="code"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 20 }}
-              className="game-card p-6 space-y-5"
-            >
-              <div className="text-center">
-                <p className="text-sm text-muted-foreground">
-                  <span className="text-foreground font-medium">{email}</span> руу код илгээлээ
-                </p>
-              </div>
-
-              <div className="flex justify-center gap-2" onPaste={handlePaste}>
-                {digits.map((d, i) => (
-                  <input
-                    key={i}
-                    ref={(el) => { inputRefs.current[i] = el; }}
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={1}
-                    value={d}
-                    onChange={(e) => handleDigit(i, e.target.value)}
-                    onKeyDown={(e) => handleKeyDown(i, e)}
-                    className="w-11 h-13 text-center text-xl font-bold bg-secondary border border-border rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-volt/40 transition-all"
-                  />
-                ))}
-              </div>
-
-              <div className="text-center">
-                <button
-                  onClick={resendCode}
-                  disabled={cooldown > 0}
-                  className="text-xs text-muted-foreground hover:text-volt transition-colors disabled:opacity-50"
-                >
-                  {cooldown > 0 ? `Дахин илгээх (${cooldown}с)` : "Код дахин илгээх"}
-                </button>
-              </div>
-
-              <button
-                onClick={() => {
-                  if (digits.every((d) => d !== "")) setStep("password");
-                  else toast.error("6 оронтой код оруулна уу");
-                }}
-                className="btn-game w-full text-center"
-              >
-                Үргэлжлүүлэх
-              </button>
-            </motion.div>
-          )}
-
-          {step === "password" && (
-            <motion.div
-              key="password"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 20 }}
-              className="game-card p-6 space-y-4"
-            >
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Шинэ нууц үг</label>
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Хамгийн багадаа 6 тэмдэгт"
-                  className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 transition-all placeholder:text-muted-foreground/50"
-                  autoFocus
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Нууц үг давтах</label>
-                <input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Дахин оруулна уу"
-                  className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 transition-all placeholder:text-muted-foreground/50"
-                />
-              </div>
-              <button
-                onClick={resetPassword}
-                disabled={loading || !newPassword || !confirmPassword}
-                className="btn-game w-full text-center"
-              >
-                {loading ? "Хадгалж байна..." : "Нууц үг солих"}
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <p className="text-center text-sm text-muted-foreground mt-5">
-          <Link href="/login" className="text-volt font-medium hover:underline">
-            Нэвтрэх хуудас руу буцах
-          </Link>
-        </p>
-      </motion.div>
-    </div>
+    <AuthScreen
+      title={step === "password" ? "Шинэ нууц үг" : "Нууц үг сэргээх"}
+      lead={lead}
+      footer={<Link href="/login" className="inline-flex min-h-11 items-center font-bold text-[#C8FF3D]">Нэвтрэх хуудас руу буцах</Link>}
+    >
+      {step === "email" && (
+        <form onSubmit={(e) => { e.preventDefault(); sendCode(); }} className="space-y-4">
+          <Field label="Имэйл" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" placeholder="ner@email.com" />
+          <button type="submit" disabled={loading || !email} className="btn-game w-full !py-4 text-base">{loading ? "Илгээж байна..." : "Код авах"}</button>
+        </form>
+      )}
+      {step === "code" && (
+        <>
+          <CodeInput value={code} onChange={handleCode} />
+          <button onClick={resendCode} disabled={cooldown > 0} className="mt-3 min-h-11 w-full text-sm font-bold text-[#C8FF3D] disabled:text-[#A09AB8]">
+            {cooldown > 0 ? `Дахин илгээх (${cooldown}с)` : "Код дахин илгээх"}
+          </button>
+        </>
+      )}
+      {step === "password" && (
+        <form onSubmit={(e) => { e.preventDefault(); resetPassword(); }} className="space-y-4">
+          <Field label="Шинэ нууц үг" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={6} autoComplete="new-password" hint="Хамгийн багадаа 6 тэмдэгт" />
+          <Field label="Дахин бич" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required autoComplete="new-password" />
+          <button type="submit" disabled={loading || !newPassword || !confirmPassword} className="btn-game w-full !py-4 text-base">{loading ? "Хадгалж байна..." : "Нууц үг солих"}</button>
+        </form>
+      )}
+    </AuthScreen>
   );
 }

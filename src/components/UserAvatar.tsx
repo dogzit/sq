@@ -38,7 +38,7 @@ export default function UserAvatar({
 
   const circle = (
     <div
-      className={`w-full h-full rounded-full overflow-hidden bg-gradient-to-br from-cyan-600/30 to-purple-600/30 flex items-center justify-center text-white font-bold ${
+      className={`w-full h-full rounded-full overflow-hidden bg-secondary flex items-center justify-center text-foreground font-display font-bold ${
         showRing ? "ring-2 ring-volt/40" : ""
       }`}
       style={{ fontSize: size * 0.4 }}

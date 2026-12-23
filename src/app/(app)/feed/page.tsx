@@ -1,15 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import useSWRInfinite from "swr/infinite";
 import Link from "next/link";
+import { Medal, RotateCw, Users, Zap } from "lucide-react";
 import TopBar from "@/components/TopBar";
-import { fetchJson } from "@/lib/swr";
+import Boss from "@/components/boss/Boss";
+import PillarIcon from "@/components/PillarIcon";
 import UserAvatar from "@/components/UserAvatar";
-import { AnimatedItem } from "@/components/AnimatedList";
+import { FadeIn } from "@/components/AnimatedList";
+import { pillarOf } from "@/lib/pillars";
+import { fetchJson } from "@/lib/swr";
 import { formatTimeAgo } from "@/lib/utils";
-
-const fetcher = (url: string) => fetchJson(url);
 
 type UserLite = {
   id: string;
@@ -25,7 +27,7 @@ type FeedEvent =
       id: string;
       at: string;
       user: UserLite;
-      quest: { id: string; title: string } | null;
+      quest: { id: string; title: string; pillar: string | null; open: boolean } | null;
       mediaUrl: string;
       mediaType: "IMAGE" | "VIDEO";
       xpAwarded: number;
@@ -41,13 +43,6 @@ type FeedEvent =
 
 type FeedPage = { events: FeedEvent[]; nextCursor: string | null };
 
-const rarityColor: Record<string, string> = {
-  COMMON: "text-muted-foreground",
-  RARE: "text-neon-blue",
-  EPIC: "text-neon-violet",
-  LEGENDARY: "text-neon-gold",
-};
-
 function getKey(pageIndex: number, previous: FeedPage | null) {
   if (previous && previous.nextCursor === null) return null; // exhausted
   if (pageIndex === 0) return "/api/feed";
@@ -55,92 +50,65 @@ function getKey(pageIndex: number, previous: FeedPage | null) {
   return `/api/feed?cursor=${encodeURIComponent(previous.nextCursor)}`;
 }
 
+/** One week of friends. It has an end, and it never loads more by itself. */
 export default function FeedPage() {
-  const { data, error, size, setSize, isLoading, isValidating, mutate } =
-    useSWRInfinite<FeedPage>(getKey, fetcher, {
-      revalidateFirstPage: false,
-      revalidateOnFocus: false,
-      // Keep already-loaded pages while a new page loads — no jank.
-      keepPreviousData: true,
-    });
-
-  const events: FeedEvent[] = useMemo(
-    () => (data ?? []).flatMap((p) => p?.events ?? []),
-    [data],
+  const { data, error, setSize, isLoading, isValidating, mutate } = useSWRInfinite<FeedPage>(
+    getKey,
+    (url: string) => fetchJson(url),
+    { revalidateFirstPage: false, revalidateOnFocus: false, keepPreviousData: true },
   );
 
-  const lastPage = data?.[data.length - 1];
-  const hasMore = lastPage ? lastPage.nextCursor !== null : true;
-  const loadingMore = isValidating && (data?.length ?? 0) > 0;
-
-  // ── IntersectionObserver to auto-load next page ──
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
-
-  const loadNext = useCallback(() => {
-    if (!hasMore || loadingMore) return;
-    setSize((s) => s + 1);
-  }, [hasMore, loadingMore, setSize]);
-
-  useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) loadNext();
-      },
-      { rootMargin: "300px 0px" }, // start loading before sentinel hits the viewport
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [loadNext]);
+  const events = useMemo(() => (data ?? []).flatMap((p) => p?.events ?? []), [data]);
+  const hasMore = !!data?.[data.length - 1]?.nextCursor;
 
   return (
     <>
       <TopBar
-        title="Найзууд"
+        title="Найзуудын долоо хоног"
         showBack
         rightAction={
-          <button
-            onClick={() => mutate()}
-            className="text-xs px-3 py-1.5 rounded-full font-semibold bg-secondary text-muted-foreground hover:text-foreground transition-colors"
-          >
-            ↻
+          <button onClick={() => mutate()} aria-label="Шинэчлэх" className="press flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground">
+            <RotateCw size={19} aria-hidden="true" className={isValidating ? "animate-spin" : ""} />
           </button>
         }
       />
 
-      <div className="px-4 py-4 space-y-3 max-w-2xl mx-auto pb-24">
+      <div className="mx-auto max-w-xl px-4 py-5">
         {isLoading && events.length === 0 ? (
           <FeedSkeleton />
         ) : error && events.length === 0 ? (
-          <div className="game-card p-10 text-center text-sm text-muted-foreground">
-            Уншиж чадсангүй. ↻ дарж дахин оролдоно уу.
-          </div>
+          <p className="py-16 text-center text-muted-foreground">Уншиж чадсангүй. Дээрх сумыг дарж дахин оролдоно уу.</p>
         ) : events.length === 0 ? (
-          <div className="game-card p-10 text-center space-y-2">
-            <div className="text-3xl">📭</div>
-            <div className="text-sm text-muted-foreground">
-              Найзуудын идэвхжил алга. Найз нэмэхийн тулд{" "}
-              <Link href="/users" className="text-volt">
-                Хүмүүс
-              </Link>{" "}
-              рүү ороорой.
+          <div className="py-10 text-center">
+            <Users size={44} strokeWidth={1.6} className="mx-auto text-muted-foreground" aria-hidden="true" />
+            <h2 className="mt-4 font-display text-xl font-bold">Энэ долоо хоногт чимээгүй байна</h2>
+            <p className="mx-auto mt-2 max-w-xs text-muted-foreground">Найзууд чинь quest хиймэгц зураг нь энд гарна. Эхнийх нь чи болж ч болно.</p>
+            <div className="mt-6 flex justify-center gap-3">
+              <Link href="/quests" className="btn-game">Quest сонгох</Link>
+              <Link href="/users" className="btn-game-outline">Найз олох</Link>
             </div>
           </div>
         ) : (
           <>
-            {events.map((e) => (
-              <AnimatedItem key={e.id}>
-                <FeedRow event={e} />
-              </AnimatedItem>
-            ))}
+            <ul className="space-y-8">
+              {events.map((e) => (
+                <li key={e.id}>
+                  <FadeIn>{e.kind === "submission" ? <Shot event={e} /> : <Badge event={e} />}</FadeIn>
+                </li>
+              ))}
+            </ul>
 
-            {/* Sentinel & loader */}
-            <div ref={sentinelRef} className="h-1" />
-            {loadingMore && <FeedSkeleton compact />}
-            {!hasMore && events.length > 0 && (
-              <div className="text-center text-[11px] text-muted-foreground py-6">
-                Дууссан · {events.length} event
+            {hasMore ? (
+              <button onClick={() => setSize((s) => s + 1)} disabled={isValidating} className="btn-game-outline mt-8 w-full">
+                {isValidating ? "Уншиж байна..." : "Цааш үзэх"}
+              </button>
+            ) : (
+              <div className="mt-12 flex items-center justify-center gap-4 pb-4">
+                <Boss id="SCROLL" mood="defeated" health={0} className="h-24 w-auto flex-shrink-0" />
+                <div>
+                  <p className="font-display text-lg font-bold leading-tight">Дууслаа. Цааш юу ч байхгүй.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Скролл үүнд дургүй. Одоо утсаа тавьж болно.</p>
+                </div>
               </div>
             )}
           </>
@@ -150,134 +118,69 @@ export default function FeedPage() {
   );
 }
 
-/* ────────────────────────────────────────── */
-
-function FeedRow({ event: e }: { event: FeedEvent }) {
-  if (e.kind === "submission") {
-    return (
-      <Link
-        href={e.quest ? `/quests/${e.quest.id}` : "#"}
-        className="game-card p-3 block hover:ring-1 hover:ring-volt/30 transition-all"
-      >
-        <div className="flex items-center gap-3 mb-2">
-          <UserAvatar user={e.user} size={36} />
-          <div className="flex-1 min-w-0">
-            <div className="text-sm">
-              <span className="font-semibold">{e.user.displayName}</span>
-              <span className="text-muted-foreground"> · quest биелүүллээ</span>
-            </div>
-            <div className="text-[10px] text-muted-foreground">
-              {formatTimeAgo(new Date(e.at))} ·{" "}
-              <span className="text-neon-gold">+{e.xpAwarded} XP</span>
-            </div>
-          </div>
-        </div>
-        {e.quest && (
-          <div className="text-xs font-semibold text-foreground mb-2">
-            {e.quest.title}
-          </div>
-        )}
-        <MediaPreview url={e.mediaUrl} type={e.mediaType} />
-        {e.caption && (
-          <p className="text-xs text-muted-foreground mt-2">{e.caption}</p>
-        )}
-      </Link>
-    );
-  }
-
+function Shot({ event: e }: { event: Extract<FeedEvent, { kind: "submission" }> }) {
+  const pillar = pillarOf({ pillar: e.quest?.pillar });
+  const title = e.quest && (
+    <span className="flex items-start gap-2">
+      <PillarIcon pillar={pillar} size={19} className="pillar-text mt-0.5 flex-shrink-0" /> {e.quest.title}
+    </span>
+  );
   return (
-    <div className="game-card p-3 flex items-center gap-3">
-      <UserAvatar user={e.user} size={36} />
-      <div className="flex-1 min-w-0">
-        <div className="text-sm">
-          <span className="font-semibold">{e.user.displayName}</span>
-          <span className="text-muted-foreground"> · achievement нээлээ</span>
+    <article data-pillar={pillar}>
+      <div className="mb-3 flex items-center gap-3">
+        <UserAvatar user={e.user} size={40} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-semibold leading-tight">{e.user.displayName}</div>
+          <div className="text-[13px] text-muted-foreground">{formatTimeAgo(new Date(e.at))}</div>
         </div>
-        <div className="flex items-center gap-1.5 mt-0.5">
-          <span className="text-base">{e.achievement.iconEmoji}</span>
-          <span className={`text-xs font-semibold ${rarityColor[e.achievement.rarity]}`}>
-            {e.achievement.name}
-          </span>
-        </div>
+        <span className="inline-flex items-center gap-1 font-display text-sm font-bold text-volt">
+          <Zap size={15} fill="currentColor" aria-hidden="true" /> +{e.xpAwarded}
+        </span>
       </div>
-      <span className="text-[10px] text-muted-foreground flex-shrink-0">
-        {formatTimeAgo(new Date(e.at))}
-      </span>
-    </div>
-  );
-}
-
-/** Lazy-load media via native browser hints to avoid bandwidth waste during scroll. */
-function MediaPreview({ url, type }: { url: string; type: string }) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const sourceRef = useRef<HTMLImageElement | HTMLVideoElement | null>(null);
-
-  // Pause off-screen videos so memory doesn't balloon as the feed grows.
-  useEffect(() => {
-    if (type !== "VIDEO") return;
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        const node = sourceRef.current as HTMLVideoElement | null;
-        if (!node) return;
-        for (const en of entries) {
-          if (en.isIntersecting) {
-            // gentle: don't autoplay, just preload metadata when in view
-            node.preload = "metadata";
-          } else {
-            node.pause();
-          }
-        }
-      },
-      { threshold: 0.1 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [type]);
-
-  return (
-    <div ref={ref} className="rounded-xl overflow-hidden bg-black aspect-video">
-      {type === "VIDEO" ? (
-        // eslint-disable-next-line jsx-a11y/media-has-caption
-        <video
-          ref={(n) => { sourceRef.current = n; }}
-          src={url}
-          className="w-full h-full object-cover"
-          muted
-          playsInline
-          preload="none"
-          controls={false}
-        />
-      ) : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          ref={(n) => { sourceRef.current = n as unknown as HTMLImageElement; }}
-          src={url}
-          alt=""
-          className="w-full h-full object-cover"
-          loading="lazy"
-          decoding="async"
-        />
+      <div className="overflow-hidden rounded-2xl bg-black">
+        {e.mediaType === "VIDEO" ? (
+          <video src={e.mediaUrl} className="max-h-[30rem] w-full object-contain" controls playsInline preload="metadata" />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={e.mediaUrl} alt={e.quest ? `${e.quest.title}: ${e.user.displayName}` : ""} className="max-h-[30rem] w-full object-cover" loading="lazy" decoding="async" />
+        )}
+      </div>
+      {e.quest && (
+        <h2 className="mt-3 font-bold leading-snug">
+          {e.quest.open ? <Link href={`/quests/${e.quest.id}`} className="hover:underline">{title}</Link> : title}
+        </h2>
       )}
-    </div>
+      {e.caption && <p className="mt-1 text-[15px] text-muted-foreground">{e.caption}</p>}
+    </article>
   );
 }
 
-function FeedSkeleton({ compact = false }: { compact?: boolean }) {
-  const rows = compact ? 1 : 3;
+function Badge({ event: e }: { event: Extract<FeedEvent, { kind: "achievement" }> }) {
   return (
-    <div className="space-y-3">
-      {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="game-card p-3 space-y-2">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full skeleton-shimmer" />
-            <div className="flex-1 space-y-1.5">
-              <div className="h-3 w-32 rounded skeleton-shimmer" />
-              <div className="h-2 w-20 rounded skeleton-shimmer" />
-            </div>
+    <article className="flex items-center gap-3">
+      <UserAvatar user={e.user} size={40} />
+      <div className="min-w-0 flex-1">
+        <p className="leading-snug">
+          <span className="font-semibold">{e.user.displayName}</span> <span className="text-muted-foreground">цол авлаа:</span>{" "}
+          <span className="font-semibold">{e.achievement.name}</span>
+        </p>
+        <div className="text-[13px] text-muted-foreground">{formatTimeAgo(new Date(e.at))}</div>
+      </div>
+      <Medal size={26} className="flex-shrink-0 text-neon-gold" aria-hidden="true" />
+    </article>
+  );
+}
+
+function FeedSkeleton() {
+  return (
+    <div className="space-y-8" aria-hidden="true">
+      {[0, 1].map((i) => (
+        <div key={i}>
+          <div className="mb-3 flex items-center gap-3">
+            <div className="skeleton-shimmer h-10 w-10 rounded-full" />
+            <div className="skeleton-shimmer h-4 w-36 rounded" />
           </div>
-          <div className="aspect-video rounded-xl skeleton-shimmer" />
+          <div className="skeleton-shimmer aspect-[4/3] rounded-2xl" />
         </div>
       ))}
     </div>

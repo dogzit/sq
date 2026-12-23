@@ -4,24 +4,17 @@ import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import TopBar from "@/components/TopBar";
-import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
-import { SkeletonList } from "@/components/Skeleton";
+import { Check, Coins, Lock, Zap } from "lucide-react";
+import Sheet from "@/components/Sheet";
 import { AchievementCelebration } from "@/components/AchievementCelebration";
 import { useAchievements, useUser } from "@/lib/swr";
 
-const rarityColor: Record<string, string> = {
-  COMMON: "border-border",
-  RARE: "border-neon-blue/40",
-  EPIC: "border-neon-violet/50 shadow-[0_0_12px_rgba(155,123,255,0.15)]",
-  LEGENDARY: "border-neon-gold/50 shadow-[0_0_16px_rgba(255,200,50,0.2)]",
-};
-
-const rarityText: Record<string, string> = {
-  COMMON: "text-muted-foreground",
-  RARE: "text-neon-blue",
-  EPIC: "text-neon-violet",
-  LEGENDARY: "text-neon-gold",
-};
+const TIERS = [
+  { id: "LEGENDARY", mn: "Домог", ring: "border-neon-gold", text: "text-neon-gold" },
+  { id: "EPIC", mn: "Гоц", ring: "border-neon-violet", text: "text-neon-violet" },
+  { id: "RARE", mn: "Ховор", ring: "border-neon-blue", text: "text-neon-blue" },
+  { id: "COMMON", mn: "Энгийн", ring: "border-border", text: "text-muted-foreground" },
+];
 
 interface Achievement {
   id: string;
@@ -51,19 +44,11 @@ export default function AchievementsPage() {
     return m;
   }, [unlocked]);
 
-  // Sort: claimable (unlocked, not yet claimed) → claimed → still locked
-  const sorted = useMemo(() => {
-    return [...(achievements as Achievement[])].sort((a, b) => {
-      const ua = unlockedMap.get(a.id);
-      const ub = unlockedMap.get(b.id);
-      const ra = ua ? (ua.claimed ? 1 : 0) : 2;
-      const rb = ub ? (ub.claimed ? 1 : 0) : 2;
-      return ra - rb;
-    });
-  }, [achievements, unlockedMap]);
-
-  const claimableCount = (unlocked as UserAchievement[]).filter((u) => !u.claimed).length;
+  const [open, setOpen] = useState<Achievement | null>(null);
+  const all = achievements as Achievement[];
+  const claimable = all.filter((a) => unlockedMap.get(a.id)?.claimed === false);
   const claimedCount = (unlocked as UserAchievement[]).filter((u) => u.claimed).length;
+  const share = all.length ? claimedCount / all.length : 0;
 
   async function handleClaim(ach: Achievement) {
     if (claiming) return;
@@ -91,140 +76,90 @@ export default function AchievementsPage() {
 
   return (
     <>
-      <TopBar title="Achievements" showBack />
+      <TopBar title="Цол, шагнал" showBack />
 
-      <AnimatedList className="px-4 py-4 space-y-4 max-w-2xl mx-auto pb-24">
-        {/* Summary */}
-        <AnimatedItem>
-          <div className="game-card p-4 flex items-center justify-between">
-            <div>
-              <div className="text-xs text-muted-foreground">Авсан</div>
-              <div className="font-mono text-2xl font-bold text-volt">
-                {claimedCount}{" "}
-                <span className="text-sm font-sans text-muted-foreground">
-                  / {achievements.length}
-                </span>
-              </div>
-            </div>
-            <div className="text-3xl">🏆</div>
-          </div>
-        </AnimatedItem>
+      <div className="mx-auto max-w-xl px-4 py-5">
+        <div className="flex items-end justify-between">
+          <p className="font-display text-5xl font-black leading-none text-volt tnum">
+            {claimedCount}<span className="text-2xl text-muted-foreground">/{all.length}</span>
+          </p>
+          <p className="text-sm text-muted-foreground">цуглуулсан</p>
+        </div>
+        <div className="mt-3 h-3 overflow-hidden rounded-full bg-secondary">
+          <motion.div className="h-full rounded-full bg-volt" initial={{ width: 0 }} animate={{ width: `${share * 100}%` }} transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }} />
+        </div>
 
-        {claimableCount > 0 && (
-          <AnimatedItem>
-            <motion.div
-              animate={{ boxShadow: [
-                "0 0 0px rgba(200,255,61,0.0)",
-                "0 0 24px rgba(200,255,61,0.55)",
-                "0 0 0px rgba(200,255,61,0.0)",
-              ] }}
-              transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
-              className="rounded-2xl border border-volt/50 bg-volt/10 px-4 py-3 flex items-center gap-3"
-            >
-              <div className="text-2xl">🎁</div>
-              <div className="flex-1">
-                <div className="text-sm font-semibold text-volt">
-                  {claimableCount} шинэ achievement бэлэн!
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  Шагналаа авахын тулд дарна уу
-                </div>
-              </div>
-            </motion.div>
-          </AnimatedItem>
+        {claimable.length > 0 && (
+          <section className="mt-8">
+            <h2 className="mb-3 font-display text-xl font-bold">Авах шагнал</h2>
+            <ul className="space-y-2.5">
+              {claimable.map((ach) => (
+                <li key={ach.id} className="foil flex items-center gap-3.5 rounded-2xl bg-neon-gold p-3.5 text-[#241800]">
+                  <span className="animate-wiggle text-4xl leading-none" aria-hidden="true">{ach.iconEmoji}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-bold leading-tight">{ach.name}</span>
+                    <span className="block text-[13px] leading-snug">{ach.description}</span>
+                  </span>
+                  <button onClick={() => handleClaim(ach)} disabled={claiming === ach.id} className="press relative z-10 min-h-11 flex-shrink-0 rounded-xl bg-[#241800] px-4 font-bold text-white">
+                    Авах
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
 
         {isLoading ? (
-          <AnimatedItem><SkeletonList count={5} /></AnimatedItem>
+          <div className="mt-8 grid grid-cols-3 gap-2.5">
+            {Array.from({ length: 9 }, (_, i) => <div key={i} className="skeleton-shimmer h-32 rounded-2xl" />)}
+          </div>
         ) : (
-          <AnimatedItem>
-            <div className="space-y-2">
-              {sorted.map((ach) => {
-                const ua = unlockedMap.get(ach.id);
-                const isUnlocked = !!ua;
-                const isClaimable = isUnlocked && !ua!.claimed;
-                const isClaimed = isUnlocked && ua!.claimed;
-                const rc = rarityColor[ach.rarity] || rarityColor.COMMON;
-                const rt = rarityText[ach.rarity] || rarityText.COMMON;
-
-                return (
-                  <motion.div
-                    key={ach.id}
-                    layout
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className={`game-card p-4 flex items-center gap-3 ${rc} ${
-                      !isUnlocked ? "opacity-50 grayscale" : ""
-                    } ${isClaimable ? "ring-2 ring-volt/60 shadow-[0_0_20px_rgba(200,255,61,0.35)]" : ""}`}
-                  >
-                    {isClaimable ? (
-                      <motion.div
-                        animate={{ scale: [1, 1.08, 1] }}
-                        transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
-                        className="text-2xl flex-shrink-0"
-                      >
-                        {ach.iconEmoji}
-                      </motion.div>
-                    ) : (
-                      <div className="text-2xl flex-shrink-0">{ach.iconEmoji}</div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-sm font-semibold">{ach.name}</h3>
-                        {isClaimed && (
-                          <span className="text-[10px] text-neon-green font-bold">CLAIMED</span>
-                        )}
-                        {isClaimable && (
-                          <span className="text-[10px] text-volt font-bold animate-pulse">
-                            БЭЛЭН!
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-muted-foreground">{ach.description}</p>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        {ach.xpReward > 0 && (
-                          <span className={`text-[10px] font-mono ${rt}`}>
-                            +{ach.xpReward} XP
-                          </span>
-                        )}
-                        {ach.coinReward > 0 && (
-                          <span className={`text-[10px] font-mono ${rt}`}>
-                            +{ach.coinReward} 🪙
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    {isClaimable ? (
-                      <button
-                        onClick={() => handleClaim(ach)}
-                        disabled={claiming === ach.id}
-                        className="relative overflow-hidden text-xs py-2 px-3 rounded-xl bg-gradient-to-r from-volt to-neon-blue text-white font-bold whitespace-nowrap shadow-[0_0_16px_rgba(200,255,61,0.55)] hover:shadow-[0_0_24px_rgba(200,255,61,0.8)] transition-shadow"
-                      >
-                        <span className="relative z-10">
-                          {claiming === ach.id ? "..." : "АВАХ"}
-                        </span>
-                        <motion.div
-                          className="absolute inset-0 -translate-x-full"
-                          animate={{ translateX: ["-100%", "200%"] }}
-                          transition={{ duration: 1.6, repeat: Infinity, ease: "linear" }}
-                          style={{
-                            background:
-                              "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.35) 50%, transparent 100%)",
-                          }}
-                        />
-                      </button>
-                    ) : isClaimed ? (
-                      <span className="text-neon-green text-lg">✓</span>
-                    ) : (
-                      <span className="text-muted-foreground text-lg">🔒</span>
-                    )}
-                  </motion.div>
-                );
-              })}
-            </div>
-          </AnimatedItem>
+          TIERS.map((tier) => {
+            const list = all.filter((a) => a.rarity === tier.id);
+            if (list.length === 0) return null;
+            // Collected medals stand first on their shelf
+            list.sort((a, b) => Number(!!unlockedMap.get(b.id)) - Number(!!unlockedMap.get(a.id)));
+            return (
+              <section key={tier.id} className="mt-9">
+                <h2 className={`mb-3 font-display text-xl font-bold ${tier.text}`}>{tier.mn}</h2>
+                <ul className="grid grid-cols-3 gap-2.5">
+                  {list.map((ach) => {
+                    const got = !!unlockedMap.get(ach.id);
+                    return (
+                      <li key={ach.id}>
+                        <button
+                          onClick={() => setOpen(ach)}
+                          className={`press flex h-full min-h-32 w-full flex-col items-center gap-2 rounded-2xl border-2 px-2 py-4 text-center ${got ? `bg-secondary ${tier.ring}` : "border-dashed border-border"}`}
+                        >
+                          {got ? (
+                            <span className="text-4xl leading-none" aria-hidden="true">{ach.iconEmoji}</span>
+                          ) : (
+                            <span className="flex h-10 items-center text-muted-foreground"><Lock size={25} aria-label="Түгжээтэй" /></span>
+                          )}
+                          <span className={`line-clamp-2 text-[13px] font-semibold leading-tight ${got ? "" : "text-muted-foreground"}`}>{ach.name}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })
         )}
-      </AnimatedList>
+      </div>
+
+      <Sheet open={!!open} onClose={() => setOpen(null)} title={open?.name ?? ""}>
+        {open && (
+          <>
+            <p className="text-[17px] leading-relaxed">{open.description}</p>
+            <p className="mt-4 flex items-center gap-5 text-lg font-bold tnum">
+              {open.xpReward > 0 && <span className="inline-flex items-center gap-1.5 text-volt"><Zap size={20} fill="currentColor" aria-hidden="true" /> {open.xpReward} XP</span>}
+              {open.coinReward > 0 && <span className="inline-flex items-center gap-1.5 text-neon-gold"><Coins size={20} aria-hidden="true" /> {open.coinReward}</span>}
+              {unlockedMap.get(open.id)?.claimed && <span className="ml-auto inline-flex items-center gap-1.5 text-[15px] text-neon-green"><Check size={19} strokeWidth={3} aria-hidden="true" /> Авсан</span>}
+            </p>
+          </>
+        )}
+      </Sheet>
 
       <AchievementCelebration
         achievement={celebrate}

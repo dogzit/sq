@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Bird, Coins, Crown, Hand, HandFist, Handshake, Hourglass, Scissors, type LucideIcon } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import UserAvatar from "@/components/UserAvatar";
 import { ApiError, fetchJson, useUser } from "@/lib/swr";
+import { GAMES, type GameType } from "@/components/games/GameIcon";
+import { buzz } from "@/lib/haptics";
 import { getPusherClient, userChannelName } from "@/lib/pusher-client";
-
-type GameType = "RPS" | "TTT" | "COIN_FLIP";
 
 interface MatchInfo {
   id: string;
@@ -151,6 +153,7 @@ export default function MatchPage() {
 
   async function sendMove(move: RPSMove | number | Side) {
     if (busy) return;
+    buzz();
     setBusy(true);
     try {
       const res = await fetch(`/api/games/${matchId}/move`, {
@@ -180,10 +183,8 @@ export default function MatchPage() {
   if (!match || !user) {
     return (
       <>
-        <TopBar showBack title="Match" />
-        <div className="flex items-center justify-center min-h-[40vh] text-muted-foreground animate-pulse">
-          Loading...
-        </div>
+        <TopBar showBack title="Тулаан" />
+        <div className="skeleton-shimmer mx-4 mt-6 h-72 rounded-3xl" />
       </>
     );
   }
@@ -191,161 +192,232 @@ export default function MatchPage() {
   const isHost = user.id === match.hostId;
   const me = isHost ? match.host : match.guest;
   const opp = isHost ? match.guest : match.host;
+  const title = GAMES[match.gameType].mn;
 
   if (match.status === "PENDING") {
     return (
       <>
-        <TopBar showBack title="Хүлээгдэж байна" />
-        <div className="max-w-md mx-auto px-4 py-10 text-center">
-          <div className="text-4xl mb-3">⏳</div>
-          <p className="text-sm text-muted-foreground">
-            {opp.displayName}-ийн хариуг хүлээж байна
-          </p>
+        <TopBar showBack title={title} />
+        <div className="mx-auto max-w-md px-4 py-20 text-center">
+          <motion.div animate={{ rotate: [0, 0, 180, 180] }} transition={{ duration: 2.4, repeat: Infinity, times: [0, 0.4, 0.6, 1] }} className="inline-block text-neon-gold">
+            <Hourglass size={56} strokeWidth={1.7} aria-hidden="true" />
+          </motion.div>
+          <p className="mt-5 font-display text-xl font-bold">{opp.displayName} хариулах болоогүй байна</p>
+          <p className="mt-2 text-muted-foreground">Зөвшөөрмөгц тоглоом энд шууд эхэлнэ.</p>
         </div>
       </>
     );
   }
 
-  if (!endInfo && (match.status === "COMPLETED" || match.status === "CANCELLED")) {
-    const won = match.winnerId === user.id;
-    return (
-      <>
-        <TopBar showBack title="Дууссан" />
-        <div className="max-w-md mx-auto px-4 py-10 text-center space-y-3">
-          <div className="text-5xl">
-            {match.status === "CANCELLED" ? "❌" : match.isDraw ? "🤝" : won ? "🏆" : "💔"}
-          </div>
-          <div className="text-lg font-bold">
-            {match.status === "CANCELLED"
-              ? "Цуцлагдсан"
-              : match.isDraw
-              ? "Тэнцсэн"
-              : won
-              ? `+${match.betAmount * 2} 🪙`
-              : `-${match.betAmount} 🪙`}
-          </div>
-          <button onClick={() => router.push("/games")} className="btn-game w-full">
-            Games-руу буцах
-          </button>
-        </div>
-      </>
-    );
-  }
+  const closed = !endInfo && (match.status === "COMPLETED" || match.status === "CANCELLED");
+  const result = endInfo ?? { winnerId: match.winnerId, draw: match.isDraw, payout: match.betAmount * 2 };
+  const over = closed || !!endInfo;
 
   return (
     <>
-      <TopBar showBack title="Match" />
+      <TopBar showBack title={title} />
 
-      <div className="max-w-md mx-auto px-4 py-4 space-y-4 pb-24">
-        <div className="game-card p-4 flex items-center justify-between">
-          <div className="flex items-center gap-2 flex-1">
-            <UserAvatar user={me} size={36} linkToProfile={false} />
-            <div className="min-w-0">
-              <div className="text-sm font-semibold truncate">{me.displayName}</div>
-              <div className="text-[10px] text-muted-foreground">Чи</div>
-            </div>
-          </div>
-          <div className="text-xs font-mono text-neon-gold px-2">🪙 {match.betAmount}</div>
-          <div className="flex items-center gap-2 flex-1 justify-end">
-            <div className="min-w-0 text-right">
-              <div className="text-sm font-semibold truncate">{opp.displayName}</div>
-              <div className="text-[10px] text-muted-foreground">@{opp.username}</div>
-            </div>
-            <UserAvatar user={opp} size={36} linkToProfile={false} />
-          </div>
+      <div className="mx-auto max-w-md px-4 py-6">
+        <div className="flex items-center justify-between gap-3">
+          <Player user={me} name="Чи" lost={over && !result.draw && result.winnerId === opp.id} />
+          <span className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-xl bg-secondary px-3 py-2 font-display text-lg font-bold text-neon-gold tnum">
+            <Coins size={19} aria-hidden="true" /> {match.betAmount * 2}
+          </span>
+          <Player user={opp} name={opp.displayName} lost={over && !result.draw && result.winnerId === me.id} />
         </div>
 
-        {!state ? (
-          <div className="text-center text-muted-foreground">Ачаалж байна...</div>
-        ) : endInfo ? (
-          <EndCard
-            endInfo={endInfo}
-            myId={user.id}
-            betAmount={match.betAmount}
-            onBack={() => router.push("/games")}
-          />
-        ) : state.type === "RPS" ? (
-          <RPSBoard state={state} myId={user.id} busy={busy} onMove={(m) => sendMove(m)} />
-        ) : state.type === "TTT" ? (
-          <TTTBoard
-            state={state}
-            myId={user.id}
-            hostId={match.hostId}
-            busy={busy}
-            onMove={(c) => sendMove(c)}
-          />
-        ) : state.type === "COIN_FLIP" ? (
-          <CoinFlipBoard
-            state={state}
-            isHost={isHost}
-            busy={busy}
-            onPick={(s) => sendMove(s)}
-          />
-        ) : null}
+        <div className="mt-8">
+          {over ? (
+            <EndCard
+              result={result}
+              cancelled={!endInfo && match.status === "CANCELLED"}
+              state={state}
+              myId={user.id}
+              oppId={opp.id}
+              betAmount={match.betAmount}
+              onBack={() => router.push("/games")}
+            />
+          ) : !state ? (
+            <div className="skeleton-shimmer h-60 rounded-3xl" />
+          ) : state.type === "RPS" ? (
+            <RPSBoard state={state} myId={user.id} oppName={opp.displayName} busy={busy} onMove={(m) => sendMove(m)} />
+          ) : state.type === "TTT" ? (
+            <TTTBoard state={state} myId={user.id} hostId={match.hostId} oppName={opp.displayName} busy={busy} onMove={(c) => sendMove(c)} />
+          ) : (
+            <CoinFlipBoard state={state} isHost={isHost} oppName={opp.displayName} busy={busy} onPick={(s) => sendMove(s)} />
+          )}
+        </div>
       </div>
     </>
   );
 }
 
-function EndCard({
-  endInfo,
-  myId,
-  betAmount,
-  onBack,
-}: {
-  endInfo: { winnerId: string | null; draw: boolean; payout: number };
-  myId: string;
-  betAmount: number;
-  onBack: () => void;
-}) {
-  const won = endInfo.winnerId === myId;
+const HANDS: Record<RPSMove, { icon: LucideIcon; mn: string }> = {
+  ROCK: { icon: HandFist, mn: "Чулуу" },
+  PAPER: { icon: Hand, mn: "Даавуу" },
+  SCISSORS: { icon: Scissors, mn: "Хайч" },
+};
+
+function Player({ user, name, lost }: { user: MatchInfo["host"]; name: string; lost: boolean }) {
   return (
-    <div className="game-card p-6 text-center space-y-3">
-      <div className="text-5xl">{endInfo.draw ? "🤝" : won ? "🏆" : "💔"}</div>
-      <div className="text-lg font-bold">
-        {endInfo.draw ? "Тэнцсэн" : won ? `+${endInfo.payout} 🪙` : `-${betAmount} 🪙`}
+    <div className={`w-28 text-center transition-opacity duration-500 ${lost ? "opacity-45" : ""}`}>
+      <div className="flex justify-center">
+        <UserAvatar user={user} size={68} linkToProfile={false} />
       </div>
-      <button onClick={onBack} className="btn-game w-full">
-        Games-руу буцах
-      </button>
+      <div className="mt-2 truncate font-bold">{name}</div>
     </div>
   );
 }
 
-function RPSBoard({
+/** Both hands shake three times and open. The coin spins and lands. Then the result. */
+function Reveal({ state, myId, oppId }: { state: GameState | null; myId: string; oppId: string }) {
+  const reduced = useReducedMotion();
+  if (state?.type === "RPS") {
+    const mine = state.moves[myId];
+    const theirs = state.moves[oppId];
+    if (!mine || !theirs || mine === "HIDDEN" || theirs === "HIDDEN") return null;
+    return (
+      <div className="flex items-center justify-center gap-10">
+        {[mine, theirs].map((move, i) => {
+          const Icon = HANDS[move].icon;
+          return (
+            <motion.div
+              key={i}
+              initial={reduced ? false : { x: i ? 70 : -70, opacity: 0 }}
+              animate={reduced ? {} : { x: 0, opacity: 1, y: [0, -26, 0, -26, 0] }}
+              transition={{ duration: 0.8, ease: "easeInOut" }}
+              className="text-center"
+            >
+              <Icon size={92} strokeWidth={1.5} className={i ? "text-neon-pink" : "text-volt"} aria-hidden="true" />
+              <span className="mt-1 block font-semibold">{HANDS[move].mn}</span>
+            </motion.div>
+          );
+        })}
+      </div>
+    );
+  }
+  if (state?.type === "COIN_FLIP" && state.result) {
+    return (
+      <div className="flex flex-col items-center" style={{ perspective: 700 }}>
+        <motion.div initial={reduced ? false : { rotateX: 1800, y: -120 }} animate={{ rotateX: 0, y: 0 }} transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}>
+          <CoinFace side={state.result} size={128} />
+        </motion.div>
+        <span className="mt-3 font-semibold">{state.result === "HEADS" ? "Сүлд" : "Тоо"}</span>
+      </div>
+    );
+  }
+  return null;
+}
+
+function CoinFace({ side, size }: { side: Side; size: number }) {
+  const Icon = side === "HEADS" ? Crown : Bird;
+  return (
+    <span className="flex items-center justify-center rounded-full border-[6px] border-[#B98300] bg-neon-gold text-[#4A3300]" style={{ width: size, height: size }}>
+      <Icon size={size * 0.46} strokeWidth={2} aria-hidden="true" />
+    </span>
+  );
+}
+
+function EndCard({
+  result,
+  cancelled,
   state,
   myId,
-  busy,
-  onMove,
+  oppId,
+  betAmount,
+  onBack,
 }: {
-  state: RPSState;
+  result: { winnerId: string | null; draw: boolean; payout: number };
+  cancelled: boolean;
+  state: GameState | null;
   myId: string;
-  busy: boolean;
-  onMove: (m: RPSMove) => void;
+  oppId: string;
+  betAmount: number;
+  onBack: () => void;
 }) {
+  const won = result.winnerId === myId;
+  const reveal = !cancelled && (state?.type === "RPS" || state?.type === "COIN_FLIP");
+  return (
+    <div className="text-center" role="status">
+      {!cancelled && <Reveal state={state} myId={myId} oppId={oppId} />}
+      {!cancelled && state?.type === "TTT" && <Grid board={state.board} />}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.7 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ type: "spring", stiffness: 380, damping: 18, delay: reveal ? 1 : 0.1 }}
+        className="mt-7"
+      >
+        <div className={`font-display text-4xl font-black ${cancelled || result.draw ? "" : won ? "text-volt" : "text-neon-red"}`}>
+          {cancelled ? "Цуцлагдсан" : result.draw ? "Тэнцлээ" : won ? "Яллаа!" : "Ялагдлаа"}
+        </div>
+        <div className="mt-2 inline-flex items-center gap-1.5 text-lg font-semibold text-muted-foreground tnum">
+          {cancelled || result.draw ? (
+            <><Handshake size={21} aria-hidden="true" /> Coin хоёр талд буцлаа</>
+          ) : (
+            <><Coins size={21} className="text-neon-gold" aria-hidden="true" /> {won ? `+${result.payout - betAmount}` : `-${betAmount}`}</>
+          )}
+        </div>
+      </motion.div>
+      <button onClick={onBack} className="btn-game mt-7 w-full !py-4 text-base">Дахин дуудах</button>
+    </div>
+  );
+}
+
+function Turn({ children }: { children: React.ReactNode }) {
+  return <p className="mb-5 text-center font-display text-xl font-bold" role="status">{children}</p>;
+}
+
+function RPSBoard({ state, myId, oppName, busy, onMove }: { state: RPSState; myId: string; oppName: string; busy: boolean; onMove: (m: RPSMove) => void }) {
   const myMove = state.moves[myId];
   const hasMoved = myMove && myMove !== "HIDDEN";
   return (
-    <div className="game-card p-5 space-y-4">
-      <div className="text-center text-sm text-muted-foreground">
-        {hasMoved ? "Өрсөлдөгчөө хүлээж байна..." : "Сонголтоо хий"}
+    <>
+      <Turn>{hasMoved ? `${oppName}-г хүлээж байна` : "Сонго!"}</Turn>
+      <div className="grid grid-cols-3 gap-2.5">
+        {(Object.keys(HANDS) as RPSMove[]).map((m) => {
+          const { icon: Icon, mn } = HANDS[m];
+          return (
+            <button
+              key={m}
+              disabled={busy || !!hasMoved}
+              onClick={() => onMove(m)}
+              aria-pressed={myMove === m}
+              className={`press flex h-40 flex-col items-center justify-center gap-3 rounded-3xl font-bold transition-opacity ${myMove === m ? "bg-volt text-ink" : "bg-secondary"} ${hasMoved && myMove !== m ? "opacity-40" : ""}`}
+            >
+              <Icon size={52} strokeWidth={1.7} aria-hidden="true" /> {mn}
+            </button>
+          );
+        })}
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        {(["ROCK", "PAPER", "SCISSORS"] as const).map((m) => (
-          <button
-            key={m}
-            disabled={busy || !!hasMoved}
-            onClick={() => onMove(m)}
-            className={`py-6 rounded-2xl text-3xl border-2 transition-all ${
-              myMove === m
-                ? "bg-volt/20 border-volt"
-                : "bg-secondary border-border hover:border-volt/40"
-            } disabled:opacity-60`}
-          >
-            {m === "ROCK" ? "✊" : m === "PAPER" ? "✋" : "✌️"}
-          </button>
-        ))}
-      </div>
+    </>
+  );
+}
+
+function Grid({ board, disabled, onPick }: { board: TTTState["board"]; disabled?: boolean; onPick?: (i: number) => void }) {
+  return (
+    <div className="mx-auto grid max-w-[19rem] grid-cols-3 gap-2">
+      {board.map((c, i) => (
+        <button
+          key={i}
+          disabled={!onPick || disabled || c !== null}
+          onClick={() => onPick?.(i)}
+          aria-label={`${i + 1}-р нүд${c ? `, ${c}` : ", хоосон"}`}
+          className="flex aspect-square items-center justify-center rounded-2xl bg-secondary"
+        >
+          <AnimatePresence>
+            {c && (
+              <motion.svg viewBox="0 0 40 40" className={`w-3/5 ${c === "X" ? "text-volt" : "text-neon-pink"}`} fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" aria-hidden="true">
+                <motion.path
+                  d={c === "X" ? "M8 8 L32 32 M32 8 L8 32" : "M20 6 A14 14 0 1 1 19.9 6"}
+                  initial={{ pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.28, ease: "easeOut" }}
+                />
+              </motion.svg>
+            )}
+          </AnimatePresence>
+        </button>
+      ))}
     </div>
   );
 }
@@ -354,77 +426,47 @@ function TTTBoard({
   state,
   myId,
   hostId,
+  oppName,
   busy,
   onMove,
 }: {
   state: TTTState;
   myId: string;
   hostId: string;
+  oppName: string;
   busy: boolean;
   onMove: (cell: number) => void;
 }) {
   const myTurn = state.turn === myId;
-  const mySymbol = myId === hostId ? "X" : "O";
   return (
-    <div className="game-card p-5 space-y-3">
-      <div className="text-center text-sm text-muted-foreground">
-        {myTurn ? `Чиний ээлж (${mySymbol})` : "Өрсөлдөгчийн ээлж..."}
-      </div>
-      <div className="grid grid-cols-3 gap-2 max-w-[280px] mx-auto">
-        {state.board.map((c, i) => (
-          <button
-            key={i}
-            disabled={busy || !myTurn || c !== null}
-            onClick={() => onMove(i)}
-            className="aspect-square rounded-xl text-3xl font-bold border-2 bg-secondary border-border hover:border-volt/40 disabled:opacity-60 transition-all"
-          >
-            <span className={c === "X" ? "text-volt" : "text-neon-pink"}>{c ?? ""}</span>
-          </button>
-        ))}
-      </div>
-    </div>
+    <>
+      <Turn>{myTurn ? `Чиний ээлж, чи ${myId === hostId ? "X" : "O"}` : `${oppName} бодож байна`}</Turn>
+      <Grid board={state.board} disabled={busy || !myTurn} onPick={onMove} />
+    </>
   );
 }
 
-function CoinFlipBoard({
-  state,
-  isHost,
-  busy,
-  onPick,
-}: {
-  state: CoinFlipState;
-  isHost: boolean;
-  busy: boolean;
-  onPick: (s: Side) => void;
-}) {
+function CoinFlipBoard({ state, isHost, oppName, busy, onPick }: { state: CoinFlipState; isHost: boolean; oppName: string; busy: boolean; onPick: (s: Side) => void }) {
   if (!isHost) {
     return (
-      <div className="game-card p-5 space-y-3 text-center">
-        <div className="text-4xl">🪙</div>
-        <div className="text-sm text-muted-foreground">
-          {state.hostPick
-            ? `Host: ${state.hostPick}. Зоос шидэж байна...`
-            : "Өрсөлдөгч сонголтоо хийж байна..."}
-        </div>
-      </div>
+      <>
+        <Turn>{state.hostPick ? "Зоос агаарт байна" : `${oppName} талаа сонгож байна`}</Turn>
+        <motion.div className="flex justify-center" animate={{ y: [0, -16, 0] }} transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}>
+          <CoinFace side="HEADS" size={128} />
+        </motion.div>
+      </>
     );
   }
   return (
-    <div className="game-card p-5 space-y-4">
-      <div className="text-center text-sm text-muted-foreground">Талыг сонго</div>
+    <>
+      <Turn>Аль тал нь буух вэ?</Turn>
       <div className="grid grid-cols-2 gap-3">
         {(["HEADS", "TAILS"] as const).map((s) => (
-          <button
-            key={s}
-            disabled={busy || state.hostPick !== null}
-            onClick={() => onPick(s)}
-            className="py-8 rounded-2xl bg-secondary border-2 border-border hover:border-volt/40 transition-all disabled:opacity-60"
-          >
-            <div className="text-3xl">{s === "HEADS" ? "👑" : "🦅"}</div>
-            <div className="text-xs font-semibold mt-1">{s}</div>
+          <button key={s} disabled={busy || state.hostPick !== null} onClick={() => onPick(s)} className="press flex flex-col items-center gap-3 rounded-3xl bg-secondary py-7 font-bold disabled:opacity-60">
+            <CoinFace side={s} size={92} /> {s === "HEADS" ? "Сүлд" : "Тоо"}
           </button>
         ))}
       </div>
-    </div>
+    </>
   );
 }

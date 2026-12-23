@@ -1,33 +1,33 @@
 import { z } from "zod";
 
 export const loginSchema = z.object({
-  email: z.string().email("Invalid email"),
-  password: z.string().min(1, "Password required"),
+  email: z.string().email("Имэйл буруу байна"),
+  password: z.string().min(1, "Нууц үгээ бичнэ үү"),
 });
 
 export const registerSchema = z.object({
-  email: z.string().email("Invalid email"),
-  username: z.string().min(3, "Username must be 3+ characters").max(20).regex(/^[a-zA-Z0-9_]+$/, "Letters, numbers, underscores only"),
-  displayName: z.string().min(1, "Display name required").max(50),
-  password: z.string().min(6, "Password must be 6+ characters"),
+  email: z.string().email("Имэйл буруу байна"),
+  username: z.string().min(3, "Хэрэглэгчийн нэр 3-аас олон тэмдэгттэй байна").max(20).regex(/^[a-zA-Z0-9_]+$/, "Зөвхөн латин үсэг, тоо, доогуур зураас"),
+  displayName: z.string().min(1, "Нэрээ бичнэ үү").max(50),
+  password: z.string().min(6, "Нууц үг хамгийн багадаа 6 тэмдэгт"),
 });
 
 export const otpSendSchema = z.object({
-  email: z.string().email("Invalid email"),
+  email: z.string().email("Имэйл буруу байна"),
 });
 
 export const otpVerifySchema = z.object({
-  email: z.string().email("Invalid email"),
-  code: z.string().trim().length(6, "Code must be 6 digits").regex(/^\d+$/, "Digits only"),
+  email: z.string().email("Имэйл буруу байна"),
+  code: z.string().trim().length(6, "Код 6 оронтой байна").regex(/^\d+$/, "Зөвхөн тоо"),
 });
 
 export const lobbyCreateSchema = z.object({
-  name: z.string().trim().min(1, "Name required").max(50),
+  name: z.string().trim().min(1, "Нэр бичнэ үү").max(50),
   maxMembers: z.number().int().min(2).max(50).optional(),
 });
 
 export const lobbyJoinSchema = z.object({
-  code: z.string().length(6, "Code must be 6 characters"),
+  code: z.string().length(6, "Код 6 тэмдэгттэй байна"),
 });
 
 export const locationSchema = z.object({
@@ -40,11 +40,11 @@ export const locationSchema = z.object({
 });
 
 export const emergencySchema = z.object({
-  lobbyId: z.string().min(1, "Lobby ID required"),
+  lobbyId: z.string().min(1, "Баг сонгоно уу"),
 });
 
 export const questGenerateSchema = z.object({
-  lobbyId: z.string().min(1, "Lobby ID required"),
+  lobbyId: z.string().min(1, "Баг сонгоно уу"),
 });
 
 export const shopUseSchema = z.object({

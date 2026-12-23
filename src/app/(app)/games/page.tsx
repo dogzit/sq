@@ -5,18 +5,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import TopBar from "@/components/TopBar";
-import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
+import { ChevronRight, Coins } from "lucide-react";
 import { SkeletonList } from "@/components/Skeleton";
+import { GAMES, GameIcon, type GameType } from "@/components/games/GameIcon";
 import UserAvatar from "@/components/UserAvatar";
 import { fetchJson, useUser } from "@/lib/swr";
-
-type GameType = "RPS" | "TTT" | "COIN_FLIP";
-
-const GAME_OPTIONS: { value: GameType; label: string; emoji: string }[] = [
-  { value: "RPS", label: "Чулуу-Цаас-Хайч", emoji: "✊" },
-  { value: "TTT", label: "Tic-Tac-Toe", emoji: "❌" },
-  { value: "COIN_FLIP", label: "Зоос шидэх", emoji: "🪙" },
-];
 
 interface Friend {
   id: string;
@@ -109,7 +102,7 @@ export default function GamesHubPage() {
         toast.error(d.error || "Алдаа гарлаа");
         return;
       }
-      toast.success("Challenge илгээгдлээ!");
+      toast.success("Дуудлага явлаа");
       setSelectedFriend(null);
       load();
     } finally {
@@ -158,213 +151,163 @@ export default function GamesHubPage() {
   const activeMatches = matches.filter((m) => m.status === "ACTIVE");
   const recentMatches = matches.filter((m) => m.status === "COMPLETED").slice(0, 5);
 
+  const coins = user?.coins ?? 0;
+  const maxBet = Math.max(5, Math.min(5000, coins));
+
   return (
     <>
       <TopBar
         showBack
-        title="Games"
+        title="Тулаан"
         rightAction={
-          <div className="text-xs font-mono text-neon-gold">🪙 {user?.coins ?? 0}</div>
+          <span className="inline-flex items-center gap-1.5 px-2 font-display text-[15px] font-bold text-neon-gold">
+            <Coins size={18} aria-hidden="true" /> <span className="tnum">{coins.toLocaleString("en-US")}</span>
+          </span>
         }
       />
 
-      <AnimatedList className="max-w-2xl mx-auto px-4 py-4 space-y-4 pb-24">
+      <div className="mx-auto max-w-xl space-y-9 px-4 py-5">
         {/* Incoming + outgoing challenges */}
         {challenges.length > 0 && (
-          <AnimatedItem>
-            <div className="text-xs uppercase text-muted-foreground mb-2">Challenges</div>
-            <div className="space-y-2">
+          <section>
+            <h2 className="mb-1 font-display text-xl font-bold">Дуудлага</h2>
+            <ul>
               {challenges.map((c) => {
                 const incoming = c.guestId === user?.id;
                 const other = incoming ? c.host : c.guest;
-                const gameLabel = GAME_OPTIONS.find((g) => g.value === c.gameType);
                 return (
-                  <div key={c.id} className="game-card p-3.5 flex items-center gap-3">
-                    <UserAvatar user={other} size={36} linkToProfile={false} />
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-semibold truncate">
-                        {gameLabel?.emoji} {other.displayName}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {gameLabel?.label} · 🪙 {c.betAmount}
-                      </div>
-                    </div>
+                  <li key={c.id} className="flex items-center gap-3 border-b border-border py-3 last:border-0">
+                    <UserAvatar user={other} size={44} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold leading-tight">{other.displayName}</span>
+                      <Stake match={c} />
+                    </span>
                     {incoming ? (
-                      <div className="flex gap-1.5">
-                        <button
-                          onClick={() => respond(c.id, "ACCEPT")}
-                          disabled={busy}
-                          className="text-xs py-1.5 px-3 rounded-lg bg-neon-green/15 text-neon-green font-semibold disabled:opacity-40"
-                        >
-                          Тоглох
-                        </button>
-                        <button
-                          onClick={() => respond(c.id, "DECLINE")}
-                          disabled={busy}
-                          className="text-xs py-1.5 px-3 rounded-lg bg-destructive/10 text-destructive font-semibold disabled:opacity-40"
-                        >
-                          ✕
-                        </button>
-                      </div>
+                      <span className="flex gap-2">
+                        <button onClick={() => respond(c.id, "DECLINE")} disabled={busy} className="press min-h-11 rounded-xl bg-secondary px-3.5 text-sm font-semibold">Үгүй</button>
+                        <button onClick={() => respond(c.id, "ACCEPT")} disabled={busy} className="press min-h-11 rounded-xl bg-volt px-4 text-sm font-bold text-ink">Тоглоё</button>
+                      </span>
                     ) : (
-                      <button
-                        onClick={() => cancel(c.id)}
-                        disabled={busy}
-                        className="text-xs py-1.5 px-3 rounded-lg bg-secondary text-muted-foreground font-semibold disabled:opacity-40"
-                      >
-                        Цуцлах
-                      </button>
+                      <button onClick={() => cancel(c.id)} disabled={busy} className="press min-h-11 rounded-xl bg-secondary px-3.5 text-sm font-semibold">Цуцлах</button>
                     )}
-                  </div>
+                  </li>
                 );
               })}
-            </div>
-          </AnimatedItem>
+            </ul>
+          </section>
         )}
 
         {/* Matches being played: the way back into a game after leaving its page */}
         {activeMatches.length > 0 && (
-          <AnimatedItem>
-            <div className="text-xs font-bold uppercase text-muted-foreground mb-2">Явагдаж буй</div>
-            <div className="space-y-2">
-              {activeMatches.map((m) => (
-                <MatchRow key={m.id} match={m} myId={user?.id} />
-              ))}
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-2">
-              24 цагт дуусаагүй тоглолт цуцлагдаж, bet хоёр талд буцна.
-            </p>
-          </AnimatedItem>
+          <section>
+            <h2 className="mb-1 font-display text-xl font-bold">Явагдаж буй</h2>
+            <ul>{activeMatches.map((m) => <MatchRow key={m.id} match={m} myId={user?.id} />)}</ul>
+            <p className="mt-2 text-[13px] text-muted-foreground">24 цагт дуусаагүй тоглолт цуцлагдаж, coin хоёр талд буцна.</p>
+          </section>
         )}
 
         {/* Create challenge */}
-        <AnimatedItem>
-          <div className="game-card p-4 space-y-3">
-            <div className="text-xs uppercase text-muted-foreground">Шинэ challenge</div>
-
-            <div>
-              <div className="text-xs text-muted-foreground mb-1.5">Тоглоом</div>
-              <div className="grid grid-cols-3 gap-2">
-                {GAME_OPTIONS.map((g) => (
-                  <button
-                    key={g.value}
-                    onClick={() => setGameType(g.value)}
-                    className={`py-2.5 rounded-xl text-xs font-semibold border transition-all ${
-                      gameType === g.value
-                        ? "bg-volt/15 border-volt/60 text-volt"
-                        : "bg-secondary border-border text-muted-foreground"
-                    }`}
-                  >
-                    <div className="text-lg">{g.emoji}</div>
-                    <div className="text-[10px] mt-0.5">{g.label}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-xs text-muted-foreground mb-1.5">
-                Bet: <span className="font-mono text-neon-gold">{bet}</span> 🪙
-              </div>
-              <input
-                type="range"
-                min={5}
-                max={Math.max(5, Math.min(5000, user?.coins ?? 5000))}
-                step={5}
-                value={bet}
-                onChange={(e) => setBet(Number(e.target.value))}
-                className="w-full"
-              />
-            </div>
-
-            <div>
-              <div className="text-xs text-muted-foreground mb-1.5">Найз сонго</div>
-              {loading ? (
-                <SkeletonList count={3} />
-              ) : friends.length === 0 ? (
-                <div className="text-xs text-muted-foreground p-3 bg-secondary rounded-xl text-center">
-                  Найз байхгүй байна.{" "}
-                  <Link href="/users" className="text-volt underline">
-                    Хүмүүс хайх
-                  </Link>
-                </div>
-              ) : (
-                <div className="space-y-1.5 max-h-60 overflow-y-auto">
-                  {friends.map((f) => (
-                    <button
-                      key={f.id}
-                      onClick={() => setSelectedFriend(f)}
-                      className={`w-full game-card p-2.5 flex items-center gap-2.5 transition-all ${
-                        selectedFriend?.id === f.id
-                          ? "border-volt/60 bg-volt/5"
-                          : ""
-                      }`}
-                    >
-                      <UserAvatar user={f} size={32} linkToProfile={false} />
-                      <div className="flex-1 min-w-0 text-left">
-                        <div className="text-sm font-semibold truncate">{f.displayName}</div>
-                        <div className="text-[10px] text-muted-foreground truncate">
-                          @{f.username} · 🪙 {f.coins}
-                        </div>
-                      </div>
-                      {selectedFriend?.id === f.id && (
-                        <span className="text-volt text-sm">✓</span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <button
-              onClick={sendChallenge}
-              disabled={!selectedFriend || busy || (user?.coins ?? 0) < bet}
-              className="btn-game w-full disabled:opacity-40"
-            >
-              {busy ? "..." : "Challenge илгээх →"}
-            </button>
+        <section>
+          <h2 className="font-display text-xl font-bold">Найзаа дууд</h2>
+          <div className="mt-4 grid grid-cols-3 gap-2" role="group" aria-label="Тоглоом">
+            {(Object.keys(GAMES) as GameType[]).map((g) => (
+              <button
+                key={g}
+                onClick={() => setGameType(g)}
+                aria-pressed={gameType === g}
+                className={`press flex h-32 flex-col justify-between rounded-2xl p-3 text-left transition-opacity ${GAMES[g].cls} ${gameType === g ? "" : "opacity-45"}`}
+              >
+                <GameIcon type={g} size={38} />
+                <span className="text-[15px] font-bold leading-tight">{GAMES[g].mn}</span>
+              </button>
+            ))}
           </div>
-        </AnimatedItem>
+
+          <h3 className="mb-2 mt-6 font-bold">Хэнтэй?</h3>
+          {loading ? (
+            <SkeletonList count={1} />
+          ) : friends.length === 0 ? (
+            <p className="text-muted-foreground">
+              Найз хараахан алга.{" "}
+              <Link href="/users" className="font-semibold text-volt">Хүн хайх</Link>
+            </p>
+          ) : (
+            <ul className="hide-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4">
+              {friends.map((f) => {
+                const on = selectedFriend?.id === f.id;
+                return (
+                  <li key={f.id}>
+                    <button
+                      onClick={() => setSelectedFriend(on ? null : f)}
+                      aria-pressed={on}
+                      className={`press flex w-[5.5rem] flex-col items-center gap-1.5 rounded-2xl border-2 px-1 py-3 ${on ? "border-volt bg-secondary" : "border-transparent"}`}
+                    >
+                      <UserAvatar user={f} size={52} linkToProfile={false} />
+                      <span className="w-full truncate text-center text-sm font-semibold">{f.displayName}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          <label className="mt-5 block">
+            <span className="flex items-baseline justify-between">
+              <span className="font-bold">Дэнчин</span>
+              <span className="inline-flex items-center gap-1.5 font-display text-2xl font-bold text-neon-gold tnum">
+                <Coins size={21} aria-hidden="true" /> {bet}
+              </span>
+            </span>
+            <input type="range" min={5} max={maxBet} step={5} value={Math.min(bet, maxBet)} onChange={(e) => setBet(Number(e.target.value))} className="mt-2 h-11 w-full" />
+          </label>
+
+          <button onClick={sendChallenge} disabled={!selectedFriend || busy || coins < bet} className="btn-game mt-3 w-full !py-4 text-base">
+            {coins < bet ? "Coin хүрэхгүй байна" : selectedFriend ? `${selectedFriend.displayName}-г дуудах` : "Эхлээд найзаа сонго"}
+          </button>
+        </section>
 
         {recentMatches.length > 0 && (
-          <AnimatedItem>
-            <div className="text-xs font-bold uppercase text-muted-foreground mb-2">Сүүлийн тоглолт</div>
-            <div className="space-y-2">
-              {recentMatches.map((m) => (
-                <MatchRow key={m.id} match={m} myId={user?.id} />
-              ))}
-            </div>
-          </AnimatedItem>
+          <section>
+            <h2 className="mb-1 font-display text-xl font-bold">Сүүлийн тоглолт</h2>
+            <ul>{recentMatches.map((m) => <MatchRow key={m.id} match={m} myId={user?.id} />)}</ul>
+          </section>
         )}
-      </AnimatedList>
+      </div>
     </>
+  );
+}
+
+function Stake({ match }: { match: Challenge }) {
+  return (
+    <span className="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+      <GameIcon type={match.gameType} size={15} /> <span className="truncate">{GAMES[match.gameType].mn}</span>
+      <Coins size={14} className="ml-1 text-neon-gold" aria-hidden="true" /> <span className="tnum">{match.betAmount}</span>
+    </span>
   );
 }
 
 function MatchRow({ match, myId }: { match: Match; myId?: string }) {
   const other = match.guestId === myId ? match.host : match.guest;
-  const game = GAME_OPTIONS.find((g) => g.value === match.gameType);
-  const result =
-    match.status === "ACTIVE"
-      ? { text: "Тоглох →", cls: "text-neon-green" }
-      : match.isDraw
-        ? { text: "Тэнцсэн", cls: "text-muted-foreground" }
-        : match.winnerId === myId
-          ? { text: `+${match.betAmount} 🪙`, cls: "text-neon-green" }
-          : { text: `-${match.betAmount} 🪙`, cls: "text-neon-red" };
+  const result = match.isDraw
+    ? { text: "Тэнцсэн", cls: "text-muted-foreground" }
+    : match.winnerId === myId
+      ? { text: `+${match.betAmount}`, cls: "text-neon-green" }
+      : { text: `-${match.betAmount}`, cls: "text-neon-red" };
 
   return (
-    <Link href={`/games/${match.id}`} className="game-card p-3 flex items-center gap-3">
-      <UserAvatar user={other} size={36} linkToProfile={false} />
-      <div className="flex-1 min-w-0">
-        <div className="text-sm font-semibold truncate">
-          {game?.emoji} {other.displayName}
-        </div>
-        <div className="text-[11px] text-muted-foreground">
-          {game?.label} · 🪙 {match.betAmount}
-        </div>
-      </div>
-      <span className={`text-xs font-semibold ${result.cls}`}>{result.text}</span>
-    </Link>
+    <li className="border-b border-border last:border-0">
+      <Link href={`/games/${match.id}`} className="flex items-center gap-3 py-3">
+        <UserAvatar user={other} size={44} linkToProfile={false} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold leading-tight">{other.displayName}</span>
+          <Stake match={match} />
+        </span>
+        {match.status === "ACTIVE" ? (
+          <span className="inline-flex items-center gap-0.5 text-sm font-bold text-volt">Тоглох <ChevronRight size={18} aria-hidden="true" /></span>
+        ) : (
+          <span className={`font-display font-bold tnum ${result.cls}`}>{result.text}</span>
+        )}
+      </Link>
+    </li>
   );
 }
