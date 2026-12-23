@@ -698,6 +698,38 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect(await db.pulseCheck.findMany({ where: { userId: a.id } })).toMatchObject([{ connected: 5 }]);
     });
 
+    it("gives a lobby its daily quests once, even when the job runs twice", async () => {
+      const { GET, POST } = await import("@/app/api/cron/ai-daily-quests/route");
+      const { mongoliaEndOfDay } = await import("@/lib/mongolia-time");
+      vi.stubEnv("CRON_SECRET", "cron-test-secret");
+      await db.lobby.updateMany({ data: { isActive: false } });
+      const [a, admin] = [await makeUser(), await makeUser({ isAdmin: true })];
+      const lobby = await makeLobby([a]);
+      const run = () => GET(new Request("http://x/api", { headers: { authorization: "Bearer cron-test-secret" } }));
+      expect((await GET(new Request("http://x/api"))).status).toBe(401);
+      expect(await (await run()).json()).toMatchObject({ lobbies: 1, inserted: 5 });
+      expect(await (await run()).json()).toMatchObject({ lobbies: 0, inserted: 0 });
+      const quests = await db.quest.findMany({ where: { lobbyId: lobby.id } });
+      expect(quests).toHaveLength(5);
+      // They last until midnight in Mongolia, not until midnight in London (08:00 there)
+      for (const q of quests) expect(q.expiresAt).toEqual(mongoliaEndOfDay());
+      expect((await call(admin, POST as unknown as Handler, {})).data).toMatchObject({ inserted: 5 });
+    });
+
+    it("gives the trivia medal for ten correct answers", async () => {
+      const { checkAchievements } = await import("@/lib/achievements");
+      await db.achievement.upsert({ where: { key: "trivia_perfect" }, update: {}, create: { key: "trivia_perfect", name: "Trivia King", description: "d", iconEmoji: "x" } });
+      const [a, author] = [await makeUser(), await makeUser()];
+      const answer = async (isCorrect: boolean) => {
+        const q = await db.triviaQuestion.create({ data: { question: "?", options: ["a", "b", "c", "d"], correctIndex: 0, creatorId: author.id, status: "APPROVED" } });
+        await db.userTriviaAnswer.create({ data: { userId: a.id, questionId: q.id, selectedIndex: isCorrect ? 0 : 1, isCorrect } });
+      };
+      for (let i = 0; i < 10; i++) await answer(i > 0);
+      expect(await checkAchievements(a.id, { triviaCorrect: true })).toEqual([]);
+      await answer(true);
+      expect(await checkAchievements(a.id, { triviaCorrect: true })).toEqual(["trivia_perfect"]);
+    });
+
     it("keeps the old phone number when the form does not send one", async () => {
       const { POST } = await import("@/app/api/user/complete-profile/route");
       const a = await makeUser({ phone: "99112233" });

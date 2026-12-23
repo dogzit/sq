@@ -6,7 +6,7 @@ import { lobbyBrief, questFields } from "@/lib/quests";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { isCronRequest } from "@/lib/cron-auth";
-import { mongoliaEndOfDay } from "@/lib/mongolia-time";
+import { mongoliaEndOfDay, mongoliaStartOfDay } from "@/lib/mongolia-time";
 import { resolveExpiredSubmissions } from "@/lib/submissions";
 
 // Vercel Cron — өдөр бүр өглөө 07:00 UTC+8 (Mongolia)
@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   if (!isCronRequest(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return generateAndInsert();
+  return generateAndInsert(false);
 }
 
 export async function POST() {
@@ -29,10 +29,11 @@ export async function POST() {
   if (!(await isAdmin(user.id))) {
     return NextResponse.json({ error: "Хандах эрхгүй байна" }, { status: 403 });
   }
-  return generateAndInsert();
+  // An admin who presses the button wants more quests, even when today's are there
+  return generateAndInsert(true);
 }
 
-async function generateAndInsert() {
+async function generateAndInsert(evenIfDone: boolean) {
   try {
     const startedAt = new Date();
 
@@ -46,7 +47,13 @@ async function generateAndInsert() {
     await resolveExpiredSubmissions({}, 100);
 
     const lobbies = await prisma.lobby.findMany({
-      where: { isActive: true },
+      where: {
+        isActive: true,
+        // Two deployments share this database and both run this job. The second one finds nothing left to do.
+        ...(!evenIfDone && {
+          quests: { none: { questType: "DAILY", isAiGenerated: true, createdAt: { gte: mongoliaStartOfDay(startedAt) } } },
+        }),
+      },
       select: { id: true },
     });
 
@@ -56,7 +63,7 @@ async function generateAndInsert() {
         lobbies: 0,
         generated: 0,
         inserted: 0,
-        message: "Идэвхтэй lobby алга",
+        message: "Quest шаардлагатай баг алга",
       });
     }
 
