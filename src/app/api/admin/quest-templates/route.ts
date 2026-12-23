@@ -25,6 +25,7 @@ export async function GET(req: NextRequest) {
       title: true,
       description: true,
       difficulty: true,
+      pillar: true,
       xpReward: true,
       coinReward: true,
       status: true,

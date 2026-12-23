@@ -1,203 +1,102 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ArrowLeft, Lock, TriangleAlert } from "lucide-react";
 import { useAdmin } from "@/lib/admin/AdminProvider";
-import AdminInbox from "./AdminInbox";
+import { ADMIN_NAV, isActive } from "@/lib/admin/nav";
 import ThemeToggle from "@/components/ThemeToggle";
-
-type NavItem = {
-  href: string;
-  label: string;
-  emoji: string;
-  badge?: number;
-};
+import { SkeletonList } from "@/components/Skeleton";
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const { data, error } = useAdmin();
   const pathname = usePathname();
+  const tabs = useRef<HTMLDivElement>(null);
+  const ready = !!data;
 
-  if (error) {
+  // On a phone the tab row is longer than the screen: keep the open one in view
+  useEffect(() => {
+    const on = tabs.current?.querySelector<HTMLElement>("[aria-current]");
+    if (on && tabs.current) tabs.current.scrollLeft = on.offsetLeft - 16;
+  }, [pathname, ready]);
+
+  if (error || !data) {
     const denied = error === "Access denied";
     return (
       <>
-        <AdminFallbackBar />
-        <div className="flex items-center justify-center min-h-[60vh] px-4">
-          <div className="game-card p-8 text-center max-w-sm">
-            <div className="text-4xl mb-3">{denied ? "🔒" : "⚠️"}</div>
-            <h2 className="font-display text-lg font-bold mb-1">
-              {denied ? "Access Denied" : "Алдаа гарлаа"}
-            </h2>
-            <p className="text-sm text-muted-foreground break-words">
-              {denied ? "You don't have admin privileges." : error}
-            </p>
+        <Bar title="Админ" back="/dashboard" />
+        {!error ? (
+          <div className="mx-auto max-w-7xl px-4 py-6"><SkeletonList count={6} /></div>
+        ) : (
+          <div className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">
+            {denied ? <Lock size={40} className="text-neon-gold" aria-hidden="true" /> : <TriangleAlert size={40} className="text-neon-red" aria-hidden="true" />}
+            <h2 className="mt-4 font-display text-xl font-bold">{denied ? "Энд зөвхөн админ орно" : "Уншиж чадсангүй"}</h2>
+            {!denied && <p className="mt-1 max-w-sm break-words text-muted-foreground">{error}</p>}
           </div>
-        </div>
+        )}
       </>
     );
   }
 
-  if (!data) {
-    return (
-      <>
-        <AdminFallbackBar />
-        <div className="flex items-center justify-center min-h-[60vh]">
-          <div className="text-muted-foreground animate-pulse font-display">
-            Loading admin panel...
-          </div>
-        </div>
-      </>
-    );
-  }
-
-  const nav: NavItem[] = [
-    { href: "/admin", label: "Dashboard", emoji: "📊" },
-    {
-      href: "/admin/submissions",
-      label: "Submissions",
-      emoji: "📸",
-      badge: data.stats.pendingSubmissionCount,
-    },
-    {
-      href: "/admin/quest-templates",
-      label: "User Quests",
-      emoji: "🎯",
-      badge: data.stats.pendingQuestTemplateCount,
-    },
-    {
-      href: "/admin/trivia",
-      label: "Trivia",
-      emoji: "🧠",
-      badge: data.stats.pendingTriviaCount,
-    },
-    { href: "/admin/users", label: "Users", emoji: "👥" },
-    { href: "/admin/quests", label: "Quests", emoji: "⚡" },
-    { href: "/admin/lobbies", label: "Lobbies", emoji: "🏠" },
-    { href: "/admin/shop", label: "Shop", emoji: "🛒" },
-    { href: "/admin/achievements", label: "Achievements", emoji: "🏆" },
-    { href: "/admin/effects", label: "Effects", emoji: "✨" },
-    { href: "/admin/broadcast", label: "Broadcast", emoji: "📣" },
-    { href: "/admin/crons", label: "Crons", emoji: "⏰" },
-  ];
+  const badge = (count: number) => count > 0 && (
+    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-neon-pink px-1.5 text-[12px] font-bold text-[#22000E] tnum">{count > 99 ? "99+" : count}</span>
+  );
 
   return (
     <>
-      {/* ───── Top bar (custom — replaces shared TopBar) ───── */}
-      <header className="sticky top-0 z-40 border-b border-border/50 bg-background/80 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto flex items-center justify-between px-4 lg:px-6 py-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <Link
-              href="/dashboard"
-              className="text-muted-foreground hover:text-foreground transition-colors active:scale-95"
-              aria-label="Аппаас гарах"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M19 12H5M12 19l-7-7 7-7" />
-              </svg>
-            </Link>
-            <div className="min-w-0">
-              <h1 className="font-display text-base font-bold tracking-tight flex items-center gap-2">
-                <span className="text-[10px] font-mono uppercase tracking-widest px-1.5 py-0.5 rounded bg-neon-red/15 text-neon-red">
-                  Admin
-                </span>
-                <span className="truncate">
-                  {nav.find((n) => isActive(n.href, pathname))?.label ?? "Panel"}
-                </span>
-              </h1>
-            </div>
-          </div>
+      <Bar title={ADMIN_NAV.find((n) => isActive(n.href, pathname))?.label ?? "Админ"} back={pathname === "/admin" ? "/dashboard" : "/admin"} />
 
-          <div className="flex items-center gap-1.5">
-            <AdminInbox data={data} />
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
-
-      {/* ───── Body: sidebar (lg+) + main ───── */}
-      <div className="max-w-7xl mx-auto lg:flex lg:gap-6 lg:px-6 lg:py-6">
-        {/* Sidebar — desktop only */}
-        <aside className="hidden lg:block w-60 flex-shrink-0">
-          <nav className="sticky top-[68px] space-y-1">
-            {nav.map((item) => {
-              const active = isActive(item.href, pathname);
+      <div className="mx-auto max-w-7xl lg:flex lg:gap-10 lg:px-6 lg:py-6">
+        <nav aria-label="Админ цэс" className="hidden w-60 flex-shrink-0 lg:block">
+          <ul className="sticky top-20 space-y-1">
+            {ADMIN_NAV.map(({ href, label, icon: Icon, count }) => {
+              const active = isActive(href, pathname);
               return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                    active
-                      ? "bg-volt/10 text-volt ring-1 ring-volt/30"
-                      : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
-                  }`}
-                >
-                  <span className="text-lg">{item.emoji}</span>
-                  <span className="flex-1">{item.label}</span>
-                  {(item.badge ?? 0) > 0 && (
-                    <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-neon-red text-[10px] font-bold text-white flex items-center justify-center">
-                      {item.badge! > 99 ? "99+" : item.badge}
-                    </span>
-                  )}
-                </Link>
+                <li key={href}>
+                  <Link href={href} aria-current={active ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 font-medium ${active ? "bg-volt text-ink" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}>
+                    <Icon size={19} aria-hidden="true" />
+                    <span className="flex-1">{label}</span>
+                    {badge(count?.(data.stats) ?? 0)}
+                  </Link>
+                </li>
               );
             })}
-          </nav>
-        </aside>
+          </ul>
+        </nav>
 
-        {/* Mobile sub-nav (horizontal scroll) — visible only when not on /admin root */}
         {pathname !== "/admin" && (
-          <div className="lg:hidden border-b border-border/50 bg-background/60">
-            <div className="flex gap-1 overflow-x-auto hide-scrollbar px-4 py-2 snap-x">
-              {nav.map((item) => {
-                const active = isActive(item.href, pathname);
+          <nav aria-label="Админ цэс" className="border-b border-border lg:hidden">
+            <div ref={tabs} className="hide-scrollbar relative flex gap-2 overflow-x-auto px-4 py-2">
+              {ADMIN_NAV.slice(1).map(({ href, label, icon: Icon, count }) => {
+                const active = isActive(href, pathname);
                 return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`relative snap-start flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
-                      active
-                        ? "bg-volt text-ink"
-                        : "bg-secondary text-muted-foreground"
-                    }`}
-                  >
-                    <span>{item.emoji}</span>
-                    {item.label}
-                    {(item.badge ?? 0) > 0 && (
-                      <span className="min-w-[16px] h-4 px-1 rounded-full bg-neon-red text-[9px] font-bold text-white flex items-center justify-center">
-                        {item.badge! > 9 ? "9+" : item.badge}
-                      </span>
-                    )}
+                  <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex h-11 flex-shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold ${active ? "bg-volt text-ink" : "bg-secondary text-muted-foreground"}`}>
+                    <Icon size={17} aria-hidden="true" /> {label} {badge(count?.(data.stats) ?? 0)}
                   </Link>
                 );
               })}
             </div>
-          </div>
+          </nav>
         )}
 
-        {/* Main content */}
-        <main className="flex-1 min-w-0 px-4 py-4 lg:py-0 lg:px-0 pb-24">
-          {children}
-        </main>
+        <main className="min-w-0 flex-1 px-4 pb-28 pt-5 lg:px-0 lg:pt-0">{children}</main>
       </div>
     </>
   );
 }
 
-function isActive(href: string, pathname: string): boolean {
-  if (href === "/admin") return pathname === "/admin";
-  return pathname.startsWith(href);
-}
-
-function AdminFallbackBar() {
+function Bar({ title, back }: { title: string; back: string }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-border/50 bg-background/80 backdrop-blur-xl">
-      <div className="max-w-7xl mx-auto flex items-center justify-between px-4 py-3">
-        <h1 className="font-display text-base font-bold flex items-center gap-2">
-          <span className="text-[10px] font-mono uppercase tracking-widest px-1.5 py-0.5 rounded bg-neon-red/15 text-neon-red">
-            Admin
-          </span>
-          Panel
-        </h1>
+    <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-xl">
+      <div className="mx-auto flex h-[3.75rem] max-w-7xl items-center justify-between px-4 lg:px-6">
+        <div className="flex min-w-0 items-center gap-1">
+          <Link href={back} aria-label="Буцах" className="press -ml-3 flex h-11 w-11 flex-shrink-0 items-center justify-center text-muted-foreground hover:text-foreground">
+            <ArrowLeft size={22} aria-hidden="true" />
+          </Link>
+          <h1 className="truncate font-display text-[1.05rem] font-bold">{title}</h1>
+        </div>
+        <ThemeToggle />
       </div>
     </header>
   );

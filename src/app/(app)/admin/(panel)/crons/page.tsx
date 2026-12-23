@@ -7,23 +7,20 @@ type CronDef = {
   key: string;
   label: string;
   description: string;
-  emoji: string;
   endpoint: string;
 };
 
 const crons: CronDef[] = [
   {
     key: "ai-daily-quests",
-    label: "AI Daily Quests",
-    description: "Идэвхтэй lobby бүрд AI-аар daily quest үүсгэнэ",
-    emoji: "⚡",
+    label: "Өдрийн quest бичих",
+    description: "Баг бүрд AI-аар өнөөдрийн quest бичнэ",
     endpoint: "/api/cron/ai-daily-quests",
   },
   {
     key: "safe-mode-daily",
-    label: "Safe Mode Daily",
-    description: "Safe-mode дуусах хугацаа шалгана, цаашид цуцална",
-    emoji: "🛡",
+    label: "Амралтын горим шалгах",
+    description: "Хугацаа нь дууссан амралтыг хаана",
     endpoint: "/api/cron/safe-mode-daily",
   },
 ];
@@ -51,7 +48,7 @@ export default function AdminCronsPage() {
         }));
         return;
       }
-      toast.success(`${cron.label} ажиллав`);
+      toast.success(`${cron.label}: боллоо`);
       setState((s) => ({
         ...s,
         [cron.key]: {
@@ -71,40 +68,29 @@ export default function AdminCronsPage() {
   }
 
   return (
-    <div className="space-y-2">
-      {crons.map((c) => {
-        const st = state[c.key] ?? { status: "idle" as const };
-        return (
-          <div key={c.key} className="game-card p-4 space-y-2">
-            <div className="flex items-center gap-3">
-              <div className="emoji-ring">{c.emoji}</div>
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-semibold">{c.label}</div>
-                <div className="text-xs text-muted-foreground truncate">{c.description}</div>
+    <div className="mx-auto max-w-2xl">
+      <p className="mb-2 text-muted-foreground">Эдгээр нь өдөр бүр өөрөө ажилладаг. Одоо шууд ажиллуулж бас болно.</p>
+      <ul>
+        {crons.map((c) => {
+          const st = state[c.key] ?? { status: "idle" as const };
+          return (
+            <li key={c.key} className="border-b border-border py-4 last:border-0">
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-semibold">{c.label}</h2>
+                  <p className="text-sm text-muted-foreground">{c.description}</p>
+                </div>
+                <button disabled={st.status === "running"} onClick={() => run(c)} className="btn-game flex-shrink-0">{st.status === "running" ? "Ажиллаж байна" : "Ажиллуулах"}</button>
               </div>
-              <button
-                disabled={st.status === "running"}
-                onClick={() => run(c)}
-                className="btn-game text-xs py-2 px-4 disabled:opacity-40"
-              >
-                {st.status === "running" ? "..." : "Run"}
-              </button>
-            </div>
-            {st.message && (
-              <div
-                className={`text-[11px] font-mono break-all rounded-lg p-2 ${
-                  st.status === "ok"
-                    ? "bg-neon-green/10 text-neon-green"
-                    : "bg-destructive/10 text-destructive"
-                }`}
-              >
-                <div className="opacity-60 text-[10px] mb-0.5">{st.at}</div>
-                {st.message}
-              </div>
-            )}
-          </div>
-        );
-      })}
+              {st.message && (
+                <p role="status" className={`mt-3 break-all rounded-xl bg-secondary p-3 font-mono text-sm ${st.status === "ok" ? "text-volt" : "text-neon-red"}`}>
+                  {st.at} {st.message}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

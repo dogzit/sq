@@ -2,15 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import AchievementModal from "@/components/admin/AchievementModal";
+import AchievementModal, { RARITY_MN } from "@/components/admin/AchievementModal";
+import { AddButton, DeleteButton, EditButton, Empty, Row } from "@/components/admin/ui";
+import { SkeletonList } from "@/components/Skeleton";
 import type { AdminAchievement, AchievementPayload } from "@/lib/admin/types";
-
-const rarityClass: Record<string, string> = {
-  COMMON: "bg-secondary text-muted-foreground",
-  RARE: "bg-neon-blue/10 text-neon-blue",
-  EPIC: "bg-neon-violet/15 text-neon-violet",
-  LEGENDARY: "bg-neon-gold/15 text-neon-gold",
-};
 
 export default function AdminAchievementsPage() {
   const [items, setItems] = useState<AdminAchievement[] | null>(null);
@@ -78,64 +73,27 @@ export default function AdminAchievementsPage() {
         />
       )}
 
-      <div className="space-y-2">
-        <button
-          onClick={() => setCreating(true)}
-          className="w-full game-card p-4 text-center border-2 border-dashed border-border hover:border-volt/40 transition-all group"
-        >
-          <span className="text-sm font-medium text-muted-foreground group-hover:text-volt transition-colors">
-            + Шинэ achievement
-          </span>
-        </button>
-
+      <div className="mx-auto max-w-2xl">
+        <AddButton onClick={() => setCreating(true)}>Шинэ шагнал</AddButton>
         {!items ? (
-          <div className="game-card p-8 text-center text-sm text-muted-foreground animate-pulse">
-            Уншиж байна...
-          </div>
+          <div className="mt-4"><SkeletonList count={5} /></div>
         ) : items.length === 0 ? (
-          <div className="game-card p-8 text-center text-sm text-muted-foreground">
-            Achievement байхгүй
-          </div>
+          <Empty>Шагнал алга.</Empty>
         ) : (
-          items.map((a) => (
-            <div key={a.id} className="game-card p-3.5 flex items-center gap-3">
-              <div className="text-2xl flex-shrink-0">{a.iconEmoji}</div>
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-semibold truncate">{a.name}</div>
-                <div className="text-xs text-muted-foreground truncate">{a.description}</div>
-                <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                  <span className={`pill text-[10px] ${rarityClass[a.rarity] ?? rarityClass.COMMON}`}>
-                    {a.rarity}
-                  </span>
-                  <span className="text-[10px] font-mono text-neon-gold">⚡ {a.xpReward}</span>
-                  <span className="text-[10px] font-mono text-neon-pink">🪙 {a.coinReward}</span>
-                  <span className="text-[10px] text-muted-foreground">{a._count.unlocks} unlocks</span>
-                </div>
-              </div>
-              <div className="flex gap-1 flex-shrink-0">
-                <button
-                  onClick={() => setEditing(a)}
-                  className="p-2 rounded-lg hover:bg-secondary transition-colors"
-                  title="Edit"
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
-                  </svg>
-                </button>
-                <button
-                  onClick={() => remove(a.id, a.name)}
-                  className="p-2 rounded-lg hover:bg-destructive/10 transition-colors text-destructive"
-                  title="Delete"
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M3 6h18" />
-                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-          ))
+          <ul className="mt-3">
+            {items.map((a) => (
+              <Row
+                key={a.id}
+                lead={<span className="w-10 flex-shrink-0 text-center text-2xl" aria-hidden="true">{a.iconEmoji}</span>}
+                title={a.name}
+                detail={a.description}
+                meta={<><span>{RARITY_MN[a.rarity]}</span><span className="text-volt">{a.xpReward} XP</span><span className="text-neon-gold">{a.coinReward} coin</span><span>{a._count.unlocks} хүн авсан</span></>}
+              >
+                <EditButton onClick={() => setEditing(a)} name={a.name} />
+                <DeleteButton onClick={() => remove(a.id, a.name)} name={a.name} />
+              </Row>
+            ))}
+          </ul>
         )}
       </div>
     </>

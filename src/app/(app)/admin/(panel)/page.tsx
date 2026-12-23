@@ -1,325 +1,105 @@
 "use client";
 
 import Link from "next/link";
+import { ChevronRight, CircleCheck, Download } from "lucide-react";
 import { useAdmin } from "@/lib/admin/AdminProvider";
-import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
+import { ADMIN_NAV } from "@/lib/admin/nav";
+import { Row } from "@/components/admin/ui";
 import UserAvatar from "@/components/UserAvatar";
 import { formatTimeAgo } from "@/lib/utils";
+
+const H2 = "font-display text-xl font-bold leading-tight";
 
 export default function AdminDashboardPage() {
   const { data } = useAdmin();
   if (!data) return null;
-
   const s = data.stats;
 
+  const waiting = [
+    ...data.inbox.pendingSubmissions.map((it) => ({ id: it.id, href: it.quest ? `/quests/${it.quest.id}` : "/admin/submissions", user: it.user, title: it.quest?.title ?? "Устсан quest", kind: "Зураг", at: it.createdAt })),
+    ...data.inbox.pendingQuestTemplates.map((it) => ({ id: it.id, href: "/admin/quest-templates", user: it.creator, title: it.title, kind: "Quest санал", at: it.createdAt })),
+    ...data.inbox.pendingTrivia.map((it) => ({ id: it.id, href: "/admin/trivia", user: it.creator, title: it.question, kind: "Trivia", at: it.createdAt })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+
+  const stats = [
+    { label: "хүн", value: s.userCount, extra: s.last24hUserCount ? `+${s.last24hUserCount} өнөөдөр` : null },
+    { label: "баг", value: s.lobbyCount, extra: null },
+    { label: "илгээсэн зураг", value: s.submissionCount, extra: s.last24hSubmissionCount ? `+${s.last24hSubmissionCount} өнөөдөр` : null },
+    { label: "нээлттэй quest", value: s.activeQuestCount, extra: `нийт ${s.questCount.toLocaleString()}` },
+  ];
+
   return (
-    <AnimatedList className="space-y-6 lg:space-y-8">
-      {/* ── STAT TILES ────────────────────────────── */}
-      <AnimatedItem>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <Stat label="Users" value={s.userCount} delta={s.last24hUserCount} color="text-volt" emoji="👥" />
-          <Stat label="Lobbies" value={s.lobbyCount} color="text-neon-blue" emoji="🏠" />
-          <Stat label="Quests" value={s.questCount} sub={`${s.activeQuestCount} active`} color="text-neon-gold" emoji="⚡" />
-          <Stat label="Submissions" value={s.submissionCount} delta={s.last24hSubmissionCount} color="text-neon-green" emoji="📸" />
-          <Stat label="Shop items" value={s.shopItemCount} color="text-neon-pink" emoji="🛒" />
-          <Stat label="Pending" value={s.pendingSubmissionCount + s.pendingQuestTemplateCount + s.pendingTriviaCount} color="text-neon-red" emoji="🚨" />
-        </div>
-      </AnimatedItem>
-
-      {/* ── PENDING ACTION PANELS ──────────────────── */}
-      <AnimatedItem>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <PendingPanel
-            title="Submission Veto"
-            href="/admin/submissions"
-            count={s.pendingSubmissionCount}
-            emoji="📸"
-            color="text-neon-green"
-            ring="border-neon-green/30"
-            empty="Шинэ submission байхгүй"
-          >
-            {data.inbox.pendingSubmissions.slice(0, 4).map((it) => (
-              <PendingRow
-                key={it.id}
-                href={it.quest ? `/quests/${it.quest.id}` : "/admin/submissions"}
-                user={it.user}
-                title={it.quest?.title ?? "Quest устсан"}
-                subtitle={`${it.mediaType === "VIDEO" ? "🎥" : "🖼️"} ${formatTimeAgo(new Date(it.createdAt))}`}
-              />
-            ))}
-          </PendingPanel>
-
-          <PendingPanel
-            title="User Quest батлах"
-            href="/admin/quest-templates"
-            count={s.pendingQuestTemplateCount}
-            emoji="🎯"
-            color="text-volt"
-            ring="border-volt/30"
-            empty="Шинэ санал байхгүй"
-          >
-            {data.inbox.pendingQuestTemplates.slice(0, 4).map((it) => (
-              <PendingRow
-                key={it.id}
-                href="/admin/quest-templates"
-                user={it.creator}
-                title={it.title}
-                subtitle={formatTimeAgo(new Date(it.createdAt))}
-              />
-            ))}
-          </PendingPanel>
-
-          <PendingPanel
-            title="Trivia батлах"
-            href="/admin/trivia"
-            count={s.pendingTriviaCount}
-            emoji="🧠"
-            color="text-neon-gold"
-            ring="border-neon-gold/30"
-            empty="Шинэ асуулт байхгүй"
-          >
-            {data.inbox.pendingTrivia.slice(0, 4).map((it) => (
-              <PendingRow
-                key={it.id}
-                href="/admin/trivia"
-                user={it.creator}
-                title={it.question}
-                subtitle={formatTimeAgo(new Date(it.createdAt))}
-              />
-            ))}
-          </PendingPanel>
-        </div>
-      </AnimatedItem>
-
-      {/* ── QUICK NAV (mobile primarily; desktop has the sidebar) ── */}
-      <AnimatedItem>
-        <div className="lg:hidden">
-          <SectionHeader title="Хэсэг сонгох" />
-          <QuickNav />
-        </div>
-      </AnimatedItem>
-
-      {/* ── RECENT ACTIVITY ─────────────────────── */}
-      <AnimatedItem>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div>
-            <SectionHeader title="Шинээр бүртгүүлсэн" href="/admin/users" />
-            <div className="game-card divide-y divide-border p-0 overflow-hidden">
-              {data.recentUsers.slice(0, 6).map((u) => (
-                <div key={u.id} className="flex items-center gap-3 px-4 py-2.5">
-                  <div className="w-8 h-8 rounded-full bg-volt/15 flex items-center justify-center text-xs font-bold text-volt flex-shrink-0">
-                    {u.displayName[0]?.toUpperCase() ?? "?"}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-semibold truncate">{u.displayName}</div>
-                    <div className="text-[10px] text-muted-foreground truncate">
-                      @{u.username} · Lvl {u.level} · {formatTimeAgo(new Date(u.createdAt))}
-                    </div>
-                  </div>
-                  <div className="text-right flex-shrink-0">
-                    <div className="font-mono text-xs text-neon-gold">{u.xp.toLocaleString()} XP</div>
-                    <div className="text-[10px] text-muted-foreground">🪙 {u.coins.toLocaleString()}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
+    <div className="space-y-10">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
+        {stats.map((x) => (
+          <div key={x.label} className="flex flex-col">
+            <dt className="order-2 text-sm text-muted-foreground">{x.label}</dt>
+            <dd className="order-1 font-display text-3xl font-black leading-none tnum">{x.value.toLocaleString()}</dd>
+            {x.extra && <dd className="order-3 text-sm text-volt tnum">{x.extra}</dd>}
           </div>
+        ))}
+      </dl>
 
-          <div>
-            <SectionHeader title="Идэвхтэй Quest" href="/admin/quests" />
-            <div className="game-card divide-y divide-border p-0 overflow-hidden">
-              {data.activeQuests.slice(0, 6).map((q) => (
-                <Link
-                  key={q.id}
-                  href={`/quests/${q.id}`}
-                  className="flex items-center gap-3 px-4 py-2.5 hover:bg-secondary/60 transition-colors group"
-                >
-                  <div className="text-base flex-shrink-0">
-                    {q.questType === "EMERGENCY" ? "🚨" : "⚡"}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-semibold truncate group-hover:text-volt transition-colors">
-                      {q.title}
-                    </div>
-                    <div className="text-[10px] text-muted-foreground truncate">
-                      {q.lobby?.name ?? "Global"} · {q.difficulty.toLowerCase()} · {q._count.submissions} sub
-                    </div>
-                  </div>
-                  <div className="text-right flex-shrink-0">
-                    <div className="font-mono text-xs text-neon-gold">+{q.xpReward}</div>
-                    <div className="text-[10px] text-muted-foreground">{formatTimeAgo(new Date(q.expiresAt))}</div>
-                  </div>
+      <section>
+        <h2 className={H2}>Чамайг хүлээж байна</h2>
+        {waiting.length === 0 ? (
+          <p className="mt-3 flex items-center gap-2 text-muted-foreground"><CircleCheck size={20} className="text-volt" aria-hidden="true" /> Бүгд шийдэгдсэн.</p>
+        ) : (
+          <ul className="mt-2">
+            {waiting.map((w) => (
+              <li key={w.id} className="border-b border-border last:border-0">
+                <Link href={w.href} className="press flex min-h-16 items-center gap-3 py-2.5">
+                  <UserAvatar user={w.user} size={38} linkToProfile={false} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{w.title}</span>
+                    <span className="block truncate text-sm text-muted-foreground">{w.kind}, {w.user.displayName}, {formatTimeAgo(new Date(w.at))}</span>
+                  </span>
+                  <ChevronRight size={18} className="flex-shrink-0 text-muted-foreground" aria-hidden="true" />
                 </Link>
-              ))}
-            </div>
-          </div>
-        </div>
-      </AnimatedItem>
-    </AnimatedList>
-  );
-}
-
-/* ────────────────────────────────────────── */
-
-function SectionHeader({ title, href }: { title: string; href?: string }) {
-  return (
-    <div className="flex items-center justify-between mb-2 px-1">
-      <h3 className="font-display text-sm font-semibold tracking-tight">{title}</h3>
-      {href && (
-        <Link href={href} className="text-[11px] text-volt hover:underline">
-          бүгд →
-        </Link>
-      )}
-    </div>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  delta,
-  sub,
-  color,
-  emoji,
-}: {
-  label: string;
-  value: number;
-  delta?: number;
-  sub?: string;
-  color: string;
-  emoji: string;
-}) {
-  return (
-    <div className="game-card p-3 lg:p-4 relative overflow-hidden">
-      <div className="absolute -top-2 -right-2 text-3xl opacity-10">{emoji}</div>
-      <div className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold">{label}</div>
-      <div className={`font-mono text-2xl lg:text-3xl font-bold ${color} mt-1`}>
-        {value.toLocaleString()}
-      </div>
-      {delta !== undefined && delta > 0 && (
-        <div className="text-[10px] text-neon-green mt-0.5">+{delta} 24ц</div>
-      )}
-      {sub && <div className="text-[10px] text-muted-foreground mt-0.5">{sub}</div>}
-    </div>
-  );
-}
-
-function PendingPanel({
-  title,
-  href,
-  count,
-  emoji,
-  color,
-  ring,
-  empty,
-  children,
-}: {
-  title: string;
-  href: string;
-  count: number;
-  emoji: string;
-  color: string;
-  ring: string;
-  empty: string;
-  children: React.ReactNode;
-}) {
-  const hot = count > 0;
-  return (
-    <div className={`game-card p-0 overflow-hidden flex flex-col ${hot ? ring : ""}`}>
-      <Link
-        href={href}
-        className="flex items-center justify-between px-4 py-3 border-b border-border bg-secondary/30 hover:bg-secondary/60 transition-colors group"
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-base">{emoji}</span>
-          <h3 className={`font-display text-sm font-bold ${color} truncate`}>
-            {title}
-          </h3>
-        </div>
-        {hot ? (
-          <span className={`pill bg-neon-red/15 text-neon-red font-mono animate-pulse`}>
-            {count}
-          </span>
-        ) : (
-          <span className="pill bg-secondary text-muted-foreground font-mono">0</span>
+              </li>
+            ))}
+          </ul>
         )}
-      </Link>
-      <div className="flex-1 min-h-[140px] divide-y divide-border">
-        {count === 0 ? (
-          <div className="flex flex-col items-center justify-center py-8 text-center space-y-1">
-            <div className="text-2xl opacity-50">✨</div>
-            <p className="text-xs text-muted-foreground">{empty}</p>
-          </div>
-        ) : (
-          children
-        )}
-      </div>
-    </div>
-  );
-}
+      </section>
 
-function PendingRow({
-  href,
-  user,
-  title,
-  subtitle,
-}: {
-  href: string;
-  user: { displayName: string; avatarUrl: string | null; username: string };
-  title: string;
-  subtitle: string;
-}) {
-  return (
-    <Link
-      href={href}
-      className="flex items-center gap-2.5 px-3 py-2 hover:bg-secondary/50 transition-colors group"
-    >
-      <UserAvatar user={user} size={26} linkToProfile={false} />
-      <div className="flex-1 min-w-0">
-        <div className="text-xs font-semibold truncate group-hover:text-volt transition-colors">
-          {title}
+      <section className="lg:hidden">
+        <h2 className={H2}>Удирдах</h2>
+        <ul className="mt-2">
+          {ADMIN_NAV.slice(1).map(({ href, label, icon: Icon, count }) => {
+            const n = count?.(s) ?? 0;
+            return (
+              <li key={href} className="border-b border-border last:border-0">
+                <Link href={href} className="press flex min-h-14 items-center gap-3.5">
+                  <Icon size={21} className="text-muted-foreground" aria-hidden="true" />
+                  <span className="flex-1 font-medium">{label}</span>
+                  {n > 0 && <span className="font-bold text-neon-pink tnum">{n}</span>}
+                  <ChevronRight size={18} className="text-muted-foreground" aria-hidden="true" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section>
+        <h2 className={H2}>Нөлөөний тоо</h2>
+        <p className="mt-1 max-w-[60ch] text-muted-foreground">Долоо хоног бүрийн бодит тоо, нэр хаяггүй. Элсэлтийн материал, тайланд хавсаргаж болно.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <a href="/api/admin/impact" download className="btn-game-outline inline-flex items-center gap-2"><Download size={18} aria-hidden="true" /> CSV татах</a>
+          <Link href="/impact" className="btn-game-outline">Нийтийн хуудас</Link>
         </div>
-        <div className="text-[10px] text-muted-foreground truncate">
-          @{user.username} · {subtitle}
-        </div>
-      </div>
-    </Link>
-  );
-}
+      </section>
 
-/* ── Mobile-only quick navigation grid ── */
-const quickNavItems = [
-  { href: "/admin/users",            label: "Users",        emoji: "👥", tint: "from-volt/15", color: "text-volt" },
-  { href: "/admin/quests",           label: "Quests",       emoji: "⚡", tint: "from-neon-gold/15",   color: "text-neon-gold" },
-  { href: "/admin/shop",             label: "Shop",         emoji: "🛒", tint: "from-neon-pink/15",   color: "text-neon-pink" },
-  { href: "/admin/lobbies",          label: "Lobbies",      emoji: "🏠", tint: "from-neon-blue/15",   color: "text-neon-blue" },
-  { href: "/admin/submissions",      label: "Submissions",  emoji: "📸", tint: "from-neon-green/15",  color: "text-neon-green" },
-  { href: "/admin/trivia",           label: "Trivia",       emoji: "🧠", tint: "from-neon-gold/15",   color: "text-neon-gold" },
-  { href: "/admin/quest-templates",  label: "User Quests",  emoji: "🎯", tint: "from-volt/15", color: "text-volt" },
-  { href: "/admin/achievements",     label: "Achievements", emoji: "🏆", tint: "from-neon-gold/15",   color: "text-neon-gold" },
-  { href: "/admin/broadcast",        label: "Broadcast",    emoji: "📣", tint: "from-neon-pink/15",   color: "text-neon-pink" },
-  { href: "/admin/effects",          label: "Effects",      emoji: "✨", tint: "from-volt/15", color: "text-volt" },
-  { href: "/admin/crons",            label: "Crons",        emoji: "⏰", tint: "from-neon-blue/15",   color: "text-neon-blue" },
-];
-
-function QuickNav() {
-  return (
-    <div className="grid grid-cols-3 gap-2.5">
-      {quickNavItems.map((it) => (
-        <Link
-          key={it.href}
-          href={it.href}
-          className="game-card relative overflow-hidden aspect-square p-3 flex flex-col items-center justify-center gap-1.5 group"
-        >
-          <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${it.tint} via-transparent to-transparent`} />
-          <div className="relative text-2xl group-hover:scale-110 transition-transform">
-            {it.emoji}
-          </div>
-          <div className={`relative text-[11px] font-semibold text-center ${it.color}`}>
-            {it.label}
-          </div>
-        </Link>
-      ))}
+      <section>
+        <h2 className={H2}>Шинэ хүмүүс</h2>
+        <ul className="mt-2">
+          {data.recentUsers.slice(0, 6).map((u) => (
+            <Row key={u.id} lead={<UserAvatar user={{ ...u, avatarUrl: null }} size={38} />} title={u.displayName} detail={`@${u.username}, ${formatTimeAgo(new Date(u.createdAt))}`}>
+              <span className="text-sm text-muted-foreground tnum">{u.level}-р түвшин</span>
+            </Row>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

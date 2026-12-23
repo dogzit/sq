@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { useAdmin } from "@/lib/admin/AdminProvider";
-import { fieldInput, fieldLabel } from "@/lib/admin/styles";
+import { Megaphone } from "lucide-react";
+import { fieldInput } from "@/lib/admin/styles";
+import { Field } from "@/components/admin/ui";
 
 export default function AdminBroadcastPage() {
   const { data } = useAdmin();
@@ -14,7 +16,7 @@ export default function AdminBroadcastPage() {
 
   async function send() {
     if (!title || !body) {
-      toast.error("Title болон body шаардлагатай");
+      toast.error("Гарчиг, текстээ бичнэ үү");
       return;
     }
     setSending(true);
@@ -33,7 +35,7 @@ export default function AdminBroadcastPage() {
         toast.error(d.error || "Алдаа");
         return;
       }
-      toast.success(`${d.sent} хэрэглэгчид илгээлээ`);
+      toast.success(`${d.sent} хүнд илгээлээ`);
       setTitle("");
       setBody("");
     } finally {
@@ -42,58 +44,19 @@ export default function AdminBroadcastPage() {
   }
 
   return (
-    <div className="space-y-3">
-      <div className="game-card p-4 space-y-3">
-        <div className="space-y-1">
-          <label className={fieldLabel}>Хаашаа</label>
-          <select
-            value={lobbyId}
-            onChange={(e) => setLobbyId(e.target.value)}
-            className={fieldInput}
-          >
-            <option value="ALL">Бүх хэрэглэгч</option>
-            {data?.lobbies.map((l) => (
-              <option key={l.id} value={l.id}>
-                Lobby: {l.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="space-y-1">
-          <label className={fieldLabel}>Гарчиг</label>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Notification title"
-            className={fieldInput}
-          />
-        </div>
-
-        <div className="space-y-1">
-          <label className={fieldLabel}>Текст</label>
-          <textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder="Notification body"
-            rows={4}
-            className={`${fieldInput} resize-none`}
-          />
-        </div>
-
-        <button
-          onClick={send}
-          disabled={sending || !title || !body}
-          className="btn-game w-full text-sm"
-        >
-          {sending ? "Илгээж байна..." : "Илгээх"}
-        </button>
-      </div>
-
-      <p className="text-[11px] text-muted-foreground text-center">
-        Notification бүх хэрэглэгчид нэг ёрондоо нэг бүртгэгдэх тул сайтар бичнэ үү.
-      </p>
+    <div className="mx-auto max-w-2xl space-y-4">
+      <Field label="Хэнд">
+        <select value={lobbyId} onChange={(e) => setLobbyId(e.target.value)} className={fieldInput}>
+          <option value="ALL">Бүх хүнд</option>
+          {data?.lobbies.map((l) => <option key={l.id} value={l.id}>{l.name} баг</option>)}
+        </select>
+      </Field>
+      <Field label="Гарчиг"><input type="text" value={title} onChange={(e) => setTitle(e.target.value)} className={fieldInput} /></Field>
+      <Field label="Текст"><textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} className={`${fieldInput} resize-none`} /></Field>
+      <button onClick={send} disabled={sending || !title.trim() || !body.trim()} className="btn-game inline-flex w-full items-center justify-center gap-2">
+        <Megaphone size={19} aria-hidden="true" /> {sending ? "Илгээж байна..." : "Илгээх"}
+      </button>
+      <p className="text-sm text-muted-foreground">Илгээсний дараа буцааж авах боломжгүй. Хүн бүрийн мэдэгдэлд шууд очно.</p>
     </div>
   );
 }

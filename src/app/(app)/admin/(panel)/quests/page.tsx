@@ -5,7 +5,11 @@ import { toast } from "sonner";
 import { useAdmin } from "@/lib/admin/AdminProvider";
 import { adminMutate } from "@/lib/admin/api";
 import type { QuestCreatePayload } from "@/lib/admin/types";
+import { Sparkles, TimerOff } from "lucide-react";
 import QuestCreateModal from "@/components/admin/QuestCreateModal";
+import PillarIcon from "@/components/PillarIcon";
+import { AddButton, DeleteButton, Empty, Row } from "@/components/admin/ui";
+import { DIFFICULTY_MN, pillarOf } from "@/lib/pillars";
 
 export default function AdminQuestsPage() {
   const { data, reload, requestDelete } = useAdmin();
@@ -59,7 +63,7 @@ export default function AdminQuestsPage() {
       }
       if (d.inserted === 0) {
         toast.error(
-          "AI quest үүсгэж чадсангүй (Gemini quota дууссан байж магадгүй)",
+          "AI quest үүсгэж чадсангүй. API key эсвэл хязгаараа шалгана уу",
         );
         return;
       }
@@ -89,60 +93,30 @@ export default function AdminQuestsPage() {
         />
       )}
 
-      <div className="space-y-2">
-        <div className="flex gap-2">
-          <button
-            onClick={() => setCreatingQuest(true)}
-            className="flex-1 game-card p-4 text-center border-2 border-dashed border-border hover:border-volt/40 transition-all group"
-          >
-            <span className="text-sm font-medium text-muted-foreground group-hover:text-volt transition-colors">
-              + Шинэ quest
-            </span>
-          </button>
-          <button
-            onClick={handleGenerateQuests}
-            disabled={generating}
-            className="flex-1 game-card p-4 text-center border-2 border-dashed border-neon-gold/30 hover:border-neon-gold/60 transition-all group"
-          >
-            <span className="text-sm font-medium text-muted-foreground group-hover:text-neon-gold transition-colors">
-              {generating ? "Үүсгэж байна..." : "Auto Generate"}
-            </span>
+      <div className="mx-auto max-w-2xl">
+        <div className="flex flex-wrap gap-2">
+          <AddButton onClick={() => setCreatingQuest(true)}>Шинэ quest</AddButton>
+          <button onClick={handleGenerateQuests} disabled={generating} className="btn-game-outline inline-flex items-center gap-2">
+            <Sparkles size={18} aria-hidden="true" /> {generating ? "AI бодож байна..." : "AI-аар бүх багт"}
           </button>
         </div>
         {data.activeQuests.length === 0 ? (
-          <div className="game-card p-8 text-center text-sm text-muted-foreground">No active quests</div>
+          <Empty>Нээлттэй quest алга.</Empty>
         ) : (
-          data.activeQuests.map((q) => (
-            <div key={q.id} className="game-card p-3.5">
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-sm font-semibold truncate flex-1">{q.title}</span>
-                <div className="flex items-center gap-1 flex-shrink-0 ml-2">
-                  <span className="pill bg-neon-gold/10 text-neon-gold">⚡ {q.xpReward}</span>
-                  <span className="pill bg-neon-pink/10 text-neon-pink">🪙 {q.coinReward}</span>
-                </div>
-              </div>
-              <div className="text-xs text-muted-foreground mb-2">
-                {q.lobby?.name ?? "—"} · {q.difficulty} · {q.questType}
-                {q.bonusClass && ` · ${q.bonusClass}`}
-                {q.isAiGenerated && " · AI"}
-                {" · "}{q._count.submissions} submissions
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => handleExpireQuest(q.id)}
-                  className="text-xs py-1.5 px-3 rounded-lg bg-neon-orange/10 text-neon-orange font-medium hover:bg-neon-orange/20 transition-colors"
-                >
-                  Expire
-                </button>
-                <button
-                  onClick={() => requestDelete({ type: "quest", id: q.id, name: q.title })}
-                  className="text-xs py-1.5 px-3 rounded-lg bg-destructive/10 text-destructive font-medium hover:bg-destructive/20 transition-colors"
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))
+          <ul className="mt-3">
+            {data.activeQuests.map((q) => (
+              <Row
+                key={q.id}
+                lead={<span data-pillar={pillarOf(q)} className="pillar-solid flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"><PillarIcon pillar={pillarOf(q)} size={20} /></span>}
+                title={q.title}
+                detail={`${q.lobby?.name ?? "Бүгдэд"}${q.questType === "EMERGENCY" ? ", яаралтай" : ""}${q.isAiGenerated ? ", AI бичсэн" : ""}`}
+                meta={<><span>{DIFFICULTY_MN[q.difficulty]}</span><span>{q.xpReward} XP</span><span>{q._count.submissions} зураг</span></>}
+              >
+                <button onClick={() => handleExpireQuest(q.id)} aria-label={`${q.title} хаах`} title="Хугацааг нь дуусгах" className="press flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground"><TimerOff size={18} aria-hidden="true" /></button>
+                <DeleteButton onClick={() => requestDelete({ type: "quest", id: q.id, name: q.title })} name={q.title} />
+              </Row>
+            ))}
+          </ul>
         )}
       </div>
     </>

@@ -1,7 +1,7 @@
-export const fieldLabel = "text-xs font-medium text-muted-foreground";
+export const fieldLabel = "text-sm font-semibold";
 
 export const fieldInput =
-  "w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 transition-all";
+  "min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-2.5 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-volt";
 
 export const fieldInputSm =
-  "w-full bg-secondary border border-border rounded-xl px-3 py-2.5 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 transition-all";
+  "min-h-12 w-full rounded-xl border border-border bg-secondary px-3 py-2.5 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-volt";

@@ -3,20 +3,30 @@
 import { useEffect, useState, useCallback } from "react";
 import Image from "next/image";
 import { toast } from "sonner";
+import { Play } from "lucide-react";
+import { DeleteButton, Empty } from "@/components/admin/ui";
+import { SkeletonList } from "@/components/Skeleton";
+import { formatTimeAgo } from "@/lib/utils";
 import type { AdminSubmission } from "@/lib/admin/types";
 import type { VetoStatus } from "@/generated/prisma/client";
 
 type Filter = "ALL" | "PENDING" | "APPROVED" | "REJECTED";
 
 const filters: { key: Filter; label: string }[] = [
-  { key: "ALL", label: "Бүгд" },
   { key: "PENDING", label: "Хүлээж буй" },
-  { key: "APPROVED", label: "Зөвшөөрсөн" },
+  { key: "APPROVED", label: "Баталсан" },
   { key: "REJECTED", label: "Татгалзсан" },
+  { key: "ALL", label: "Бүгд" },
 ];
 
+const VERDICT: Record<VetoStatus, { label: string; color: string }> = {
+  PENDING: { label: "Шийдээгүй", color: "text-neon-gold" },
+  APPROVED: { label: "Баталсан", color: "text-volt" },
+  REJECTED: { label: "Татгалзсан", color: "text-neon-red" },
+};
+
 export default function AdminSubmissionsPage() {
-  const [filter, setFilter] = useState<Filter>("ALL");
+  const [filter, setFilter] = useState<Filter>("PENDING");
   const [items, setItems] = useState<AdminSubmission[] | null>(null);
   const [acting, setActing] = useState<string | null>(null);
 
@@ -58,7 +68,7 @@ export default function AdminSubmissionsPage() {
   }
 
   async function remove(id: string) {
-    if (!confirm("Submission устгах уу? Олгосон XP, coin буцаагдана.")) return;
+    if (!confirm("Энэ зургийг устгах уу? Олгосон XP, coin буцаагдана.")) return;
     setActing(id);
     try {
       const r = await fetch("/api/admin/submissions", {
@@ -78,94 +88,47 @@ export default function AdminSubmissionsPage() {
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex gap-1 overflow-x-auto">
+    <div className="mx-auto max-w-2xl">
+      <div role="group" aria-label="Төлөв" className="grid grid-cols-4 gap-1 rounded-2xl bg-secondary p-1">
         {filters.map((f) => (
-          <button
-            key={f.key}
-            onClick={() => setFilter(f.key)}
-            className={`pill whitespace-nowrap ${
-              filter === f.key
-                ? "bg-volt/20 text-volt"
-                : "bg-secondary text-muted-foreground"
-            }`}
-          >
+          <button key={f.key} onClick={() => setFilter(f.key)} aria-pressed={filter === f.key} className={`min-h-11 rounded-xl text-[13px] font-bold ${filter === f.key ? "bg-volt text-ink" : "text-muted-foreground"}`}>
             {f.label}
           </button>
         ))}
       </div>
 
       {!items ? (
-        <div className="game-card p-8 text-center text-sm text-muted-foreground animate-pulse">
-          Уншиж байна...
-        </div>
+        <div className="mt-5"><SkeletonList count={4} /></div>
       ) : items.length === 0 ? (
-        <div className="game-card p-8 text-center text-sm text-muted-foreground">
-          Submission байхгүй
-        </div>
+        <Empty>{filter === "PENDING" ? "Бүгд шийдэгдсэн." : "Зураг алга."}</Empty>
       ) : (
-        items.map((s) => (
-          <div key={s.id} className="game-card p-3.5 space-y-2">
-            <div className="flex items-start gap-3">
-              <div className="relative w-16 h-16 rounded-xl overflow-hidden bg-secondary flex-shrink-0">
-                {s.mediaType === "IMAGE" ? (
-                  <Image src={s.mediaUrl} alt="" fill sizes="64px" className="object-cover" unoptimized />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-2xl">🎬</div>
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-semibold truncate">{s.quest.title}</div>
-                <div className="text-xs text-muted-foreground truncate">@{s.user.username}</div>
-                <div className="flex items-center gap-2 mt-1 flex-wrap">
-                  <span
-                    className={`pill text-[10px] ${
-                      s.vetoStatus === "APPROVED"
-                        ? "bg-neon-green/10 text-neon-green"
-                        : s.vetoStatus === "REJECTED"
-                          ? "bg-destructive/10 text-destructive"
-                          : "bg-neon-gold/10 text-neon-gold"
-                    }`}
-                  >
-                    {s.vetoStatus}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground">
-                    ✓ {s.approveCount} · ✗ {s.rejectCount}
-                  </span>
-                  {s.xpAwarded > 0 && (
-                    <span className="text-[10px] text-neon-gold font-mono">+{s.xpAwarded} XP</span>
+        <ul>
+          {items.map((s) => (
+            <li key={s.id} className="border-b border-border py-5 last:border-0">
+              <div className="flex gap-3.5">
+                <a href={s.mediaUrl} target="_blank" rel="noopener noreferrer" aria-label={`${s.quest.title}: томоор харах`} className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-2xl bg-secondary">
+                  {s.mediaType === "IMAGE" ? (
+                    <Image src={s.mediaUrl} alt="" fill sizes="96px" className="object-cover" unoptimized />
+                  ) : (
+                    <span className="flex h-full items-center justify-center"><Play size={30} aria-hidden="true" /></span>
                   )}
+                </a>
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-semibold leading-snug">{s.quest.title}</h2>
+                  <p className="text-sm text-muted-foreground">{s.user.displayName}, {formatTimeAgo(new Date(s.createdAt))}</p>
+                  <p className={`mt-1 text-sm font-semibold ${VERDICT[s.vetoStatus].color}`}>{VERDICT[s.vetoStatus].label}{s.xpAwarded > 0 && `, +${s.xpAwarded} XP`}</p>
+                  <p className="text-sm text-muted-foreground tnum">{s.approveCount} зөвшөөрсөн, {s.rejectCount} татгалзсан</p>
                 </div>
               </div>
-            </div>
-            {s.caption && (
-              <p className="text-xs text-muted-foreground line-clamp-2">{s.caption}</p>
-            )}
-            <div className="flex gap-2 flex-wrap">
-              <button
-                disabled={acting === s.id || s.vetoStatus === "APPROVED"}
-                onClick={() => setVerdict(s.id, "APPROVED")}
-                className="text-xs py-1.5 px-3 rounded-lg bg-neon-green/10 text-neon-green font-medium hover:bg-neon-green/20 transition-colors disabled:opacity-40"
-              >
-                Зөвшөөрөх
-              </button>
-              <button
-                disabled={acting === s.id || s.vetoStatus === "REJECTED"}
-                onClick={() => setVerdict(s.id, "REJECTED")}
-                className="text-xs py-1.5 px-3 rounded-lg bg-destructive/10 text-destructive font-medium hover:bg-destructive/20 transition-colors disabled:opacity-40"
-              >
-                Татгалзах
-              </button>
-              <button
-                disabled={acting === s.id}
-                onClick={() => remove(s.id)}
-                className="text-xs py-1.5 px-3 rounded-lg bg-secondary text-muted-foreground font-medium hover:bg-secondary/80 transition-colors ml-auto disabled:opacity-40"
-              >
-                Устгах
-              </button>
-            </div>
-          </div>
-        ))
+              {s.caption && <p className="mt-3">{s.caption}</p>}
+              <div className="mt-4 flex gap-2">
+                <button disabled={acting === s.id || s.vetoStatus === "APPROVED"} onClick={() => setVerdict(s.id, "APPROVED")} className="btn-game flex-1">Батлах</button>
+                <button disabled={acting === s.id || s.vetoStatus === "REJECTED"} onClick={() => setVerdict(s.id, "REJECTED")} className="btn-game-outline flex-1">Татгалзах</button>
+                <DeleteButton onClick={() => remove(s.id)} name={s.quest.title} />
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

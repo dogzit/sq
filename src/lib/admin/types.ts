@@ -9,6 +9,7 @@ import type {
   MediaType,
   EffectType,
 } from "@/generated/prisma/client";
+import type { Pillar } from "@/lib/pillars";
 
 export type AdminStats = {
   userCount: number;
@@ -82,6 +83,7 @@ export type AdminQuest = {
   questType: QuestType;
   isAiGenerated: boolean;
   bonusClass: CharacterClass | null;
+  pillar: Pillar | null;
   status: QuestStatus;
   startsAt: string;
   expiresAt: string;
@@ -156,6 +158,8 @@ export type QuestCreatePayload = {
   questType: QuestType;
   lobbyId: string;
   bonusClass: CharacterClass | "NONE";
+  pillar: Pillar;
+  minutes: number;
   expiresInHours: number;
 };
 
