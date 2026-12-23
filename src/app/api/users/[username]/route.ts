@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { areConnected } from "@/lib/access";
 import { getCurrentUser } from "@/lib/auth";
 import { ageFromBirthDate } from "@/lib/mongolia-time";
 import { isCamping } from "@/lib/safe-mode";
@@ -39,11 +40,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
   });
   if (!found) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
 
-  // Other people see an age, never the birth date itself
+  // Anybody can sign up, and most players are minors. A stranger sees the name and the level only.
+  // Friends and lobby mates also see photos, interests and the age, never the birth date itself.
+  const close = me.id === found.id || me.isAdmin || (await areConnected(me.id, found.id));
   const { birthDate, isSafeMode, safeModeExpires, ...profile } = found;
   const user = {
     ...profile,
-    age: ageFromBirthDate(birthDate),
+    bio: close ? profile.bio : null,
+    interests: close ? profile.interests : [],
+    age: close ? ageFromBirthDate(birthDate) : null,
     isCamping: isCamping({ isSafeMode, safeModeExpires }),
   };
 
@@ -72,7 +77,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
   }
 
   // Last 6 approved submissions for showcase
-  const recentSubmissions = await prisma.questSubmission.findMany({
+  const recentSubmissions = !close ? [] : await prisma.questSubmission.findMany({
     // Photos of personal quests are shown to their owner only
     where: { userId: user.id, vetoStatus: "APPROVED", ...(me.id !== user.id && { quest: { forUserId: null } }) },
     orderBy: { createdAt: "desc" },
@@ -98,6 +103,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
   return NextResponse.json({
     user,
     isSelf: me.id === user.id,
+    limited: !close,
     friendship,
     friendCount,
     recentSubmissions,

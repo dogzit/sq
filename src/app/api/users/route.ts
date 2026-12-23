@@ -51,11 +51,9 @@ export async function GET(request: Request) {
       username: true,
       displayName: true,
       avatarUrl: true,
-      bio: true,
       level: true,
       xp: true,
       streak: true,
-      interests: true,
       equippedFrameValue: true,
     },
   });

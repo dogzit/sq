@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Tektur, Onest, JetBrains_Mono } from "next/font/google";
-import { Toaster } from "@/components/ui/sonner";
+import Toasts from "@/components/Toasts";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
 
@@ -125,17 +125,8 @@ export default function RootLayout({
       <body className="min-h-dvh flex flex-col overscroll-none">
         <ThemeProvider>
           {children}
+          <Toasts />
         </ThemeProvider>
-        <Toaster
-          richColors
-          position="top-right"
-          toastOptions={{
-            style: {
-              borderRadius: "0.75rem",
-              fontFamily: "var(--font-onest)",
-            },
-          }}
-        />
       </body>
     </html>
   );

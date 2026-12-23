@@ -657,6 +657,29 @@ describe.skipIf(!url)("routes against Postgres", () => {
   });
 
   describe("survey and own account", () => {
+    it("shows photos, age and interests to friends and lobby mates only", async () => {
+      const { GET } = await import("@/app/api/users/[username]/route");
+      const { POST: submit } = await import("@/app/api/submissions/route");
+      const [a, friend, mate, stranger] = [
+        await makeUser({ birthDate: new Date("2009-05-01"), interests: ["Спорт"], bio: "hi", isProfileComplete: true }),
+        await makeUser(),
+        await makeUser(),
+        await makeUser(),
+      ];
+      await befriend(a, friend);
+      await makeLobby([a, mate]);
+      await call(a, submit, { body: { questId: (await makeQuest(null)).id, mediaUrl: photo } });
+      const look = async (who: User) => (await call(who, GET, { params: { username: a.username } })).data;
+      for (const who of [a, friend, mate]) {
+        const seen = await look(who);
+        expect(seen).toMatchObject({ limited: false, user: { interests: ["Спорт"], bio: "hi" } });
+        expect(seen.user.age).toBeGreaterThan(15);
+        expect(seen.recentSubmissions).toHaveLength(1);
+      }
+      expect(await look(stranger)).toMatchObject({ limited: true, recentSubmissions: [], user: { age: null, bio: null, interests: [], displayName: a.displayName } });
+      expect((await look(friend)).user).not.toHaveProperty("birthDate");
+    });
+
     it("publishes survey averages from five answers up", async () => {
       const { getImpact } = await import("@/lib/impact");
       const { POST } = await import("@/app/api/pulse/route");

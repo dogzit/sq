@@ -13,11 +13,9 @@ interface DiscoverUser {
   username: string;
   displayName: string;
   avatarUrl: string | null;
-  bio: string | null;
   level: number;
   xp: number;
   streak: number;
-  interests: string[];
   friendship: FriendshipState;
 }
 
@@ -82,11 +80,8 @@ export default function DiscoverUsersPage() {
                   <span className="min-w-0">
                     <span className="block truncate font-semibold leading-tight">{u.displayName}</span>
                     <span className="block truncate text-[13px] text-muted-foreground">
-                      {u.level}-р түвшин{u.bio ? `, ${u.bio}` : ""}
+                      {u.level}-р түвшин
                     </span>
-                    {u.interests?.length > 0 && (
-                      <span className="block truncate text-[13px] text-muted-foreground">{u.interests.slice(0, 3).join(", ")}</span>
-                    )}
                   </span>
                 </Link>
                 <FriendButton userId={u.id} friendship={u.friendship} />

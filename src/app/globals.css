@@ -693,19 +693,17 @@ input[type="range"] { accent-color: var(--volt); }
 
 .map-marker__status {
   margin-top: 3px;
-  padding: 1px 6px;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 9px;
+  padding: 1px 7px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  white-space: nowrap;
   border-radius: 999px;
-  color: var(--muted-foreground);
-  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  background: rgba(10, 10, 18, 0.85);
 }
 .map-marker__status.is-live {
-  color: #fff;
-  background: var(--neon-green);
+  color: #06130c;
+  background: #34d399;
   box-shadow: 0 0 12px rgba(52, 211, 153, 0.7);
   animation: map-marker-live 1.6s ease-in-out infinite;
 }

@@ -28,6 +28,8 @@ interface ProfileData {
     _count: { submissions: number; achievements: number };
   };
   isSelf: boolean;
+  /** Not a friend or a lobby mate, so the photos are hidden */
+  limited: boolean;
   friendship: { id: string; status: string; direction: "outgoing" | "incoming" } | null;
   friendCount: number;
   recentSubmissions: Array<{
@@ -199,7 +201,7 @@ export default function PublicProfilePage() {
             </span>
           </div>
           {data.recentSubmissions.length === 0 ? (
-            <p className="text-muted-foreground">Батлагдсан quest хараахан алга.</p>
+            <p className="text-muted-foreground">{data.limited ? "Зургийг нь найзууд, багийнхан нь л харна." : "Батлагдсан quest хараахан алга."}</p>
           ) : (
             <ul className="grid grid-cols-3 gap-1.5 overflow-hidden rounded-2xl">
               {data.recentSubmissions.map((s) => (
