@@ -118,7 +118,7 @@ export default function FriendButton({
       <button
         onClick={sendRequest}
         disabled={busy}
-        className={`${baseClass} bg-neon-purple text-white hover:bg-neon-purple/80`}
+        className={`${baseClass} bg-volt text-ink hover:bg-volt/80`}
       >
         + Найз
       </button>
@@ -175,7 +175,7 @@ export default function FriendButton({
     <button
       onClick={sendRequest}
       disabled={busy}
-      className={`${baseClass} bg-neon-purple text-white hover:bg-neon-purple/80`}
+      className={`${baseClass} bg-volt text-ink hover:bg-volt/80`}
     >
       + Найз
     </button>

@@ -114,10 +114,10 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm animate-fade-in">
-      <div className="w-full max-w-sm rounded-2xl overflow-hidden shadow-2xl bg-[#14141C] border border-[#7C5CFF]/25">
+      <div className="w-full max-w-sm rounded-2xl overflow-hidden shadow-2xl bg-[#14141C] border border-[#C8FF3D]/25">
 
         {/* Top accent */}
-        <div className="h-[3px] w-full bg-gradient-to-r from-[#7C5CFF] via-[#2DD4FF] to-[#EC4899]" />
+        <div className="h-[3px] w-full bg-gradient-to-r from-[#C8FF3D] via-[#2DD4FF] to-[#EC4899]" />
 
         {/* Step indicator + close */}
         <div className="flex items-center justify-between px-5 pt-4 pb-1">
@@ -126,7 +126,7 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
               <div
                 key={i}
                 className={`h-1.5 rounded-full transition-all duration-300 ${
-                  i === step ? "w-5 bg-[#7C5CFF]" : i < step ? "w-1.5 bg-[#7C5CFF]/60" : "w-1.5 bg-white/10"
+                  i === step ? "w-5 bg-[#C8FF3D]" : i < step ? "w-1.5 bg-[#C8FF3D]/60" : "w-1.5 bg-white/10"
                 }`}
               />
             ))}
@@ -178,7 +178,7 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
                   onChange={(e) => setBio(e.target.value.slice(0, 120))}
                   rows={3}
                   placeholder="Өөрийгөө товчхон танилцуулна уу..."
-                  className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-[#1C1C28] border border-white/10 text-[#E8E8F0] placeholder:text-white/25 outline-none transition-all focus:border-[#7C5CFF]/60 resize-none"
+                  className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-[#1C1C28] border border-white/10 text-[#E8E8F0] placeholder:text-white/25 outline-none transition-all focus:border-[#C8FF3D]/60 resize-none"
                 />
               </div>
 
@@ -204,7 +204,7 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
                   value={birthDate}
                   onChange={(e) => setBirthDate(e.target.value)}
                   max={new Date().toISOString().split("T")[0]}
-                  className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-[#1C1C28] border border-white/10 text-[#E8E8F0] outline-none transition-all focus:border-[#7C5CFF]/60 [color-scheme:dark]"
+                  className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-[#1C1C28] border border-white/10 text-[#E8E8F0] outline-none transition-all focus:border-[#C8FF3D]/60 [color-scheme:dark]"
                 />
               </div>
 
@@ -218,7 +218,7 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
                   placeholder="99001234"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
-                  className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-[#1C1C28] border border-white/10 text-[#E8E8F0] placeholder:text-white/25 outline-none transition-all focus:border-[#7C5CFF]/60"
+                  className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-[#1C1C28] border border-white/10 text-[#E8E8F0] placeholder:text-white/25 outline-none transition-all focus:border-[#C8FF3D]/60"
                 />
               </div>
 
@@ -249,14 +249,14 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
                       type="button"
                       onClick={() => toggleInterest(label)}
                       className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-left transition-all duration-200 active:scale-95 ${active
-                        ? "bg-[#7C5CFF]/15 border-[#7C5CFF]/60 text-[#E8E8F0] shadow-[0_0_12px_rgba(124,92,255,0.15)]"
+                        ? "bg-[#C8FF3D]/15 border-[#C8FF3D]/60 text-[#E8E8F0] shadow-[0_0_12px_rgba(200,255,61,0.15)]"
                         : "bg-[#1C1C28] border-white/5 text-white/50 hover:border-white/10 hover:text-white/80"
                         } border`}
                     >
                       <span className="text-base leading-none">{emoji}</span>
                       <span className="leading-tight flex-1">{label}</span>
                       {active && (
-                        <span className="text-[#7C5CFF] text-[10px] font-bold">✓</span>
+                        <span className="text-[#C8FF3D] text-[10px] font-bold">✓</span>
                       )}
                     </button>
                   );
@@ -269,7 +269,7 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
                 </span>
                 <div className="flex gap-1">
                   {Array.from({ length: Math.min(selected.length, 5) }).map((_, i) => (
-                    <div key={i} className="w-1.5 h-1.5 rounded-full bg-[#7C5CFF] animate-pulse" />
+                    <div key={i} className="w-1.5 h-1.5 rounded-full bg-[#C8FF3D] animate-pulse" />
                   ))}
                 </div>
               </div>

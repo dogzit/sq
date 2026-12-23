@@ -73,7 +73,7 @@ export default function SafeModePage() {
             <div className="text-4xl">⛰️</div>
             <h2 className="font-bold">Хөдөө явах уу?</h2>
             <p className="text-xs text-muted-foreground leading-relaxed max-w-xs mx-auto">
-              Camping Pass идэвхжүүлбэл Streak тань царцана, өдөр бүр автоматаар <span className="text-neon-purple font-bold">+{DAILY_XP} XP</span> олно.
+              Camping Pass идэвхжүүлбэл Streak тань царцана, өдөр бүр автоматаар <span className="text-volt font-bold">+{DAILY_XP} XP</span> олно.
             </p>
           </div>
         )}
@@ -98,8 +98,8 @@ export default function SafeModePage() {
                   onClick={() => setDays(d)}
                   className={`rounded-xl py-3 text-center transition-all border ${
                     active
-                      ? "border-neon-purple/60 bg-neon-purple/10 shadow-[0_0_12px_rgba(124,92,255,0.15)]"
-                      : "border-border bg-secondary hover:border-neon-purple/30"
+                      ? "border-volt/60 bg-volt/10 shadow-[0_0_12px_rgba(200,255,61,0.15)]"
+                      : "border-border bg-secondary hover:border-volt/30"
                   }`}
                 >
                   <div className={`font-mono text-xl font-bold ${active ? "text-foreground" : "text-muted-foreground"}`}>

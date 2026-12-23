@@ -8,12 +8,14 @@ export async function isLobbyMember(userId: string, lobbyId: string): Promise<bo
   return !!member;
 }
 
-/** Global quests are open to everyone. Lobby quests need membership (admins may look in). */
+/** Global quests are open to everyone. Lobby quests need membership and personal quests need their owner (admins may look in). */
 export async function canAccessQuest(
   user: { id: string; isAdmin: boolean },
-  quest: { lobbyId: string | null },
+  quest: { lobbyId: string | null; forUserId?: string | null },
 ): Promise<boolean> {
-  if (!quest.lobbyId || user.isAdmin) return true;
+  if (user.isAdmin) return true;
+  if (quest.forUserId && quest.forUserId !== user.id) return false;
+  if (!quest.lobbyId) return true;
   return isLobbyMember(user.id, quest.lobbyId);
 }
 

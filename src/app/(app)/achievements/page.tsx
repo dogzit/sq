@@ -12,14 +12,14 @@ import { useAchievements, useUser } from "@/lib/swr";
 const rarityColor: Record<string, string> = {
   COMMON: "border-border",
   RARE: "border-neon-blue/40",
-  EPIC: "border-neon-purple/50 shadow-[0_0_12px_rgba(124,92,255,0.15)]",
+  EPIC: "border-neon-violet/50 shadow-[0_0_12px_rgba(155,123,255,0.15)]",
   LEGENDARY: "border-neon-gold/50 shadow-[0_0_16px_rgba(255,200,50,0.2)]",
 };
 
 const rarityText: Record<string, string> = {
   COMMON: "text-muted-foreground",
   RARE: "text-neon-blue",
-  EPIC: "text-neon-purple",
+  EPIC: "text-neon-violet",
   LEGENDARY: "text-neon-gold",
 };
 
@@ -99,7 +99,7 @@ export default function AchievementsPage() {
           <div className="game-card p-4 flex items-center justify-between">
             <div>
               <div className="text-xs text-muted-foreground">Авсан</div>
-              <div className="font-mono text-2xl font-bold text-neon-purple">
+              <div className="font-mono text-2xl font-bold text-volt">
                 {claimedCount}{" "}
                 <span className="text-sm font-sans text-muted-foreground">
                   / {achievements.length}
@@ -114,16 +114,16 @@ export default function AchievementsPage() {
           <AnimatedItem>
             <motion.div
               animate={{ boxShadow: [
-                "0 0 0px rgba(124,92,255,0.0)",
-                "0 0 24px rgba(124,92,255,0.55)",
-                "0 0 0px rgba(124,92,255,0.0)",
+                "0 0 0px rgba(200,255,61,0.0)",
+                "0 0 24px rgba(200,255,61,0.55)",
+                "0 0 0px rgba(200,255,61,0.0)",
               ] }}
               transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
-              className="rounded-2xl border border-neon-purple/50 bg-neon-purple/10 px-4 py-3 flex items-center gap-3"
+              className="rounded-2xl border border-volt/50 bg-volt/10 px-4 py-3 flex items-center gap-3"
             >
               <div className="text-2xl">🎁</div>
               <div className="flex-1">
-                <div className="text-sm font-semibold text-neon-purple">
+                <div className="text-sm font-semibold text-volt">
                   {claimableCount} шинэ achievement бэлэн!
                 </div>
                 <div className="text-xs text-muted-foreground">
@@ -155,7 +155,7 @@ export default function AchievementsPage() {
                     animate={{ opacity: 1, y: 0 }}
                     className={`game-card p-4 flex items-center gap-3 ${rc} ${
                       !isUnlocked ? "opacity-50 grayscale" : ""
-                    } ${isClaimable ? "ring-2 ring-neon-purple/60 shadow-[0_0_20px_rgba(124,92,255,0.35)]" : ""}`}
+                    } ${isClaimable ? "ring-2 ring-volt/60 shadow-[0_0_20px_rgba(200,255,61,0.35)]" : ""}`}
                   >
                     {isClaimable ? (
                       <motion.div
@@ -175,7 +175,7 @@ export default function AchievementsPage() {
                           <span className="text-[10px] text-neon-green font-bold">CLAIMED</span>
                         )}
                         {isClaimable && (
-                          <span className="text-[10px] text-neon-purple font-bold animate-pulse">
+                          <span className="text-[10px] text-volt font-bold animate-pulse">
                             БЭЛЭН!
                           </span>
                         )}
@@ -198,7 +198,7 @@ export default function AchievementsPage() {
                       <button
                         onClick={() => handleClaim(ach)}
                         disabled={claiming === ach.id}
-                        className="relative overflow-hidden text-xs py-2 px-3 rounded-xl bg-gradient-to-r from-neon-purple to-neon-blue text-white font-bold whitespace-nowrap shadow-[0_0_16px_rgba(124,92,255,0.55)] hover:shadow-[0_0_24px_rgba(124,92,255,0.8)] transition-shadow"
+                        className="relative overflow-hidden text-xs py-2 px-3 rounded-xl bg-gradient-to-r from-volt to-neon-blue text-white font-bold whitespace-nowrap shadow-[0_0_16px_rgba(200,255,61,0.55)] hover:shadow-[0_0_24px_rgba(200,255,61,0.8)] transition-shadow"
                       >
                         <span className="relative z-10">
                           {claiming === ach.id ? "..." : "АВАХ"}

@@ -8,7 +8,7 @@ import type { AdminAchievement, AchievementPayload } from "@/lib/admin/types";
 const rarityClass: Record<string, string> = {
   COMMON: "bg-secondary text-muted-foreground",
   RARE: "bg-neon-blue/10 text-neon-blue",
-  EPIC: "bg-neon-purple/15 text-neon-purple",
+  EPIC: "bg-neon-violet/15 text-neon-violet",
   LEGENDARY: "bg-neon-gold/15 text-neon-gold",
 };
 
@@ -81,9 +81,9 @@ export default function AdminAchievementsPage() {
       <div className="space-y-2">
         <button
           onClick={() => setCreating(true)}
-          className="w-full game-card p-4 text-center border-2 border-dashed border-border hover:border-neon-purple/40 transition-all group"
+          className="w-full game-card p-4 text-center border-2 border-dashed border-border hover:border-volt/40 transition-all group"
         >
-          <span className="text-sm font-medium text-muted-foreground group-hover:text-neon-purple transition-colors">
+          <span className="text-sm font-medium text-muted-foreground group-hover:text-volt transition-colors">
             + Шинэ achievement
           </span>
         </button>

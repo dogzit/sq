@@ -91,7 +91,7 @@ export default function LobbiesPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Lobby name..."
-                className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-neon-purple/40 focus:border-neon-purple transition-all placeholder:text-muted-foreground/50"
+                className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 focus:border-volt transition-all placeholder:text-muted-foreground/50"
               />
               <div className="flex gap-2">
                 <button onClick={createLobby} className="btn-game flex-1 text-sm">Create</button>
@@ -110,7 +110,7 @@ export default function LobbiesPage() {
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 placeholder="Enter code..."
                 maxLength={6}
-                className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-center text-xl font-mono font-bold tracking-[0.3em] text-foreground focus:outline-none focus:ring-2 focus:ring-neon-purple/40 focus:border-neon-purple transition-all placeholder:text-muted-foreground/50 placeholder:text-sm placeholder:tracking-normal placeholder:font-normal"
+                className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-center text-xl font-mono font-bold tracking-[0.3em] text-foreground focus:outline-none focus:ring-2 focus:ring-volt/40 focus:border-volt transition-all placeholder:text-muted-foreground/50 placeholder:text-sm placeholder:tracking-normal placeholder:font-normal"
               />
               <div className="flex gap-2">
                 <button onClick={joinLobby} className="btn-game flex-1 text-sm">Join</button>
@@ -125,7 +125,7 @@ export default function LobbiesPage() {
             <h3 className="font-display text-sm font-semibold mb-3">Pending Invites</h3>
             <div className="space-y-2">
               {invites.map((inv: any) => (
-                <div key={inv.id} className="game-card p-4 ring-1 ring-neon-purple/20">
+                <div key={inv.id} className="game-card p-4 ring-1 ring-volt/20">
                   <div className="flex items-center gap-3 mb-3">
                     <div className="emoji-ring text-lg">💌</div>
                     <div className="flex-1">
@@ -169,7 +169,7 @@ export default function LobbiesPage() {
                 >
                   <div className="flex items-center justify-between mb-2">
                     <h4 className="font-display font-semibold text-foreground">{lobby.name}</h4>
-                    <span className="font-mono text-xs font-bold text-neon-purple bg-neon-purple/10 px-2.5 py-1 rounded-lg tracking-wider">
+                    <span className="font-mono text-xs font-bold text-volt bg-volt/10 px-2.5 py-1 rounded-lg tracking-wider">
                       {lobby.code}
                     </span>
                   </div>
@@ -181,7 +181,7 @@ export default function LobbiesPage() {
                     {lobby.members.slice(0, 4).map((m: any, i: number) => (
                       <div
                         key={i}
-                        className="w-7 h-7 rounded-full bg-neon-purple/15 flex items-center justify-center text-[10px] font-bold text-neon-purple"
+                        className="w-7 h-7 rounded-full bg-volt/15 flex items-center justify-center text-[10px] font-bold text-volt"
                       >
                         {m.user.displayName[0]}
                       </div>

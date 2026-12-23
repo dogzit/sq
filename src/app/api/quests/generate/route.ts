@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { mongoliaEndOfDay, mongoliaStartOfDay } from "@/lib/mongolia-time";
-import { generateDailyQuestBatch, type AiQuest } from "@/lib/ai-quest";
+import { generateQuests } from "@/lib/ai-quest";
+import { lobbyBrief, questFields } from "@/lib/quests";
 
 const QUESTS_PER_REQUEST = 3;
 /** Daily cap per lobby, counting the 5 that the morning cron adds. Each one costs an AI call. */
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const quests = await generateDailyQuestBatch(QUESTS_PER_REQUEST);
+  const quests = await generateQuests(QUESTS_PER_REQUEST, await lobbyBrief(lobbyId));
   if (quests.length === 0) {
     return NextResponse.json(
       { error: "AI quest үүсгэж чадсангүй" },
@@ -49,21 +50,9 @@ export async function POST(request: Request) {
   const endOfDay = mongoliaEndOfDay();
 
   const created = await prisma.$transaction(
-    quests.map((q: AiQuest) =>
+    quests.map((q) =>
       prisma.quest.create({
-        data: {
-          title: q.title,
-          description: q.description,
-          xpReward: q.rewardXP,
-          coinReward: q.rewardCoins,
-          difficulty: q.difficulty,
-          questType: "DAILY",
-          status: "ACTIVE",
-          expiresAt: endOfDay,
-          lobbyId,
-          isAiGenerated: true,
-          bonusClass: q.bonusClass === "NONE" ? null : q.bonusClass,
-        },
+        data: { ...questFields(q), questType: "DAILY", expiresAt: endOfDay, lobbyId },
       }),
     ),
   );

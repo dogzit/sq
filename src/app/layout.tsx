@@ -1,30 +1,24 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
+import { Unbounded, Onest, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+// Ө and Ү live in the cyrillic-ext subset. Without it Mongolian text falls back to another font.
+const unbounded = Unbounded({
+  variable: "--font-unbounded",
+  subsets: ["latin", "cyrillic", "cyrillic-ext"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const onest = Onest({
+  variable: "--font-onest",
+  subsets: ["latin", "cyrillic", "cyrillic-ext"],
 });
 
 const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  subsets: ["latin", "cyrillic", "cyrillic-ext"],
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -47,7 +41,7 @@ export const metadata: Metadata = {
     ],
     apple: "/apple-touch-icon.png",
     other: [
-      { rel: "mask-icon", url: "/icons/icon.svg", color: "#7C5CFF" },
+      { rel: "mask-icon", url: "/icons/icon.svg", color: "#C8FF3D" },
     ],
   },
   applicationName: "SideQuest",
@@ -66,10 +60,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F5F5F7" },
-    { media: "(prefers-color-scheme: dark)", color: "#07070A" },
-  ],
+  themeColor: "#0B0A12",
   viewportFit: "cover",
 };
 
@@ -77,7 +68,7 @@ const themeScript = `
 (function(){
   try {
     var t = localStorage.getItem('theme');
-    if (t === 'dark' || ((!t || t === 'system') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+    if (!t || t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
       document.documentElement.classList.add('dark');
     }
   } catch(e) {}
@@ -122,8 +113,8 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      lang="mn"
+      className={`${unbounded.variable} ${onest.variable} ${jetbrainsMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
@@ -142,7 +133,7 @@ export default function RootLayout({
           toastOptions={{
             style: {
               borderRadius: "0.75rem",
-              fontFamily: "var(--font-geist-sans)",
+              fontFamily: "var(--font-onest)",
             },
           }}
         />

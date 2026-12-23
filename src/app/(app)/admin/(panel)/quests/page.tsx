@@ -93,9 +93,9 @@ export default function AdminQuestsPage() {
         <div className="flex gap-2">
           <button
             onClick={() => setCreatingQuest(true)}
-            className="flex-1 game-card p-4 text-center border-2 border-dashed border-border hover:border-neon-purple/40 transition-all group"
+            className="flex-1 game-card p-4 text-center border-2 border-dashed border-border hover:border-volt/40 transition-all group"
           >
-            <span className="text-sm font-medium text-muted-foreground group-hover:text-neon-purple transition-colors">
+            <span className="text-sm font-medium text-muted-foreground group-hover:text-volt transition-colors">
               + Шинэ quest
             </span>
           </button>

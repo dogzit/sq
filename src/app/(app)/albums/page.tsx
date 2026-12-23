@@ -112,7 +112,7 @@ export default function AlbumsPage() {
         rightAction={
           <button
             onClick={() => setCreating((v) => !v)}
-            className="text-xs px-3 py-1.5 rounded-full font-semibold bg-neon-purple/15 text-neon-purple"
+            className="text-xs px-3 py-1.5 rounded-full font-semibold bg-volt/15 text-volt"
           >
             {creating ? "Болих" : "+ Шинэ"}
           </button>
@@ -130,7 +130,7 @@ export default function AlbumsPage() {
                 placeholder="Album-ын нэр"
                 aria-label="Album-ын нэр"
                 maxLength={60}
-                className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-neon-purple/40 focus:border-neon-purple transition-all placeholder:text-muted-foreground/50"
+                className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 focus:border-volt transition-all placeholder:text-muted-foreground/50"
               />
               {subsLoading || isLoading ? (
                 <SkeletonList count={1} />
@@ -153,12 +153,12 @@ export default function AlbumsPage() {
                           aria-pressed={index >= 0}
                           aria-label={s.quest?.title ?? "Зураг"}
                           className={`relative aspect-square rounded-xl overflow-hidden border-2 transition-all ${
-                            index >= 0 ? "border-neon-purple" : "border-transparent"
+                            index >= 0 ? "border-volt" : "border-transparent"
                           }`}
                         >
                           <Media url={s.mediaUrl} type={s.mediaType} alt="" />
                           {index >= 0 && (
-                            <span className="absolute top-1 right-1 w-6 h-6 rounded-full bg-neon-purple text-white text-xs font-bold flex items-center justify-center">
+                            <span className="absolute top-1 right-1 w-6 h-6 rounded-full bg-volt text-ink text-xs font-bold flex items-center justify-center">
                               {index + 1}
                             </span>
                           )}

@@ -118,15 +118,15 @@ export default function BottomNav() {
               {active && (
                 <motion.div
                   layoutId="nav-pill"
-                  className="absolute -top-1 w-8 h-1 rounded-full bg-neon-purple"
-                  style={{ boxShadow: "0 0 12px rgba(124, 92, 255, 0.6)" }}
+                  className="absolute -top-1 w-8 h-1 rounded-full bg-volt"
+                  style={{ boxShadow: "0 0 12px rgba(200,255,61, 0.6)" }}
                   transition={{ type: "spring", stiffness: 400, damping: 30 }}
                 />
               )}
               <motion.div
                 animate={active ? { scale: 1.1 } : { scale: 1 }}
                 transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                className={`relative ${active ? "text-neon-purple" : "text-muted-foreground"} ${shouldNudge ? "animate-wiggle" : ""}`}
+                className={`relative ${active ? "text-volt" : "text-muted-foreground"} ${shouldNudge ? "animate-wiggle" : ""}`}
               >
                 {item.icon}
                 {unclaimed > 0 && (
@@ -136,7 +136,7 @@ export default function BottomNav() {
                 )}
               </motion.div>
               <span
-                className={`text-[9px] font-medium leading-none mt-0.5 ${active ? "text-neon-purple" : "text-muted-foreground"
+                className={`text-[9px] font-medium leading-none mt-0.5 ${active ? "text-volt" : "text-muted-foreground"
                   }`}
               >
                 {item.label}

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { addReward, awardQuestXP, type Tx } from "@/lib/economy";
 import { checkAchievements } from "@/lib/achievements";
+import { announceBossDefeat } from "@/lib/boss";
 import { createNotification } from "@/lib/notifications";
 import { keepAlive } from "@/lib/keep-alive";
 
@@ -12,6 +13,9 @@ type Outcome = {
   userId: string;
   questId: string;
   questType: string;
+  lobbyId: string | null;
+  /** Base XP of the quest, which is also the damage it does to the lobby's boss. */
+  questXp: number;
   status: Status;
   /** False when the submission already had this status. */
   changed: boolean;
@@ -44,6 +48,8 @@ export async function applyVerdict(
     userId: sub.userId,
     questId: sub.questId,
     questType: sub.quest.questType,
+    lobbyId: sub.quest.lobbyId,
+    questXp: sub.quest.xpReward,
     status,
   };
   const deadline = opts.vetoDeadline === undefined ? {} : { vetoDeadline: opts.vetoDeadline };
@@ -90,15 +96,15 @@ export async function revertReward(tx: Tx, sub: Locked): Promise<void> {
 /** Notifications and achievements for a finished verdict. Call after the transaction commits. */
 export function announceVerdict(outcome: Outcome): void {
   if (!outcome.changed || outcome.status === "PENDING") return;
-  const { submissionId, questId, userId, xpAwarded, coinsAwarded } = outcome;
+  const { submissionId, questId, userId, xpAwarded, coinsAwarded, lobbyId } = outcome;
 
   if (outcome.status === "REJECTED") {
     keepAlive(
       createNotification({
         userId,
         type: "submission_rejected",
-        title: "Submission татгалзагдлаа",
-        body: "Таны submission татгалзагдлаа",
+        title: "Quest татгалзагдлаа",
+        body: "Найзууд чинь нотолгоог чинь хүлээж авсангүй. Дахиад оролдоорой",
         metadata: { submissionId, questId },
       }),
     );
@@ -109,11 +115,20 @@ export function announceVerdict(outcome: Outcome): void {
     createNotification({
       userId,
       type: "submission_approved",
-      title: "Submission зөвшөөрөгдлөө!",
-      body: `+${xpAwarded} XP, +${coinsAwarded} coins авлаа`,
-      metadata: { submissionId, questId, xpAwarded, coinsAwarded },
+      title: "Quest батлагдлаа!",
+      body: lobbyId
+        ? `Boss-д ${outcome.questXp} цохилт өглөө. +${xpAwarded} XP, +${coinsAwarded} coin`
+        : `+${xpAwarded} XP, +${coinsAwarded} coin`,
+      metadata: {
+        submissionId,
+        questId,
+        xpAwarded,
+        coinsAwarded,
+        ...(lobbyId ? { lobbyId, damage: outcome.questXp } : {}),
+      },
     }),
   );
+  if (lobbyId) keepAlive(announceBossDefeat(lobbyId, outcome.questXp));
   keepAlive(
     checkAchievements(userId, {
       questCompleted: true,

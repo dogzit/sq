@@ -79,7 +79,7 @@ export default function TriviaPage() {
         rightAction={
           <Link
             href="/trivia/create"
-            className="text-xs px-3 py-1.5 rounded-full font-semibold bg-neon-purple/15 text-neon-purple hover:bg-neon-purple/25 transition-all"
+            className="text-xs px-3 py-1.5 rounded-full font-semibold bg-volt/15 text-volt hover:bg-volt/25 transition-all"
           >
             + Үүсгэх
           </Link>
@@ -102,13 +102,13 @@ export default function TriviaPage() {
               </span>
               <div className="flex items-center gap-2 text-xs">
                 <span className="pill bg-neon-gold/10 text-neon-gold">🪙 {current.coinReward}</span>
-                <span className="pill bg-neon-purple/10 text-neon-purple">⚡ {current.xpReward}</span>
+                <span className="pill bg-volt/10 text-volt">⚡ {current.xpReward}</span>
               </div>
             </div>
 
             <div className="h-1 bg-secondary rounded-full overflow-hidden">
               <div
-                className="h-full bg-neon-purple transition-all duration-500"
+                className="h-full bg-volt transition-all duration-500"
                 style={{ width: `${((idx + 1) / questions.length) * 100}%` }}
               />
             </div>
@@ -116,7 +116,7 @@ export default function TriviaPage() {
             {/* Question card */}
             <div className="game-card p-5 space-y-2">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <div className="w-5 h-5 rounded-full overflow-hidden bg-neon-purple/15 flex items-center justify-center text-[10px] font-bold text-neon-purple">
+                <div className="w-5 h-5 rounded-full overflow-hidden bg-volt/15 flex items-center justify-center text-[10px] font-bold text-volt">
                   {current.creator.avatarUrl ? (
                     <img src={current.creator.avatarUrl} alt="" className="w-full h-full object-cover" />
                   ) : (
@@ -149,8 +149,8 @@ export default function TriviaPage() {
                         : isWrong
                         ? "border-neon-red/60 bg-neon-red/10 text-neon-red"
                         : isSelected
-                        ? "border-neon-purple/60 bg-neon-purple/10 text-foreground"
-                        : "border-border bg-secondary text-foreground hover:border-neon-purple/30 active:scale-[0.98]"
+                        ? "border-volt/60 bg-volt/10 text-foreground"
+                        : "border-border bg-secondary text-foreground hover:border-volt/30 active:scale-[0.98]"
                     }`}
                   >
                     <span className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border ${

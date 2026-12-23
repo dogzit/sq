@@ -115,7 +115,7 @@ export default function PushToggle() {
         className={`text-[11px] px-3 py-1.5 rounded-full font-semibold ${
           state === "on"
             ? "bg-destructive/15 text-destructive hover:bg-destructive/25"
-            : "bg-neon-purple text-white hover:bg-neon-purple/80"
+            : "bg-volt text-ink hover:bg-volt/80"
         } disabled:opacity-50`}
       >
         {busy ? "..." : state === "on" ? "Унтраах" : "Идэвхжүүлэх"}

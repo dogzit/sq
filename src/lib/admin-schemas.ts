@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PILLARS } from "@/lib/pillars";
 
 const whole = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
 const POSTGRES_INT_MAX = 2_147_483_647;
@@ -26,6 +27,8 @@ export const adminQuestCreateSchema = z.object({
   questType: z.enum(["DAILY", "EMERGENCY"]).default("DAILY"),
   lobbyId: z.string().min(1, "Lobby сонгоно уу"),
   bonusClass: z.enum(["TANK", "MAGE", "CLOWN", "NONE"]).nullish(),
+  pillar: z.enum(PILLARS).nullish(),
+  minutes: whole(5, 180).default(20),
   expiresInHours: z.coerce.number().positive().max(24 * 90).default(24),
 });
 

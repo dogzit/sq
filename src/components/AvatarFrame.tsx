@@ -33,7 +33,7 @@ const FRAMES: Record<string, FrameStyle> = {
   // ── Original static frames ──
   "neon-ring": {
     kind: "ring",
-    ringClass: "ring-2 ring-neon-purple/80",
+    ringClass: "ring-2 ring-volt/80",
     glowStyle: { boxShadow: "0 0 14px rgba(124, 92, 255, 0.55)" },
   },
   "fire-frame": {

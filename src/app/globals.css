@@ -5,96 +5,122 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ═══════════════════════════════════════════
-   DESIGN TOKENS — "Neon Arcade × Premium Fintech"
+   DESIGN TOKENS
    ═══════════════════════════════════════════ */
 
+/* Night over the city. Dark is the default theme; light is for bright sun. See DESIGN.md. */
 :root {
   --radius: 1rem;
 
-  /* ── Light theme ── */
-  --background: #F5F5F7;
-  --foreground: #1A1A2E;
+  /* Light */
+  --background: #F3F2EC;
+  --foreground: #16131F;
   --card: #FFFFFF;
-  --card-foreground: #1A1A2E;
+  --card-foreground: #16131F;
   --popover: #FFFFFF;
-  --popover-foreground: #1A1A2E;
-  --primary: #7C5CFF;
-  --primary-foreground: #FFFFFF;
-  --secondary: #EEEDF5;
-  --secondary-foreground: #2A2A3E;
-  --muted: #EEEDF5;
-  --muted-foreground: #6B6B8D;
-  --accent: #EEEDF5;
-  --accent-foreground: #2A2A3E;
-  --destructive: #EF4444;
-  --border: #E2E1EC;
-  --input: #E2E1EC;
-  --ring: #7C5CFF;
+  --popover-foreground: #16131F;
+  --primary: #C8FF3D;
+  --primary-foreground: #14170A;
+  --secondary: #E8E6DE;
+  --secondary-foreground: #2B2735;
+  --muted: #E8E6DE;
+  --muted-foreground: #625D70;
+  --accent: #E8E6DE;
+  --accent-foreground: #2B2735;
+  --destructive: #D92652;
+  --border: #DAD7CC;
+  --input: #DAD7CC;
+  --ring: #4B7300;
 
-  /* ── Game tokens (shared) ── */
-  --neon-purple: #7C5CFF;
-  --neon-blue: #2DD4FF;
-  --neon-gold: #F5C451;
-  --neon-green: #34D399;
-  --neon-orange: #F97316;
-  --neon-red: #EF4444;
-  --neon-pink: #EC4899;
+  /* Game accent colors. The -ink values are for text on a light page. */
+  --ink: #14170A;
+  --volt: #C8FF3D;
+  --volt-edge: #86B514;
+  --volt-ink: #4B7300;
+  --neon-blue: #3DD9FF;
+  --neon-blue-ink: #006E8C;
+  --neon-gold: #FFC83D;
+  --neon-gold-ink: #8A5B00;
+  --neon-green: #3DFFA2;
+  --neon-green-ink: #00784A;
+  --neon-orange: #FF8A3D;
+  --neon-orange-ink: #A64400;
+  --neon-red: #FF4D5E;
+  --neon-red-ink: #C71F35;
+  --neon-pink: #FF3D8B;
+  --neon-pink-ink: #C4125C;
+  --neon-violet: #9B7BFF;
+  --neon-violet-ink: #5B38C9;
 
-  --glow-purple: 0 0 20px rgba(124, 92, 255, 0.3);
-  --glow-blue: 0 0 20px rgba(45, 212, 255, 0.3);
-  --glow-gold: 0 0 20px rgba(245, 196, 81, 0.3);
-  --glow-green: 0 0 20px rgba(52, 211, 153, 0.3);
-  --glow-red: 0 0 20px rgba(239, 68, 68, 0.3);
+  --glow-volt: 0 6px 24px rgba(134, 181, 20, 0.28);
+  --glow-blue: 0 6px 24px rgba(61, 217, 255, 0.25);
+  --glow-gold: 0 6px 24px rgba(255, 200, 61, 0.3);
+  --glow-green: 0 6px 24px rgba(61, 255, 162, 0.25);
+  --glow-red: 0 6px 24px rgba(255, 77, 94, 0.25);
+  --card-shine: rgba(255, 255, 255, 0.9);
+  --card-shadow: 0 1px 2px rgba(22, 19, 31, 0.05), 0 8px 24px -12px rgba(22, 19, 31, 0.18);
 
-  --chart-1: #7C5CFF;
-  --chart-2: #2DD4FF;
-  --chart-3: #F5C451;
-  --chart-4: #34D399;
-  --chart-5: #EC4899;
-  --sidebar: #F5F5F7;
-  --sidebar-foreground: #1A1A2E;
-  --sidebar-primary: #7C5CFF;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #EEEDF5;
-  --sidebar-accent-foreground: #2A2A3E;
-  --sidebar-border: #E2E1EC;
-  --sidebar-ring: #7C5CFF;
+  --chart-1: #C8FF3D;
+  --chart-2: #3DD9FF;
+  --chart-3: #FFC83D;
+  --chart-4: #FF3D8B;
+  --chart-5: #9B7BFF;
+  --sidebar: #F3F2EC;
+  --sidebar-foreground: #16131F;
+  --sidebar-primary: #C8FF3D;
+  --sidebar-primary-foreground: #14170A;
+  --sidebar-accent: #E8E6DE;
+  --sidebar-accent-foreground: #2B2735;
+  --sidebar-border: #DAD7CC;
+  --sidebar-ring: #4B7300;
 }
 
 .dark {
-  --background: #07070A;
-  --foreground: #E8E8F0;
-  --card: #14141C;
-  --card-foreground: #E8E8F0;
-  --popover: #14141C;
-  --popover-foreground: #E8E8F0;
-  --primary: #7C5CFF;
-  --primary-foreground: #FFFFFF;
-  --secondary: #1C1C28;
-  --secondary-foreground: #C4C4D4;
-  --muted: #1C1C28;
-  --muted-foreground: #6B6B8D;
-  --accent: #1C1C28;
-  --accent-foreground: #C4C4D4;
-  --destructive: #EF4444;
-  --border: rgba(255, 255, 255, 0.06);
-  --input: rgba(255, 255, 255, 0.06);
-  --ring: #7C5CFF;
+  color-scheme: dark;
+  --background: #0B0A12;
+  --foreground: #F1EFF9;
+  --card: #161422;
+  --card-foreground: #F1EFF9;
+  --popover: #1C192B;
+  --popover-foreground: #F1EFF9;
+  --primary: #C8FF3D;
+  --primary-foreground: #14170A;
+  --secondary: #211E31;
+  --secondary-foreground: #D5D1E6;
+  --muted: #211E31;
+  --muted-foreground: #A09AB8;
+  --accent: #211E31;
+  --accent-foreground: #D5D1E6;
+  --destructive: #FF4D5E;
+  --border: #2A263C;
+  --input: #2A263C;
+  --ring: #C8FF3D;
 
-  --glow-purple: 0 0 24px rgba(124, 92, 255, 0.35);
-  --glow-blue: 0 0 24px rgba(45, 212, 255, 0.35);
-  --glow-gold: 0 0 24px rgba(245, 196, 81, 0.35);
-  --glow-green: 0 0 24px rgba(52, 211, 153, 0.35);
-  --glow-red: 0 0 24px rgba(239, 68, 68, 0.35);
+  --volt-ink: var(--volt);
+  --neon-blue-ink: var(--neon-blue);
+  --neon-gold-ink: var(--neon-gold);
+  --neon-green-ink: var(--neon-green);
+  --neon-orange-ink: var(--neon-orange);
+  --neon-red-ink: #FF6B79;
+  --neon-pink-ink: #FF6BA6;
+  --neon-violet-ink: #B39BFF;
 
-  --sidebar: #0C0C12;
-  --sidebar-foreground: #E8E8F0;
-  --sidebar-primary: #7C5CFF;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #1C1C28;
-  --sidebar-accent-foreground: #C4C4D4;
-  --sidebar-border: rgba(255, 255, 255, 0.06);
-  --sidebar-ring: #7C5CFF;
+  --glow-volt: 0 8px 28px rgba(200, 255, 61, 0.22);
+  --glow-blue: 0 8px 28px rgba(61, 217, 255, 0.22);
+  --glow-gold: 0 8px 28px rgba(255, 200, 61, 0.22);
+  --glow-green: 0 8px 28px rgba(61, 255, 162, 0.2);
+  --glow-red: 0 8px 28px rgba(255, 77, 94, 0.25);
+  --card-shine: rgba(255, 255, 255, 0.05);
+  --card-shadow: 0 12px 32px -18px rgba(0, 0, 0, 0.9);
+
+  --sidebar: #100E19;
+  --sidebar-foreground: #F1EFF9;
+  --sidebar-primary: #C8FF3D;
+  --sidebar-primary-foreground: #14170A;
+  --sidebar-accent: #211E31;
+  --sidebar-accent-foreground: #D5D1E6;
+  --sidebar-border: #2A263C;
+  --sidebar-ring: #C8FF3D;
 }
 
 @theme inline {
@@ -131,7 +157,9 @@
   --color-sidebar-ring: var(--sidebar-ring);
 
   /* Game accent colors */
-  --color-neon-purple: var(--neon-purple);
+  --color-ink: var(--ink);
+  --color-volt: var(--volt);
+  --color-neon-violet: var(--neon-violet);
   --color-neon-blue: var(--neon-blue);
   --color-neon-gold: var(--neon-gold);
   --color-neon-green: var(--neon-green);
@@ -139,9 +167,19 @@
   --color-neon-red: var(--neon-red);
   --color-neon-pink: var(--neon-pink);
 
-  --font-sans: var(--font-geist-sans);
+  /* Text uses the readable shade of each accent; fills keep the bright one. */
+  --text-color-volt: var(--volt-ink);
+  --text-color-neon-blue: var(--neon-blue-ink);
+  --text-color-neon-gold: var(--neon-gold-ink);
+  --text-color-neon-green: var(--neon-green-ink);
+  --text-color-neon-orange: var(--neon-orange-ink);
+  --text-color-neon-red: var(--neon-red-ink);
+  --text-color-neon-pink: var(--neon-pink-ink);
+  --text-color-neon-violet: var(--neon-violet-ink);
+
+  --font-sans: var(--font-onest);
   --font-mono: var(--font-jetbrains-mono);
-  --font-display: var(--font-space-grotesk);
+  --font-display: var(--font-unbounded);
 
   --radius-sm: calc(var(--radius) * 0.5);
   --radius-md: calc(var(--radius) * 0.75);
@@ -181,8 +219,17 @@ input, textarea, [contenteditable] {
 }
 
 /* ═══════════════════════════════════════════
-   DARK BACKGROUND GRADIENT
+   BROWSER SURFACES
    ═══════════════════════════════════════════ */
+
+::selection { background: var(--volt); color: var(--ink); }
+input, textarea { caret-color: var(--volt-ink); }
+input[type="range"] { accent-color: var(--volt); }
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
 
 .dark body {
   background: var(--background);
@@ -190,111 +237,140 @@ input, textarea, [contenteditable] {
   isolation: isolate;
 }
 
-/* Top fade — anchored to the top of the document so it doesn't reappear when
-   the page is taller than the viewport. */
-.dark body::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 60vh;
-  background: radial-gradient(ellipse 80% 100% at 50% 0%, rgba(124, 92, 255, 0.10), transparent 70%);
-  pointer-events: none;
-  z-index: -1;
-}
-
 /* ═══════════════════════════════════════════
    GAME UI COMPONENTS
    ═══════════════════════════════════════════ */
 
-/* Glow effects */
-.glow-purple { box-shadow: var(--glow-purple); }
+.glow-volt { box-shadow: var(--glow-volt); }
 .glow-blue { box-shadow: var(--glow-blue); }
 .glow-gold { box-shadow: var(--glow-gold); }
 .glow-green { box-shadow: var(--glow-green); }
 .glow-red { box-shadow: var(--glow-red); }
 
-.text-glow-purple { text-shadow: 0 0 20px rgba(124, 92, 255, 0.5); }
-.text-glow-blue { text-shadow: 0 0 20px rgba(45, 212, 255, 0.5); }
-.text-glow-gold { text-shadow: 0 0 20px rgba(245, 196, 81, 0.5); }
-
-/* Game card with hover lift */
+/* Card: one flat surface with a hairline border and a lit top edge */
 .game-card {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 1rem;
-  transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  border-radius: 1.25rem;
+  box-shadow: inset 0 1px 0 var(--card-shine), var(--card-shadow);
+  transition: border-color 0.2s, background-color 0.2s, transform 0.12s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.game-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(124, 92, 255, 0.25);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(124, 92, 255, 0.1);
+a > .game-card:active,
+a.game-card:active,
+button.game-card:active {
+  transform: scale(0.98);
 }
 
-.dark .game-card:hover {
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(124, 92, 255, 0.15), var(--glow-purple);
+@media (hover: hover) {
+  a > .game-card:hover,
+  a.game-card:hover,
+  button.game-card:hover {
+    border-color: color-mix(in srgb, var(--volt-ink) 45%, var(--border));
+  }
 }
 
-/* Gradient border on press */
-.game-card:active {
-  transform: translateY(0) scale(0.98);
-}
-
-/* Primary gradient button */
+/* Arcade button: a lit cap on a darker edge that presses down */
 .btn-game {
-  background: linear-gradient(135deg, #7C5CFF 0%, #6B4FE0 50%, #8B6AFF 100%);
-  color: white;
-  font-weight: 600;
-  border-radius: 0.75rem;
-  padding: 0.75rem 1.5rem;
-  font-size: 0.875rem;
+  --btn-edge: var(--volt-edge);
+  display: inline-block;
+  background: var(--volt);
+  color: var(--ink);
+  font-weight: 700;
+  border-radius: 0.9rem;
+  padding: 0.8rem 1.4rem;
+  font-size: 0.9rem;
+  line-height: 1.2;
   border: none;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-  box-shadow: 0 4px 16px rgba(124, 92, 255, 0.3);
   position: relative;
-  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 3px 0 var(--btn-edge), 0 10px 22px -8px rgba(134, 181, 20, 0.45);
+  transition: transform 0.09s ease-out, box-shadow 0.09s ease-out, filter 0.2s;
 }
 
-.btn-game:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 24px rgba(124, 92, 255, 0.45);
-}
+.btn-game:hover { filter: brightness(1.05); }
 
 .btn-game:active {
-  transform: translateY(0) scale(0.97);
+  transform: translateY(3px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 0 0 var(--btn-edge), 0 4px 10px -6px rgba(134, 181, 20, 0.4);
 }
 
 .btn-game:disabled {
-  opacity: 0.5;
+  background: var(--secondary);
+  color: var(--muted-foreground);
+  box-shadow: 0 3px 0 var(--border);
   cursor: not-allowed;
   transform: none;
+  filter: none;
 }
 
-/* Outline game button */
+.btn-pink {
+  --btn-edge: #A81350;
+  background: var(--neon-pink);
+  color: #22000E;
+}
+.btn-gold {
+  --btn-edge: #B98300;
+  background: var(--neon-gold);
+  color: #241800;
+}
+
 .btn-game-outline {
-  background: transparent;
+  display: inline-block;
+  background: var(--secondary);
   color: var(--foreground);
-  font-weight: 600;
-  border-radius: 0.75rem;
-  padding: 0.75rem 1.5rem;
-  font-size: 0.875rem;
-  border: 1px solid var(--border);
+  font-weight: 650;
+  border-radius: 0.9rem;
+  padding: 0.8rem 1.4rem;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  border: none;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 3px 0 var(--border);
+  transition: transform 0.09s ease-out, box-shadow 0.09s ease-out, background-color 0.2s;
+}
+.btn-game-outline:hover { background: color-mix(in srgb, var(--secondary) 85%, var(--foreground)); }
+.btn-game-outline:active { transform: translateY(3px); box-shadow: 0 0 0 var(--border); }
+.btn-game-outline:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+/* Pillar tint: set data-pillar on any element, then use --pillar and --pillar-ink */
+[data-pillar="MOVE"]    { --pillar: var(--volt);        --pillar-ink: var(--volt-ink); }
+[data-pillar="CREATE"]  { --pillar: var(--neon-pink);   --pillar-ink: var(--neon-pink-ink); }
+[data-pillar="CONNECT"] { --pillar: var(--neon-blue);   --pillar-ink: var(--neon-blue-ink); }
+[data-pillar="KIND"]    { --pillar: var(--neon-gold);   --pillar-ink: var(--neon-gold-ink); }
+[data-pillar="EXPLORE"] { --pillar: var(--neon-violet); --pillar-ink: var(--neon-violet-ink); }
+
+.pillar-card {
+  background: color-mix(in srgb, var(--pillar) 9%, var(--card));
+  border-color: color-mix(in srgb, var(--pillar) 38%, var(--border));
+}
+.pillar-solid { background: var(--pillar); color: var(--ink); }
+.pillar-text { color: var(--pillar-ink); }
+.pillar-chip {
+  background: color-mix(in srgb, var(--pillar) 16%, transparent);
+  color: var(--pillar-ink);
 }
 
-.btn-game-outline:hover {
-  border-color: #7C5CFF;
-  background: rgba(124, 92, 255, 0.05);
-  box-shadow: 0 0 0 1px rgba(124, 92, 255, 0.1);
+/* Foil sweep for rare things */
+@keyframes foil-sweep {
+  0%, 55% { transform: translateX(-120%) skewX(-18deg); }
+  100% { transform: translateX(260%) skewX(-18deg); }
+}
+.foil { position: relative; overflow: hidden; }
+.foil::after {
+  content: "";
+  position: absolute;
+  inset: -20% auto -20% 0;
+  width: 38%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+  animation: foil-sweep 4.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
 }
 
-.btn-game-outline:active {
-  transform: scale(0.97);
-}
+.press { transition: transform 0.1s ease-out; }
+.press:active { transform: scale(0.95); }
+
+.tnum { font-variant-numeric: tabular-nums; }
 
 /* Badge/Pill */
 .pill {
@@ -317,8 +393,8 @@ input, textarea, [contenteditable] {
   height: 2.75rem;
   border-radius: 0.875rem;
   font-size: 1.25rem;
-  background: linear-gradient(135deg, rgba(124, 92, 255, 0.12), rgba(45, 212, 255, 0.08));
-  border: 1px solid rgba(124, 92, 255, 0.15);
+  background: var(--secondary);
+  border: 1px solid var(--border);
   flex-shrink: 0;
 }
 
@@ -392,8 +468,8 @@ input, textarea, [contenteditable] {
 
 /* Soft "breathing" highlight ring for attention */
 @keyframes breath-ring {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(124, 92, 255, 0.5); }
-  50%      { box-shadow: 0 0 0 8px rgba(124, 92, 255, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(200, 255, 61, 0.5); }
+  50%      { box-shadow: 0 0 0 8px rgba(200, 255, 61, 0); }
 }
 
 .animate-breath-ring {
@@ -420,6 +496,25 @@ input, textarea, [contenteditable] {
   background-size: 200% 100%;
   animation: shimmer 1.5s ease-in-out infinite;
 }
+
+/* ── City scene ── */
+@keyframes flake-fall {
+  from { transform: translate3d(0, -20px, 0); }
+  to   { transform: translate3d(var(--drift), 460px, 0); }
+}
+.flake {
+  position: absolute;
+  top: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  animation: flake-fall linear infinite;
+}
+.drop { background: rgba(190, 220, 255, 0.55); }
+@keyframes star-blink { 50% { opacity: 0.2; } }
+.star { animation: star-blink 3.4s ease-in-out infinite; }
+@keyframes cloud-drift { from { transform: translateX(-14px); } to { transform: translateX(26px); } }
+.cloud { animation: cloud-drift 18s ease-in-out infinite alternate; }
+.scene-paused .flake, .scene-paused .star, .scene-paused .cloud { animation-play-state: paused; }
 
 /* ── Animated avatar frames (ML-style) ── */
 @keyframes frame-spin {
@@ -504,21 +599,21 @@ input, textarea, [contenteditable] {
   justify-content: center;
   width: 100%;
   height: 100%;
-  font-family: var(--font-space-grotesk), system-ui, sans-serif;
+  font-family: var(--font-unbounded), system-ui, sans-serif;
   font-weight: 800;
   font-size: 18px;
-  color: var(--neon-purple);
-  background: rgba(124, 92, 255, 0.18);
+  color: var(--volt-ink);
+  background: rgba(200, 255, 61, 0.18);
 }
 
 .map-marker__frame {
   position: absolute;
   inset: -4px;
   border-radius: 50%;
-  border: 2px solid var(--map-frame-color, var(--neon-purple));
+  border: 2px solid var(--map-frame-color, var(--volt-ink));
   box-shadow:
-    0 0 12px var(--map-frame-color, rgba(124, 92, 255, 0.7)),
-    0 0 24px var(--map-frame-color, rgba(124, 92, 255, 0.35));
+    0 0 12px var(--map-frame-color, rgba(200, 255, 61, 0.7)),
+    0 0 24px var(--map-frame-color, rgba(200, 255, 61, 0.35));
   z-index: 1;
   pointer-events: none;
 }
@@ -526,8 +621,8 @@ input, textarea, [contenteditable] {
 /* Self marker — purple "you" ring (always shown over friends) */
 .map-marker--self .map-marker__avatar {
   box-shadow:
-    0 4px 14px rgba(124, 92, 255, 0.5),
-    inset 0 0 0 2px var(--neon-purple);
+    0 4px 14px rgba(200, 255, 61, 0.5),
+    inset 0 0 0 2px var(--volt-ink);
 }
 
 /* Pulse — concentric expanding rings while live */
@@ -545,8 +640,8 @@ input, textarea, [contenteditable] {
   z-index: 0;
 }
 .map-marker--self .map-marker__pulse {
-  background: rgba(124, 92, 255, 0.45);
-  box-shadow: 0 0 0 0 rgba(124, 92, 255, 0.55);
+  background: rgba(200, 255, 61, 0.45);
+  box-shadow: 0 0 0 0 rgba(200, 255, 61, 0.55);
 }
 
 @keyframes map-marker-pulse {
@@ -558,7 +653,7 @@ input, textarea, [contenteditable] {
 .map-marker__name {
   margin-top: 6px;
   padding: 2px 8px;
-  font-family: var(--font-space-grotesk), system-ui, sans-serif;
+  font-family: var(--font-unbounded), system-ui, sans-serif;
   font-weight: 700;
   font-size: 11px;
   letter-spacing: -0.01em;
@@ -615,10 +710,10 @@ input, textarea, [contenteditable] {
    ═══════════════════════════════════════════ */
 
 .prose-block .link {
-  color: var(--neon-purple);
+  color: var(--volt-ink);
   font-weight: 500;
   text-decoration: underline;
-  text-decoration-color: rgba(124, 92, 255, 0.4);
+  text-decoration-color: rgba(200, 255, 61, 0.4);
   text-underline-offset: 3px;
   transition: color 150ms;
 }
@@ -635,7 +730,7 @@ input, textarea, [contenteditable] {
 }
 
 .prose-block .sub {
-  font-family: var(--font-space-grotesk), system-ui, sans-serif;
+  font-family: var(--font-unbounded), system-ui, sans-serif;
   font-weight: 700;
   font-size: 0.95rem;
   letter-spacing: -0.01em;
@@ -661,7 +756,7 @@ input, textarea, [contenteditable] {
   content: "›";
   position: absolute;
   left: 0;
-  color: var(--neon-purple);
+  color: var(--volt-ink);
   font-weight: 700;
 }
 
@@ -689,8 +784,8 @@ input, textarea, [contenteditable] {
   width: 1.4rem;
   height: 1.4rem;
   border-radius: 999px;
-  background: rgba(124, 92, 255, 0.12);
-  color: var(--neon-purple);
+  background: rgba(200, 255, 61, 0.12);
+  color: var(--volt-ink);
   font-family: var(--font-jetbrains-mono), monospace;
   font-size: 0.7rem;
   font-weight: 700;
@@ -721,5 +816,32 @@ input, textarea, [contenteditable] {
   button:disabled,
   [role="button"][aria-disabled="true"] {
     cursor: not-allowed;
+  }
+}
+
+/* ═══════════════════════════════════════════
+   REDUCED MOTION
+   ═══════════════════════════════════════════ */
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-wiggle,
+  .animate-breath-ring,
+  .animate-sparkle-pop,
+  .animate-glow-pulse,
+  .foil::after,
+  .frame-anim-spin,
+  .frame-anim-hue,
+  .frame-anim-pulse,
+  .frame-anim-sparkle,
+  .frame-anim-flicker,
+  .map-marker__pulse,
+  .map-marker__status.is-live,
+  .star,
+  .cloud {
+    animation: none !important;
+  }
+  .foil::after, .flake { opacity: 0; }
+  .btn-game, .btn-game-outline, .game-card, .press, .leaflet-marker-icon {
+    transition-duration: 0.01ms !important;
   }
 }

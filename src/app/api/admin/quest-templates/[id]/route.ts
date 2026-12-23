@@ -37,6 +37,7 @@ export async function PATCH(
       description: true,
       xpReward: true,
       coinReward: true,
+      pillar: true,
       difficulty: true,
       status: true,
     },
@@ -75,6 +76,7 @@ export async function PATCH(
             xpReward: existing.xpReward,
             coinReward: existing.coinReward,
             difficulty: existing.difficulty,
+            pillar: existing.pillar,
             questType: "DAILY",
             status: "ACTIVE", // Сонголт: ACTIVE болгож шууд харагдуулна
             expiresAt: new Date(Date.now() + APPROVED_QUEST_DURATION_MS),

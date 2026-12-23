@@ -18,7 +18,7 @@ export default function QuestsPage() {
         rightAction={
           <Link
             href="/quests/mine"
-            className="text-xs px-3 py-1.5 rounded-full font-semibold bg-neon-purple/15 text-neon-purple"
+            className="text-xs px-3 py-1.5 rounded-full font-semibold bg-volt/15 text-volt"
           >
             Минийх
           </Link>
@@ -30,19 +30,19 @@ export default function QuestsPage() {
           <h2 className="font-display text-sm font-semibold text-foreground">
             Daily Challenges
           </h2>
-          <span className="pill bg-neon-purple/10 text-neon-purple">
+          <span className="pill bg-volt/10 text-volt">
             {isLoading ? "..." : `${quests.length} active`}
           </span>
         </div>
 
         <Link
           href="/quests/create"
-          className="game-card p-3.5 flex items-center justify-between border-2 border-dashed border-border hover:border-neon-purple/40 transition-all group"
+          className="game-card p-3.5 flex items-center justify-between border-2 border-dashed border-border hover:border-volt/40 transition-all group"
         >
           <div className="flex items-center gap-3">
             <div className="emoji-ring text-lg">➕</div>
             <div>
-              <div className="text-sm font-semibold group-hover:text-neon-purple transition-colors">
+              <div className="text-sm font-semibold group-hover:text-volt transition-colors">
                 Өөрийн quest үүсгэх
               </div>
               <div className="text-[11px] text-muted-foreground">
@@ -50,7 +50,7 @@ export default function QuestsPage() {
               </div>
             </div>
           </div>
-          <span className="text-muted-foreground group-hover:text-neon-purple transition-colors">→</span>
+          <span className="text-muted-foreground group-hover:text-volt transition-colors">→</span>
         </Link>
 
         {isLoading ? (

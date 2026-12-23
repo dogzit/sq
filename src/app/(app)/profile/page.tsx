@@ -112,7 +112,7 @@ export default function ProfilePage() {
                 {user?.avatarUrl ? (
                   <img src={user.avatarUrl} alt="" className="w-full h-full object-cover scale-110 blur-2xl opacity-40" />
                 ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-neon-purple/20 to-neon-blue/10" />
+                  <div className="w-full h-full bg-gradient-to-br from-volt/20 to-neon-blue/10" />
                 )}
               </div>
 
@@ -154,7 +154,7 @@ export default function ProfilePage() {
                   <div className="flex gap-4 mt-1">
                     {[
                       { val: user?.xp, label: "XP", color: "text-neon-gold" },
-                      { val: user?.level, label: "Level", color: "text-neon-purple" },
+                      { val: user?.level, label: "Level", color: "text-volt" },
                       { val: user?.streak, label: "Streak", color: "text-neon-orange" },
                     ].map(({ val, label, color }) => (
                       <div key={label} className="text-center">
@@ -211,7 +211,7 @@ export default function ProfilePage() {
               <button
                 key={t}
                 onClick={() => setTab(t)}
-                className={`flex-1 py-2.5 text-xs font-medium tracking-wide transition-all relative ${tab === t ? "text-neon-purple border-b-2 border-neon-purple" : "text-muted-foreground"
+                className={`flex-1 py-2.5 text-xs font-medium tracking-wide transition-all relative ${tab === t ? "text-volt border-b-2 border-volt" : "text-muted-foreground"
                   }`}
               >
                 {t === "stats" && "Stats"}
@@ -235,7 +235,7 @@ export default function ProfilePage() {
               <div className="space-y-2">
                 <div className="game-card p-3 flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">Quests Completed</span>
-                  <span className="font-mono font-bold text-neon-purple">{submissions.filter((sub: any) => sub.vetoStatus === "APPROVED").length}</span>
+                  <span className="font-mono font-bold text-volt">{submissions.filter((sub: any) => sub.vetoStatus === "APPROVED").length}</span>
                 </div>
                 <div className="game-card p-3 flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">Total XP Earned</span>
@@ -320,14 +320,14 @@ export default function ProfilePage() {
                     <Link
                       key={u.id}
                       href={`/users/${u.username}`}
-                      className="game-card p-2.5 flex items-center gap-2.5 hover:border-neon-purple/40 transition"
+                      className="game-card p-2.5 flex items-center gap-2.5 hover:border-volt/40 transition"
                     >
                       <UserAvatar user={u} size={36} linkToProfile={false} />
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-semibold truncate">{u.displayName}</div>
                         <div className="text-xs text-muted-foreground truncate">@{u.username}</div>
                       </div>
-                      <span className="pill bg-neon-purple/10 text-neon-purple text-[10px]">
+                      <span className="pill bg-volt/10 text-volt text-[10px]">
                         Lvl {u.level}
                       </span>
                     </Link>
@@ -342,7 +342,7 @@ export default function ProfilePage() {
                     <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
                       Санал болгох
                     </div>
-                    <Link href="/users" className="text-[10px] text-neon-purple hover:underline">
+                    <Link href="/users" className="text-[10px] text-volt hover:underline">
                       Бүгд →
                     </Link>
                   </div>

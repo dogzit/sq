@@ -70,7 +70,7 @@ export default function RegisterPage() {
       >
         <div className="text-center mb-8">
           <h1 className="font-display text-4xl font-bold tracking-tight text-foreground">
-            Side<span className="text-neon-purple">Quest</span>
+            Side<span className="text-volt">Quest</span>
           </h1>
           <p className="text-muted-foreground text-sm mt-2">
             Create your account to start questing
@@ -87,7 +87,7 @@ export default function RegisterPage() {
                 onChange={(e) => update(f.id, e.target.value)}
                 required
                 minLength={f.id === "password" ? 6 : undefined}
-                className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-neon-purple/40 focus:border-neon-purple transition-all placeholder:text-muted-foreground/50"
+                className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 focus:border-volt transition-all placeholder:text-muted-foreground/50"
                 placeholder={f.placeholder}
               />
             </div>
@@ -104,7 +104,7 @@ export default function RegisterPage() {
 
         <p className="text-center text-sm text-muted-foreground mt-5">
           Already have an account?{" "}
-          <Link href="/login" className="text-neon-purple font-medium hover:underline">
+          <Link href="/login" className="text-volt font-medium hover:underline">
             Sign in
           </Link>
         </p>

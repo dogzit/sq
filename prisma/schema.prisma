@@ -39,6 +39,8 @@ model User {
   sessionVersion         Int                 @default(0)
   /// Last year the birthday gift was paid. Kept here because users can delete notifications.
   birthdayRewardYear     Int?
+  /// Plus is active until this moment. Null = never bought.
+  plusUntil              DateTime?
   sentEffects            ActiveEffect[]      @relation("EffectCaster")
   receivedEffects        ActiveEffect[]      @relation("EffectTarget")
   albums                 Album[]
@@ -67,6 +69,10 @@ model User {
   purchasedItems         UserShopItem[]
   triviaAnswers          UserTriviaAnswer[]
   votes                  VetoVote[]
+  pulses                 PulseCheck[]
+  bossClaims             BossClaim[]
+  payments               Payment[]
+  personalQuests         Quest[]             @relation("PersonalQuests")
 
   @@index([xp(sort: Desc)])
   @@index([coins(sort: Desc)])
@@ -148,6 +154,10 @@ model Lobby {
   members    LobbyMember[]
   messages   LobbyMessage[]
   quests     Quest[]
+  /// Party Pass is active until this moment. Null = never bought.
+  passUntil  DateTime?
+  bossClaims BossClaim[]
+  payments   Payment[]
 
   @@index([code])
   @@index([ownerId])
@@ -203,10 +213,18 @@ model Quest {
   isAiGenerated Boolean           @default(false)
   /// AI-аар тогтоосон bonus class — тухайн класс quest биелүүлбэл +25% XP
   bonusClass    CharacterClass?
+  /// What the quest is good for. Null on quests made before pillars existed.
+  pillar        QuestPillar?
+  /// Estimated minutes of real-life activity. Used for the "hours offline" estimate.
+  minutes       Int               @default(20)
+  /// Set on a personal quest: only this user sees it.
+  forUserId     String?
+  forUser       User?             @relation("PersonalQuests", fields: [forUserId], references: [id], onDelete: Cascade)
   lobby         Lobby?            @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
   submissions   QuestSubmission[]
   template      QuestTemplate?
 
+  @@index([forUserId, expiresAt])
   @@index([lobbyId, status])
   @@index([questType, status, expiresAt])
 }
@@ -220,6 +238,7 @@ model QuestTemplate {
   xpReward        Int             @default(50)
   coinReward      Int             @default(15)
   difficulty      QuestDifficulty @default(MEDIUM)
+  pillar          QuestPillar?
   status          TriviaStatus    @default(PENDING)
   rejectReason    String?
   reviewedAt      DateTime?
@@ -637,5 +656,74 @@ enum GameMatchStatus {
   PENDING
   ACTIVE
   COMPLETED
+  CANCELLED
+}
+
+enum QuestPillar {
+  MOVE
+  CREATE
+  CONNECT
+  KIND
+  EXPLORE
+}
+
+/// One optional weekly answer: how connected the user felt, and days spent outside.
+/// Shown to others only as an average over several people.
+model PulseCheck {
+  id          String   @id @default(cuid())
+  /// Monday of the week in Mongolia, "YYYY-MM-DD".
+  week        String
+  /// 1 (alone) to 5 (very connected)
+  connected   Int
+  /// 0 to 7
+  outsideDays Int
+  userId      String
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, week])
+  @@index([week])
+}
+
+/// Reward taken after the lobby beat the boss of a week. The boss itself is computed from submissions.
+model BossClaim {
+  id        String   @id @default(cuid())
+  week      String
+  userId    String
+  lobbyId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lobby     Lobby    @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lobbyId, week])
+}
+
+model Payment {
+  id        String         @id @default(cuid())
+  product   PaymentProduct
+  /// Whole tugrik
+  amount    Int
+  status    PaymentStatus  @default(PENDING)
+  /// Invoice id at QPay
+  invoiceId String?        @unique
+  userId    String
+  /// Set for PARTY_PASS
+  lobbyId   String?
+  createdAt DateTime       @default(now())
+  paidAt    DateTime?
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lobby     Lobby?         @relation(fields: [lobbyId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+enum PaymentProduct {
+  PLUS_30
+  PARTY_PASS_30
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
   CANCELLED
 }

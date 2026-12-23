@@ -75,7 +75,7 @@ export default function PushPermissionPrompt() {
           className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md"
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         >
-          <div className="game-card p-4 ring-1 ring-neon-purple/30 shadow-xl">
+          <div className="game-card p-4 ring-1 ring-volt/30 shadow-xl">
             <div className="flex items-start gap-3">
               <div className="text-2xl mt-0.5">🔔</div>
               <div className="flex-1 min-w-0">
@@ -98,7 +98,7 @@ export default function PushPermissionPrompt() {
               <button
                 onClick={enable}
                 disabled={busy}
-                className="flex-1 py-2 rounded-xl text-xs font-semibold bg-neon-purple text-white hover:bg-neon-purple/80 transition disabled:opacity-50"
+                className="flex-1 py-2 rounded-xl text-xs font-semibold bg-volt text-ink hover:bg-volt/80 transition disabled:opacity-50"
               >
                 {busy ? "..." : "Идэвхжүүлэх"}
               </button>

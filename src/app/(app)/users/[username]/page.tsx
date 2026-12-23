@@ -160,7 +160,7 @@ export default function PublicProfilePage() {
           isSelf ? (
             <button
               onClick={() => router.push("/profile")}
-              className="text-xs px-3 py-1.5 rounded-full font-semibold bg-neon-purple/10 text-neon-purple"
+              className="text-xs px-3 py-1.5 rounded-full font-semibold bg-volt/10 text-volt"
             >
               Засах
             </button>
@@ -177,7 +177,7 @@ export default function PublicProfilePage() {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={user.avatarUrl} alt="" className="w-full h-full object-cover scale-110 blur-2xl opacity-40" />
               ) : (
-                <div className="w-full h-full bg-gradient-to-br from-neon-purple/20 to-neon-blue/10" />
+                <div className="w-full h-full bg-gradient-to-br from-volt/20 to-neon-blue/10" />
               )}
             </div>
             <div className="relative h-full flex flex-col items-center justify-center gap-3 p-5">
@@ -195,7 +195,7 @@ export default function PublicProfilePage() {
                 </p>
               )}
               <div className="flex gap-2 mt-2">
-                <span className="pill bg-neon-purple/10 text-neon-purple text-xs">Lvl {user.level}</span>
+                <span className="pill bg-volt/10 text-volt text-xs">Lvl {user.level}</span>
                 <span className="pill bg-neon-gold/10 text-neon-gold text-xs">🪙 {user.coins}</span>
                 <span className="pill bg-neon-orange/10 text-neon-orange text-xs">🔥 {user.streak}</span>
               </div>
@@ -211,7 +211,7 @@ export default function PublicProfilePage() {
                 <button
                   onClick={sendRequest}
                   disabled={busy}
-                  className="w-full py-2.5 rounded-xl bg-neon-purple text-white font-semibold text-sm hover:bg-neon-purple/80 transition disabled:opacity-50"
+                  className="w-full py-2.5 rounded-xl bg-volt text-ink font-semibold text-sm hover:bg-volt/80 transition disabled:opacity-50"
                 >
                   + Найз нэмэх
                 </button>
@@ -247,7 +247,7 @@ export default function PublicProfilePage() {
                 <div className="flex gap-2">
                   <button
                     onClick={() => router.push(`/games?opponent=${user.username}`)}
-                    className="flex-1 py-2.5 rounded-xl bg-neon-purple text-white font-semibold text-sm hover:bg-neon-purple/80 transition"
+                    className="flex-1 py-2.5 rounded-xl bg-volt text-ink font-semibold text-sm hover:bg-volt/80 transition"
                   >
                     🎮 Тоглох
                   </button>
@@ -268,7 +268,7 @@ export default function PublicProfilePage() {
         <AnimatedItem>
           <div className="grid grid-cols-3 gap-2">
             <div className="game-card p-3 text-center">
-              <div className="text-lg font-display font-bold text-neon-purple">{user.xp}</div>
+              <div className="text-lg font-display font-bold text-volt">{user.xp}</div>
               <div className="text-[10px] text-muted-foreground uppercase">XP</div>
             </div>
             <div className="game-card p-3 text-center">
@@ -311,7 +311,7 @@ export default function PublicProfilePage() {
                     {user.interests.map((i) => (
                       <span
                         key={i}
-                        className="pill bg-neon-purple/10 text-neon-purple text-xs"
+                        className="pill bg-volt/10 text-volt text-xs"
                       >
                         {i}
                       </span>

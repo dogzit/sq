@@ -338,8 +338,8 @@ function RPSBoard({
             onClick={() => onMove(m)}
             className={`py-6 rounded-2xl text-3xl border-2 transition-all ${
               myMove === m
-                ? "bg-neon-purple/20 border-neon-purple"
-                : "bg-secondary border-border hover:border-neon-purple/40"
+                ? "bg-volt/20 border-volt"
+                : "bg-secondary border-border hover:border-volt/40"
             } disabled:opacity-60`}
           >
             {m === "ROCK" ? "✊" : m === "PAPER" ? "✋" : "✌️"}
@@ -376,9 +376,9 @@ function TTTBoard({
             key={i}
             disabled={busy || !myTurn || c !== null}
             onClick={() => onMove(i)}
-            className="aspect-square rounded-xl text-3xl font-bold border-2 bg-secondary border-border hover:border-neon-purple/40 disabled:opacity-60 transition-all"
+            className="aspect-square rounded-xl text-3xl font-bold border-2 bg-secondary border-border hover:border-volt/40 disabled:opacity-60 transition-all"
           >
-            <span className={c === "X" ? "text-neon-purple" : "text-neon-pink"}>{c ?? ""}</span>
+            <span className={c === "X" ? "text-volt" : "text-neon-pink"}>{c ?? ""}</span>
           </button>
         ))}
       </div>
@@ -418,7 +418,7 @@ function CoinFlipBoard({
             key={s}
             disabled={busy || state.hostPick !== null}
             onClick={() => onPick(s)}
-            className="py-8 rounded-2xl bg-secondary border-2 border-border hover:border-neon-purple/40 transition-all disabled:opacity-60"
+            className="py-8 rounded-2xl bg-secondary border-2 border-border hover:border-volt/40 transition-all disabled:opacity-60"
           >
             <div className="text-3xl">{s === "HEADS" ? "👑" : "🦅"}</div>
             <div className="text-xs font-semibold mt-1">{s}</div>

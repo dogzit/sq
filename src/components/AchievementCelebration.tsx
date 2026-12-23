@@ -24,14 +24,14 @@ const rarityGlow: Record<string, string> = {
 const rarityRing: Record<string, string> = {
   COMMON: "ring-white/30",
   RARE: "ring-neon-blue/60",
-  EPIC: "ring-neon-purple/70",
+  EPIC: "ring-neon-violet/70",
   LEGENDARY: "ring-neon-gold/80",
 };
 
 const rarityText: Record<string, string> = {
   COMMON: "text-white",
   RARE: "text-neon-blue",
-  EPIC: "text-neon-purple",
+  EPIC: "text-neon-violet",
   LEGENDARY: "text-neon-gold",
 };
 
@@ -198,7 +198,7 @@ export function AchievementCelebration({
                 className="mt-5 flex items-center justify-center gap-3"
               >
                 {achievement.xpReward > 0 && (
-                  <div className="px-4 py-2 rounded-full bg-neon-purple/20 ring-1 ring-neon-purple/50 text-neon-purple font-mono font-bold text-sm">
+                  <div className="px-4 py-2 rounded-full bg-volt/20 ring-1 ring-volt/50 text-volt font-mono font-bold text-sm">
                     +{achievement.xpReward} XP
                   </div>
                 )}

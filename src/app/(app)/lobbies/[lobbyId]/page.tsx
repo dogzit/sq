@@ -208,9 +208,9 @@ export default function LobbyDetailPage() {
         {/* Invite Code */}
         <AnimatedItem>
           <div className="game-card p-5 text-center relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-neon-purple/5 to-neon-blue/5" />
+            <div className="absolute inset-0 bg-gradient-to-br from-volt/5 to-neon-blue/5" />
             <p className="relative text-xs text-muted-foreground mb-2">Invite Code</p>
-            <button onClick={copyCode} className="relative font-mono text-3xl font-bold tracking-[0.4em] text-foreground hover:text-neon-purple transition-colors">
+            <button onClick={copyCode} className="relative font-mono text-3xl font-bold tracking-[0.4em] text-foreground hover:text-volt transition-colors">
               {lobby.code}
             </button>
             <p className="relative text-xs text-muted-foreground mt-1">Tap to copy</p>
@@ -271,12 +271,12 @@ export default function LobbyDetailPage() {
                       disabled={busy}
                       className={`py-2.5 px-1 rounded-xl text-center border transition-all disabled:opacity-60 ${
                         active
-                          ? "bg-neon-purple/15 border-neon-purple/60"
-                          : "bg-secondary border-border hover:border-neon-purple/30"
+                          ? "bg-volt/15 border-volt/60"
+                          : "bg-secondary border-border hover:border-volt/30"
                       }`}
                     >
                       <div className="text-xl">{CLASS_INFO[key].emoji}</div>
-                      <div className={`text-xs font-semibold ${active ? "text-neon-purple" : ""}`}>{key}</div>
+                      <div className={`text-xs font-semibold ${active ? "text-volt" : ""}`}>{key}</div>
                       <div className="text-[10px] text-muted-foreground">{CLASS_INFO[key].hint}</div>
                     </button>
                   );
@@ -294,7 +294,7 @@ export default function LobbyDetailPage() {
                 value={inviteUsername}
                 onChange={(e) => setInviteUsername(e.target.value)}
                 placeholder="@username"
-                className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-neon-purple/40 transition-all placeholder:text-muted-foreground/50"
+                className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 transition-all placeholder:text-muted-foreground/50"
               />
               <div className="flex gap-2">
                 <button onClick={sendInvite} className="btn-game flex-1 text-sm">Send Invite</button>
@@ -313,7 +313,7 @@ export default function LobbyDetailPage() {
                 onClick={() => setTab(t.key)}
                 className={`flex-1 py-3 text-xs font-medium tracking-wide transition-all ${
                   tab === t.key
-                    ? "text-neon-purple border-b-2 border-neon-purple"
+                    ? "text-volt border-b-2 border-volt"
                     : "text-muted-foreground"
                 }`}
               >
@@ -344,7 +344,7 @@ export default function LobbyDetailPage() {
                       )}
                     </div>
                     {m.customTitle && (
-                      <div className="text-[11px] font-semibold text-neon-purple text-glow-purple">{m.customTitle}</div>
+                      <div className="text-[11px] font-semibold text-volt">{m.customTitle}</div>
                     )}
                     <div className="text-xs text-muted-foreground">
                       @{m.user.username} · Lvl {m.user.level}
@@ -413,7 +413,7 @@ export default function LobbyDetailPage() {
               <Link href="/trivia" className="game-card p-4 flex items-center gap-3 group">
                 <div className="emoji-ring">🧠</div>
                 <div className="flex-1">
-                  <div className="text-sm font-semibold group-hover:text-neon-purple transition-colors">
+                  <div className="text-sm font-semibold group-hover:text-volt transition-colors">
                     Тоглох
                   </div>
                   <div className="text-[11px] text-muted-foreground">
@@ -428,7 +428,7 @@ export default function LobbyDetailPage() {
               <Link href="/trivia/create" className="game-card p-4 flex items-center gap-3 group">
                 <div className="emoji-ring">✍️</div>
                 <div className="flex-1">
-                  <div className="text-sm font-semibold group-hover:text-neon-purple transition-colors">
+                  <div className="text-sm font-semibold group-hover:text-volt transition-colors">
                     Асуулт үүсгэх
                   </div>
                   <div className="text-[11px] text-muted-foreground">
@@ -443,7 +443,7 @@ export default function LobbyDetailPage() {
               <Link href="/trivia/mine" className="game-card p-4 flex items-center gap-3 group">
                 <div className="emoji-ring">📝</div>
                 <div className="flex-1">
-                  <div className="text-sm font-semibold group-hover:text-neon-purple transition-colors">
+                  <div className="text-sm font-semibold group-hover:text-volt transition-colors">
                     Миний Trivia
                   </div>
                   <div className="text-[11px] text-muted-foreground">

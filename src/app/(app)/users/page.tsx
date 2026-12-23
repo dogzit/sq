@@ -60,7 +60,7 @@ export default function DiscoverUsersPage() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Нэр эсвэл @username хайх..."
-          className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-neon-purple/40 transition-all placeholder:text-muted-foreground/50 mb-4"
+          className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 transition-all placeholder:text-muted-foreground/50 mb-4"
         />
 
         {loading ? (
@@ -78,13 +78,13 @@ export default function DiscoverUsersPage() {
               <AnimatedItem key={u.id}>
                 <Link
                   href={`/users/${u.username}`}
-                  className="game-card p-3.5 flex items-center gap-3 hover:border-neon-purple/40 transition-all"
+                  className="game-card p-3.5 flex items-center gap-3 hover:border-volt/40 transition-all"
                 >
                   <UserAvatar user={u} size={44} linkToProfile={false} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-semibold truncate">{u.displayName}</span>
-                      <span className="pill bg-neon-purple/10 text-neon-purple text-[10px]">
+                      <span className="pill bg-volt/10 text-volt text-[10px]">
                         Lvl {u.level}
                       </span>
                     </div>

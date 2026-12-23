@@ -80,7 +80,7 @@ export default function HistoryPage() {
                 onClick={() => setFilter(f)}
                 className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition ${
                   filter === f
-                    ? "bg-neon-purple text-white"
+                    ? "bg-volt text-ink"
                     : "bg-secondary text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -115,7 +115,7 @@ export default function HistoryPage() {
               <AnimatedItem key={s.id}>
                 <Link
                   href={s.quest ? `/quests/${s.quest.id}` : "#"}
-                  className="game-card p-3 block hover:ring-1 hover:ring-neon-purple/30 transition-all"
+                  className="game-card p-3 block hover:ring-1 hover:ring-volt/30 transition-all"
                 >
                   <div className="flex items-start gap-3">
                     <div className="w-20 h-20 rounded-xl overflow-hidden bg-black flex-shrink-0 relative">

@@ -23,7 +23,7 @@ export default function LeaderboardPage() {
         rightAction={
           <Link
             href="/users"
-            className="text-xs px-3 py-1.5 rounded-full font-semibold bg-neon-purple/10 text-neon-purple"
+            className="text-xs px-3 py-1.5 rounded-full font-semibold bg-volt/10 text-volt"
           >
             Хүмүүс
           </Link>
@@ -40,7 +40,7 @@ export default function LeaderboardPage() {
                 aria-pressed={lobbyId === l.id}
                 className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
                   lobbyId === l.id
-                    ? "bg-neon-purple text-white"
+                    ? "bg-volt text-ink"
                     : "bg-secondary text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -62,7 +62,7 @@ export default function LeaderboardPage() {
               <AnimatedItem key={entry.id}>
                 <Link
                   href={`/users/${entry.username}`}
-                  className={`game-card p-3.5 flex items-center gap-3 hover:border-neon-purple/40 transition-all ${entry.rank <= 3 ? "ring-1 ring-neon-purple/20" : ""}`}
+                  className={`game-card p-3.5 flex items-center gap-3 hover:border-volt/40 transition-all ${entry.rank <= 3 ? "ring-1 ring-volt/20" : ""}`}
                 >
                   <div className="w-8 text-center text-lg font-bold flex-shrink-0">
                     {entry.rank <= 3 ? rankEmoji[entry.rank - 1] : (
@@ -73,7 +73,7 @@ export default function LeaderboardPage() {
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-semibold truncate">{entry.displayName}</div>
                     {entry.customTitle && (
-                      <div className="text-[11px] font-semibold text-neon-purple text-glow-purple truncate">
+                      <div className="text-[11px] font-semibold text-volt truncate">
                         {entry.customTitle}
                       </div>
                     )}

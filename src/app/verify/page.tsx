@@ -154,7 +154,7 @@ export default function VerifyPage() {
                 onChange={(e) => handleChange(i, e.target.value)}
                 onKeyDown={(e) => handleKeyDown(i, e)}
                 disabled={loading}
-                className="w-11 h-13 text-center text-xl font-mono font-bold bg-secondary border border-border rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-neon-purple/40 focus:border-neon-purple transition-all"
+                className="w-11 h-13 text-center text-xl font-mono font-bold bg-secondary border border-border rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-volt/40 focus:border-volt transition-all"
               />
             ))}
           </div>
@@ -172,7 +172,7 @@ export default function VerifyPage() {
           <button
             onClick={handleResend}
             disabled={resending || countdown > 0}
-            className="text-sm text-muted-foreground hover:text-neon-purple transition-colors disabled:opacity-50"
+            className="text-sm text-muted-foreground hover:text-volt transition-colors disabled:opacity-50"
           >
             {countdown > 0
               ? `Дахин илгээх (${countdown}с)`

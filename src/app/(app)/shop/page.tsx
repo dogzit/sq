@@ -26,7 +26,7 @@ interface Purchase {
 }
 
 const typeConfig: Record<string, { label: string; color: string; bg: string }> = {
-  TITLE: { label: "Title", color: "text-neon-purple", bg: "bg-neon-purple/10" },
+  TITLE: { label: "Title", color: "text-volt", bg: "bg-volt/10" },
   BUFF: { label: "Buff", color: "text-neon-green", bg: "bg-neon-green/10" },
   DEBUFF: { label: "Debuff", color: "text-neon-red", bg: "bg-neon-red/10" },
   XP_BOOST: { label: "XP Boost", color: "text-neon-blue", bg: "bg-neon-blue/10" },
@@ -37,14 +37,14 @@ const typeConfig: Record<string, { label: string; color: string; bg: string }> =
 const rarityConfig: Record<string, { label: string; border: string; glow: string }> = {
   COMMON: { label: "", border: "border-border", glow: "" },
   RARE: { label: "Rare", border: "border-neon-blue/40", glow: "" },
-  EPIC: { label: "Epic", border: "border-neon-purple/50", glow: "shadow-[0_0_12px_rgba(124,92,255,0.15)]" },
+  EPIC: { label: "Epic", border: "border-neon-violet/50", glow: "shadow-[0_0_12px_rgba(155,123,255,0.15)]" },
   LEGENDARY: { label: "Legendary", border: "border-neon-gold/50", glow: "shadow-[0_0_16px_rgba(255,200,50,0.2)]" },
 };
 
 const rarityTextColor: Record<string, string> = {
   COMMON: "text-muted-foreground",
   RARE: "text-neon-blue",
-  EPIC: "text-neon-purple",
+  EPIC: "text-neon-violet",
   LEGENDARY: "text-neon-gold",
 };
 
@@ -192,7 +192,7 @@ export default function ShopPage() {
             <button
               onClick={() => setTab("shop")}
               className={`flex-1 py-3 text-sm font-medium transition-all ${
-                tab === "shop" ? "text-neon-purple border-b-2 border-neon-purple" : "text-muted-foreground"
+                tab === "shop" ? "text-volt border-b-2 border-volt" : "text-muted-foreground"
               }`}
             >
               Дэлгүүр ({items.length})
@@ -200,7 +200,7 @@ export default function ShopPage() {
             <button
               onClick={() => setTab("inventory")}
               className={`flex-1 py-3 text-sm font-medium transition-all ${
-                tab === "inventory" ? "text-neon-purple border-b-2 border-neon-purple" : "text-muted-foreground"
+                tab === "inventory" ? "text-volt border-b-2 border-volt" : "text-muted-foreground"
               }`}
             >
               Inventory ({unusedItems.length})
@@ -220,7 +220,7 @@ export default function ShopPage() {
                     onClick={() => setFilter(type)}
                     className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
                       filter === type
-                        ? "bg-neon-purple text-white"
+                        ? "bg-volt text-ink"
                         : "bg-secondary text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -287,7 +287,7 @@ export default function ShopPage() {
                                   disabled={!canAfford || buying === item.id}
                                   className={`text-xs py-2 px-4 rounded-xl font-semibold transition-colors ${
                                     canAfford
-                                      ? "bg-neon-purple text-white hover:bg-neon-purple/80"
+                                      ? "bg-volt text-ink hover:bg-volt/80"
                                       : "bg-secondary text-muted-foreground cursor-not-allowed"
                                   }`}
                                 >
@@ -417,7 +417,7 @@ function EquipTitleButton({
     return (
       <button
         onClick={handleOpen}
-        className="text-xs py-2 px-3 rounded-xl bg-neon-purple/10 text-neon-purple font-semibold hover:bg-neon-purple/20 transition-colors"
+        className="text-xs py-2 px-3 rounded-xl bg-volt/10 text-volt font-semibold hover:bg-volt/20 transition-colors"
       >
         Зүүх
       </button>
@@ -449,9 +449,9 @@ function EquipTitleButton({
               <button
                 key={l.id}
                 onClick={() => { onEquip(isOn ? null : purchase.id, l.id); setOpen(false); }}
-                className="w-full game-card p-3 flex items-center gap-3 hover:ring-1 hover:ring-neon-purple/40 transition-all"
+                className="w-full game-card p-3 flex items-center gap-3 hover:ring-1 hover:ring-volt/40 transition-all"
               >
-                <div className="w-8 h-8 rounded-full bg-neon-purple/15 flex items-center justify-center text-xs font-bold text-neon-purple">
+                <div className="w-8 h-8 rounded-full bg-volt/15 flex items-center justify-center text-xs font-bold text-volt">
                   {l.name?.[0] || "?"}
                 </div>
                 <div className="text-left">
@@ -460,7 +460,7 @@ function EquipTitleButton({
                     {current ? `Одоо: ${current}` : "Title зүүгээгүй"}
                   </div>
                 </div>
-                <span className={`ml-auto text-xs font-semibold ${isOn ? "text-neon-green" : "text-neon-purple"}`}>
+                <span className={`ml-auto text-xs font-semibold ${isOn ? "text-neon-green" : "text-volt"}`}>
                   {isOn ? "Тайлах" : "Зүүх"}
                 </span>
               </button>
@@ -534,9 +534,9 @@ function UseItemButton({ purchase, onUse }: { purchase: Purchase; onUse: (id: st
               <button
                 key={m.id}
                 onClick={() => { onUse(purchase.id, m.id); setOpen(false); }}
-                className="w-full game-card p-3 flex items-center gap-3 hover:ring-1 hover:ring-neon-purple/40 transition-all"
+                className="w-full game-card p-3 flex items-center gap-3 hover:ring-1 hover:ring-volt/40 transition-all"
               >
-                <div className="w-8 h-8 rounded-full bg-neon-purple/15 flex items-center justify-center text-xs font-bold text-neon-purple">
+                <div className="w-8 h-8 rounded-full bg-volt/15 flex items-center justify-center text-xs font-bold text-volt">
                   {m.displayName?.[0] || "?"}
                 </div>
                 <div className="text-left">

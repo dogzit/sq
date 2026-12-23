@@ -116,7 +116,7 @@ export default function DashboardPage() {
             <SkeletonProfile />
           ) : (
             <div className="game-card p-5 relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-neon-purple/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
+              <div className="absolute top-0 right-0 w-32 h-32 bg-volt/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
               <div className="relative flex items-center justify-between mb-4">
                 <div>
                   <h2 className="font-display text-lg font-bold text-foreground">
@@ -139,8 +139,8 @@ export default function DashboardPage() {
                   className="h-full rounded-full transition-all duration-700 ease-out"
                   style={{
                     width: `${xpProgress * 100}%`,
-                    background: "linear-gradient(90deg, #7C5CFF, #2DD4FF)",
-                    boxShadow: "0 0 12px rgba(124, 92, 255, 0.4)",
+                    background: "linear-gradient(90deg, #C8FF3D, #2DD4FF)",
+                    boxShadow: "0 0 12px rgba(200,255,61, 0.4)",
                   }}
                 />
               </div>
@@ -218,7 +218,7 @@ export default function DashboardPage() {
           <div className="grid grid-cols-2 gap-3">
             <Link href="/lobbies" className="game-card p-4 text-center group">
               <div className="emoji-ring mx-auto mb-2">👥</div>
-              <div className="text-sm font-semibold text-foreground group-hover:text-neon-purple transition-colors">Party Up</div>
+              <div className="text-sm font-semibold text-foreground group-hover:text-volt transition-colors">Party Up</div>
               <div className="text-[11px] text-muted-foreground">Join or create lobby</div>
             </Link>
             <Link href="/quests" className="game-card p-4 text-center group">
@@ -230,7 +230,7 @@ export default function DashboardPage() {
             </Link>
             <Link href="/trivia" className="game-card p-4 text-center group">
               <div className="emoji-ring mx-auto mb-2">🧠</div>
-              <div className="text-sm font-semibold text-foreground group-hover:text-neon-purple transition-colors">Trivia</div>
+              <div className="text-sm font-semibold text-foreground group-hover:text-volt transition-colors">Trivia</div>
               <div className="text-[11px] text-muted-foreground">Хариулж шагнал ав</div>
             </Link>
             <Link href="/safe-mode" className="game-card p-4 text-center group">
@@ -259,12 +259,12 @@ export default function DashboardPage() {
             pushupStatus.unlocked ? (
               <Link
                 href="/pushups"
-                className="game-card p-4 flex items-center justify-between bg-gradient-to-r from-neon-purple/10 to-cyan-500/10 border-neon-purple/40 group"
+                className="game-card p-4 flex items-center justify-between bg-gradient-to-r from-volt/10 to-cyan-500/10 border-volt/40 group"
               >
                 <div className="flex items-center gap-3">
                   <div className="emoji-ring">💪</div>
                   <div>
-                    <div className="text-sm font-semibold text-foreground group-hover:text-neon-purple transition-colors">
+                    <div className="text-sm font-semibold text-foreground group-hover:text-volt transition-colors">
                       AI Push-up Challenge
                     </div>
                     <div className="text-[11px] text-muted-foreground">
@@ -285,7 +285,7 @@ export default function DashboardPage() {
                       AI Push-up Challenge
                     </div>
                     <div className="text-[11px] text-muted-foreground">
-                      <span className="font-mono text-neon-purple font-bold">
+                      <span className="font-mono text-volt font-bold">
                         {pushupStatus.daysLeft} хоног
                       </span>
                       -ийн дараа нээгдэнэ
@@ -306,7 +306,7 @@ export default function DashboardPage() {
             <h3 className="font-display text-sm font-semibold text-foreground">
               Active Quests
             </h3>
-            <Link href="/quests" className="text-xs text-neon-purple font-medium hover:underline">
+            <Link href="/quests" className="text-xs text-volt font-medium hover:underline">
               View all
             </Link>
           </div>

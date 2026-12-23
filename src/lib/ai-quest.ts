@@ -1,18 +1,10 @@
-import {
-  GoogleGenerativeAI,
-  SchemaType,
-  type Schema,
-} from "@google/generative-ai";
-
-// Created on first use, so a missing key breaks AI quests only and not the whole build.
-let _genAI: GoogleGenerativeAI | null = null;
-function getGenAI(): GoogleGenerativeAI {
-  if (_genAI) return _genAI;
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error("GEMINI_API_KEY not configured");
-  _genAI = new GoogleGenerativeAI(apiKey);
-  return _genAI;
-}
+import Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { GoogleGenerativeAI, SchemaType, type Schema } from "@google/generative-ai";
+import { z } from "zod";
+import { PILLARS, PILLAR_INFO, type Pillar } from "@/lib/pillars";
+import { describeDay, getDayContext, type DayContext } from "@/lib/quest-context";
+import { pickFromPool, QUEST_POOL } from "@/lib/quest-pool";
 
 export type DifficultyType = "EASY" | "MEDIUM" | "HARD" | "LEGENDARY";
 export type BonusClassType = "TANK" | "MAGE" | "CLOWN" | "NONE";
@@ -24,6 +16,19 @@ export interface AiQuest {
   rewardCoins: number;
   difficulty: DifficultyType;
   bonusClass: BonusClassType;
+  pillar: Pillar;
+  minutes: number;
+}
+
+export interface QuestBrief {
+  /** People in the group. 1 means a personal quest. */
+  members: number;
+  /** Character classes in the group, without names. */
+  classes?: string[];
+  /** Titles from the last days, so the AI does not repeat itself. */
+  recentTitles?: string[];
+  interests?: string[];
+  ctx?: DayContext;
 }
 
 // Шагналын хязгаарлалтыг нэг газар тодорхойлж өгснөөр Скэма болон Кламп зөрөхгүй
@@ -34,136 +39,204 @@ const REWARD_CONFIG = {
   LEGENDARY: { xp: [181, 300], coin: [61, 100] },
 } as const;
 
-const QUEST_SCHEMA: Schema = {
-  type: SchemaType.OBJECT,
-  properties: {
-    title: {
-      type: SchemaType.STRING,
-      description:
-        "Богино, сонирхолтой, монгол хэл дээрх quest нэр. Эхэндээ заавал тохирох 1 emoji-той байна. Максимум 30 тэмдэгт.",
-    },
-    description: {
-      type: SchemaType.STRING,
-      description:
-        "Quest-ийг хэрхэн биелүүлэх тухай урам зориг өгсөн тайлбар. 1-2 өгүүлбэр, монгол хэлээр.",
-    },
-    rewardXP: {
-      type: SchemaType.INTEGER,
-      description: `Шагналын XP оноо. Difficulty-ээс хамаарч дараах мужид байна: EASY: 30-60, MEDIUM: 61-100, HARD: 101-180, LEGENDARY: 181-300`,
-    },
-    rewardCoins: {
-      type: SchemaType.INTEGER,
-      description: `Шагналын Coin тоо. Difficulty-ээс хамаарч дараах мужид байна: EASY: 5-15, MEDIUM: 16-30, HARD: 31-60, LEGENDARY: 61-100`,
-    },
-    difficulty: {
-      type: SchemaType.STRING,
-      format: "enum",
-      enum: ["EASY", "MEDIUM", "HARD", "LEGENDARY"],
-      description: "Quest-ийн хүндрэлийн зэрэг",
-    },
-    bonusClass: {
-      type: SchemaType.STRING,
-      format: "enum",
-      enum: ["TANK", "MAGE", "CLOWN", "NONE"],
-      description:
-        "Quest-ийн агуулгад тохирох character class. TANK = бие/гадаа/спорт, MAGE = мэдлэг/тоо бодлого/уншлага, CLOWN = инээдтэй/нийгмийн. Аль нь ч тохирохгүй бол NONE.",
-    },
-  },
-  required: ["title", "description", "rewardXP", "rewardCoins", "difficulty", "bonusClass"],
-};
+const QuestOut = z.object({
+  title: z.string().describe("Эхэндээ 1 emoji-той, 2-4 үгтэй, 30 тэмдэгтээс богино нэр"),
+  description: z.string().describe("1-2 өгүүлбэр: яг юу хийх, юуг зураг авахыг хэлнэ. 180 тэмдэгтээс богино"),
+  pillar: z.enum(PILLARS),
+  difficulty: z.enum(["EASY", "MEDIUM", "HARD", "LEGENDARY"]),
+  minutes: z.number().int().describe("Бодит амьдрал дээр зарцуулах минут, 5-180"),
+  outdoor: z.boolean().describe("Гадаа хийдэг бол true"),
+  bonusClass: z.enum(["TANK", "MAGE", "CLOWN", "NONE"]),
+});
+const BatchOut = z.object({ quests: z.array(QuestOut) });
+type RawQuest = z.infer<typeof QuestOut>;
 
-const SYSTEM_PROMPT = `Чи бол SideQuest аппын өдөр тутмах даалгавар (quest) үүсгэгч AI систем юм.
+const SYSTEM_PROMPT = `Чи бол SideQuest тоглоомын quest зохиогч. Тоглогчид нь Монголын ахлах ангийн сурагчид, 3-10 найзын баг.
 
-Даалгавар үүсгэх дүрэм:
-1. Тухайн өгөгдсөн сэдэвт тохирсон, бодит амьдрал дээр биелүүлэх боломжтой, зураг авч баталгаажуулж болохуйц эрүүл бөгөөд аюулгүй даалгавар үүсгэ.
-2. Архи, тамхи, мансууруулах бодис, замын хөдөлгөөнд саад учруулах болон хувийн мэдээлэл ил болгох эрсдэлтэй зүйлсийг ОР ТАС ХОРИГЛОНО.
-3. Оролтоор ирэх хүндрэлийн зэрэгт (difficulty) тохируулан rewardXP болон rewardCoins-ийг хуваарил.
-4. bonusClass-ийг даалгаврын мөн чанарт нийцүүлэн сонго:
-   - TANK → биеийн тамир, гадаа явах, гүйх, ачаалал.
-   - MAGE → мэдлэг, унших, бодох, асуулт хариулт.
-   - CLOWN → инээдтэй, нийгмийн харилцаа, шууд хүмүүстэй харьцах.
-   - NONE → дээрх ангилалд тодорхой багтахгүй (бүтээлч, хоол, аялал гэх мэт).`;
+Зорилго: утсаа тавиад найзуудтайгаа бодит амьдрал дээр сонирхолтой зүйл хийлгэх. Quest бүр нь маргааш ярихаар дурсамж болох ёстой.
 
-export async function generateAiQuest(seed?: string): Promise<AiQuest> {
-  const userMessage = seed
-    ? `Сэдэв: "${seed}". Энэ сэдэвтэй холбоотой, зуны уур амьсгалтай сонирхолтой daily quest үүсгэ.`
-    : "Зуны сонирхолтой, шинэ daily quest үүсгэ.";
+Сайн quest:
+- Өнөөдөр, мөнгө бараг зарахгүй, өөрт байгаа зүйлээр хийж болно.
+- Нэг тодорхой үйлдэлтэй, бас нэг санаанд оромгүй нөхцөлтэй. "Ном унш" биш, "Уншиж үзээгүй номоо таамгаар нээж 10 хуудас унш".
+- Нэг зураг эсвэл богино бичлэгээр баталж болно. Юуг зураг авахыг хэлсэн байна.
+- Хөгжилтэй, богино, найздаа хэлж байгаа мэт "чи" гэж бичнэ. Үг бүр зөв, байгалийн монгол хэл байна. Ө, Ү үсгийг зөв хэрэглэ.
 
-  const model = getGenAI().getGenerativeModel({
-    model: "gemini-2.5-flash",
-    systemInstruction: SYSTEM_PROMPT,
-    generationConfig: {
-      responseMimeType: "application/json",
-      responseSchema: QUEST_SCHEMA,
-      temperature: 1.0, // Олон янзын квест үүсгэхийн тулд 1.0 байлгасан нь зөв
-    },
-  });
+Таван чиглэл:
+${PILLARS.map((p) => `- ${p}: ${PILLAR_INFO[p].hintMn}`).join("\n")}
 
-  const result = await model.generateContent(userMessage);
-  const text = result.response.text();
+bonusClass: TANK нь биеийн хүч, гадаа. MAGE нь мэдлэг, бодох. CLOWN нь инээдтэй, хүнтэй харилцах. Тохирохгүй бол NONE.
 
-  let parsed: AiQuest;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    throw new Error(`AI returned invalid JSON: ${text.slice(0, 200)}`);
-  }
+Хэзээ ч бүү зохио: архи, тамхи, мансууруулах бодис, зам дээрх эсвэл өндөр, мөсөн дээрх аюултай үйлдэл, галтай тоглох, хоолоо хасах, биеэ шүүмжлэх, танихгүй хүнтэй ганцаараа уулзах, хүний зөвшөөрөлгүй зураг авах, хаяг, утасны дугаар ил гаргах, хэн нэгнийг доромжлох.
 
-  const VALID_BONUS: BonusClassType[] = ["TANK", "MAGE", "CLOWN", "NONE"];
-  if (
-    !parsed.title ||
-    !parsed.description ||
-    typeof parsed.rewardXP !== "number" ||
-    typeof parsed.rewardCoins !== "number" ||
-    !REWARD_CONFIG[parsed.difficulty] ||
-    !VALID_BONUS.includes(parsed.bonusClass)
-  ) {
-    throw new Error("AI returned malformed quest fields");
-  }
+Жишээ өнгө аяс (бүү давт):
+${QUEST_POOL.filter((_, i) => i % 7 === 2).map((q) => `- ${q.title}: ${q.description}`).join("\n")}`;
 
-  // Шагналын оноог REWARD_CONFIG-ийн дагуу найдвартай clamp хийх
-  const config = REWARD_CONFIG[parsed.difficulty];
-  parsed.rewardXP = Math.round(Math.min(
-    Math.max(parsed.rewardXP, config.xp[0]),
-    config.xp[1],
-  ));
-  parsed.rewardCoins = Math.round(Math.min(
-    Math.max(parsed.rewardCoins, config.coin[0]),
-    config.coin[1],
-  ));
-
-  return parsed;
+function buildRequest(count: number, brief: QuestBrief, ctx: DayContext): string {
+  const personal = brief.members <= 1;
+  const lines = [
+    describeDay(ctx),
+    personal ? "Нэг хүний хувийн quest." : `Баг: ${brief.members} хүн.`,
+    brief.classes?.length ? `Багийн class: ${brief.classes.join(", ")}.` : null,
+    brief.interests?.length ? `Сонирхол: ${brief.interests.slice(0, 8).join(", ")}.` : null,
+    brief.recentTitles?.length
+      ? `Сүүлийн үеийн quest (эдэнтэй төстэй зүйл бүү гарга): ${brief.recentTitles.slice(0, 40).join("; ")}.`
+      : null,
+    "",
+    `Яг ${count} quest зохио. Бүгд өөр чиглэлтэй байна${count > PILLARS.length ? " (чиглэл давтагдаж болно)" : ""}.`,
+    count >= 5 && !personal
+      ? "Хүндрэл: 2 EASY, 1-2 MEDIUM, 1 HARD, 1 LEGENDARY. LEGENDARY нь баг хамтдаа хийх том үйл явдал байна."
+      : "Хүндрэл нь янз бүр байна.",
+    "Дор хаяж нэг нь тухайн өдрийн цаг агаар, гараг эсвэл баяртай шууд холбоотой байна.",
+  ];
+  return lines.filter((l) => l !== null).join("\n");
 }
 
-const SEED_THEMES = [
-  "Биеийн тамир",
-  "Гэрэл зураг",
-  "Ном унших",
-  "Шинэ хоол",
-  "Нийгмийн харилцаа",
-  "Байгальд явах",
-  "Бүтээлч зүйл",
-  "Хөгжим",
-  "Тоглоом",
-  "Гэр бүл",
-  "Найзууд",
-  "Аялал",
-];
+// The cron has 60 seconds. One slow writer must leave time for the next one.
+let _claude: Anthropic | null = null;
 
-export async function generateDailyQuestBatch(
-  count: number,
-): Promise<AiQuest[]> {
-  const shuffled = [...SEED_THEMES]
-    .sort(() => Math.random() - 0.5)
-    .slice(0, count);
+async function askClaude(prompt: string): Promise<RawQuest[]> {
+  _claude ??= new Anthropic({ timeout: 22_000, maxRetries: 0 });
+  const response = await _claude.messages.parse({
+    model: "claude-haiku-5-5",
+    max_tokens: 12_000,
+    // Every lobby sends the same rules, so cache them.
+    system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
+    messages: [{ role: "user", content: prompt }],
+    output_config: { effort: "medium", format: zodOutputFormat(BatchOut) },
+  });
+  if (response.stop_reason === "refusal") throw new Error("Claude declined the request");
+  if (!response.parsed_output) throw new Error(`Claude returned no quests (${response.stop_reason})`);
+  return response.parsed_output.quests;
+}
 
-  const promises = shuffled.map((seed) =>
-    generateAiQuest(seed).catch((err) => {
-      console.error(`AI quest failed for seed "${seed}":`, err);
-      return null;
-    }),
-  );
+const GEMINI_SCHEMA: Schema = {
+  type: SchemaType.OBJECT,
+  properties: {
+    quests: {
+      type: SchemaType.ARRAY,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          title: { type: SchemaType.STRING, description: QuestOut.shape.title.description },
+          description: { type: SchemaType.STRING, description: QuestOut.shape.description.description },
+          pillar: { type: SchemaType.STRING, format: "enum", enum: [...PILLARS] },
+          difficulty: { type: SchemaType.STRING, format: "enum", enum: Object.keys(REWARD_CONFIG) },
+          minutes: { type: SchemaType.INTEGER, description: QuestOut.shape.minutes.description },
+          outdoor: { type: SchemaType.BOOLEAN, description: QuestOut.shape.outdoor.description },
+          bonusClass: { type: SchemaType.STRING, format: "enum", enum: ["TANK", "MAGE", "CLOWN", "NONE"] },
+        },
+        required: ["title", "description", "pillar", "difficulty", "minutes", "outdoor", "bonusClass"],
+      },
+    },
+  },
+  required: ["quests"],
+};
 
-  const results = await Promise.all(promises);
-  return results.filter((q): q is AiQuest => q !== null);
+/** Gemini answers 503 when it is busy, so the lighter model is asked next. */
+const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+
+async function askGemini(prompt: string): Promise<RawQuest[]> {
+  const client = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  let lastError: unknown;
+  for (const name of GEMINI_MODELS) {
+    try {
+      const model = client.getGenerativeModel(
+        {
+          model: name,
+          systemInstruction: SYSTEM_PROMPT,
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: GEMINI_SCHEMA,
+            temperature: 1.0, // Олон янзын квест үүсгэхийн тулд 1.0 байлгасан нь зөв
+          },
+        },
+        { timeout: 16_000 },
+      );
+      const result = await model.generateContent(prompt);
+      return BatchOut.parse(JSON.parse(result.response.text())).quests;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError;
+}
+
+const BANNED = /архи|тамхи|вейп|vape|мансууруул|хар тамхи/i;
+const clamp = (n: number, [lo, hi]: readonly [number, number]) => Math.round(Math.min(Math.max(n, lo), hi));
+
+/** XP and coins follow the difficulty, and inside its range the time the quest takes. */
+export function rewardFor(difficulty: DifficultyType, minutes: number): { xp: number; coins: number } {
+  const { xp, coin } = REWARD_CONFIG[difficulty];
+  const share = Math.min(Math.max(minutes, 5), 60) / 60;
+  return {
+    xp: clamp(xp[0] + (xp[1] - xp[0]) * share, xp),
+    coins: clamp(coin[0] + (coin[1] - coin[0]) * share, coin),
+  };
+}
+
+export function toQuest(raw: RawQuest): AiQuest {
+  const minutes = clamp(raw.minutes, [5, 180]);
+  const reward = rewardFor(raw.difficulty, minutes);
+  return {
+    title: raw.title.trim().slice(0, 60),
+    description: raw.description.trim().slice(0, 400),
+    pillar: raw.pillar,
+    difficulty: raw.difficulty,
+    bonusClass: raw.bonusClass,
+    minutes,
+    rewardXP: reward.xp,
+    rewardCoins: reward.coins,
+  };
+}
+
+/** Drop answers that are empty, unsafe, repeated, or keep people outside too long in bad weather. */
+export function keepGood(raw: RawQuest[], ctx: Pick<DayContext, "harsh">, recent: string[] = []): RawQuest[] {
+  const seen = new Set(recent.map((t) => t.trim().toLowerCase()));
+  return raw.filter((q) => {
+    const key = q.title.trim().toLowerCase();
+    if (!key || q.description.trim().length < 15 || seen.has(key)) return false;
+    if (BANNED.test(`${q.title} ${q.description}`)) return false;
+    if (ctx.harsh && q.outdoor && q.minutes > 15) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * Quests that suit today. Claude Haiku 5.5 writes them when ANTHROPIC_API_KEY is set, otherwise Gemini.
+ * Missing or bad answers are filled from the hand-written pool, so this always returns `count` quests.
+ */
+export async function generateQuests(count: number, brief: QuestBrief): Promise<AiQuest[]> {
+  const ctx = brief.ctx ?? (await getDayContext());
+  const recent = brief.recentTitles ?? [];
+  const prompt = buildRequest(count, brief, ctx);
+
+  let good: RawQuest[] = [];
+  const writers = [
+    process.env.ANTHROPIC_API_KEY ? askClaude : null,
+    process.env.GEMINI_API_KEY ? askGemini : null,
+  ].filter((w) => w !== null);
+  for (const ask of writers) {
+    try {
+      good = keepGood(await ask(prompt), ctx, recent).slice(0, count);
+      if (good.length > 0) break;
+    } catch (err) {
+      console.error("AI quest writer failed:", err instanceof Error ? err.message : err);
+    }
+  }
+
+  if (good.length < count) {
+    const used = new Set(good.map((q) => q.pillar));
+    const open = PILLARS.filter((p) => !used.has(p));
+    const missing = count - good.length;
+    good = good.concat(
+      pickFromPool(missing, {
+        harsh: ctx.harsh,
+        winter: ctx.season === "өвөл",
+        avoid: [...recent, ...good.map((q) => q.title)],
+        pillars: open.length >= missing ? open : undefined,
+      }),
+    );
+  }
+  return good.map(toQuest);
 }

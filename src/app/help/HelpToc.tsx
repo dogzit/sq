@@ -41,7 +41,7 @@ export default function HelpToc({ sections }: { sections: TocSection[] }) {
     <div className="game-card p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h2 className="font-display text-base font-bold">Агуулга</h2>
-        <span className="pill bg-neon-purple/10 text-neon-purple">
+        <span className="pill bg-volt/10 text-volt">
           {filtered.length} / {sections.length}
         </span>
       </div>
@@ -51,7 +51,7 @@ export default function HelpToc({ sections }: { sections: TocSection[] }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Хайх — quest, coin, frame, push-up..."
-          className="w-full bg-secondary border border-border rounded-xl pl-9 pr-9 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-neon-purple/40 focus:border-neon-purple transition-all placeholder:text-muted-foreground/60"
+          className="w-full bg-secondary border border-border rounded-xl pl-9 pr-9 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-volt/40 focus:border-volt transition-all placeholder:text-muted-foreground/60"
         />
         <svg
           width="16"
@@ -99,14 +99,14 @@ export default function HelpToc({ sections }: { sections: TocSection[] }) {
                     >
                       <span className="text-lg flex-shrink-0">{s.emoji}</span>
                       <span className="flex-1 min-w-0">
-                        <span className="block text-sm font-semibold text-foreground group-hover:text-neon-purple transition-colors truncate">
+                        <span className="block text-sm font-semibold text-foreground group-hover:text-volt transition-colors truncate">
                           {s.title}
                         </span>
                         <span className="block text-[11px] text-muted-foreground truncate">
                           {s.hint}
                         </span>
                       </span>
-                      <span className="text-muted-foreground group-hover:text-neon-purple opacity-0 group-hover:opacity-100 transition-all">
+                      <span className="text-muted-foreground group-hover:text-volt opacity-0 group-hover:opacity-100 transition-all">
                         →
                       </span>
                     </a>

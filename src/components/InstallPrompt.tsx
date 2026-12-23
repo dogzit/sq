@@ -59,7 +59,7 @@ export default function InstallPrompt() {
         exit={{ opacity: 0, y: 20 }}
         className="fixed bottom-20 left-4 right-4 z-[60] max-w-lg mx-auto"
       >
-        <div className="game-card p-4 flex items-center gap-3 ring-1 ring-neon-purple/20 glow-purple">
+        <div className="game-card p-4 flex items-center gap-3 ring-1 ring-volt/20 glow-volt">
           <div className="text-2xl">📲</div>
           <div className="flex-1">
             <h3 className="text-sm font-semibold">Install SideQuest</h3>

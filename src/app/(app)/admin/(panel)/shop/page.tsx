@@ -48,9 +48,9 @@ export default function AdminShopPage() {
       <div className="space-y-2">
         <button
           onClick={() => setCreatingShop(true)}
-          className="w-full game-card p-4 text-center border-2 border-dashed border-border hover:border-neon-purple/40 transition-all group"
+          className="w-full game-card p-4 text-center border-2 border-dashed border-border hover:border-volt/40 transition-all group"
         >
-          <span className="text-sm font-medium text-muted-foreground group-hover:text-neon-purple transition-colors">
+          <span className="text-sm font-medium text-muted-foreground group-hover:text-volt transition-colors">
             + Шинэ item нэмэх
           </span>
         </button>

@@ -32,6 +32,7 @@ export function notificationHref(
     case "chat_reply":
     case "lobby_message":
     case "lobby_owner":
+    case "boss_defeated":
       return lobbyId ? `/lobbies/${lobbyId}` : "/lobbies";
     case "friend_request":
     case "friend_accepted":

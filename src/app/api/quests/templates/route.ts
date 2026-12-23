@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { notifyAdmins } from "@/lib/notifications";
+import { isPillar } from "@/lib/pillars";
 
 const VALID_DIFFICULTIES = ["EASY", "MEDIUM", "HARD", "LEGENDARY"] as const;
 type Difficulty = (typeof VALID_DIFFICULTIES)[number];
@@ -45,6 +46,7 @@ export async function POST(req: NextRequest) {
       title,
       description,
       difficulty,
+      pillar: isPillar(body.pillar) ? body.pillar : null,
       xpReward,
       coinReward,
       creatorId: user.id,

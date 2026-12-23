@@ -52,7 +52,7 @@ export default function LoginPage() {
       <div className="absolute top-4 right-4 flex items-center gap-2">
         <Link
           href="/help"
-          className="text-xs font-medium text-muted-foreground hover:text-neon-purple transition-colors bg-secondary px-3 py-1.5 rounded-full"
+          className="text-xs font-medium text-muted-foreground hover:text-volt transition-colors bg-secondary px-3 py-1.5 rounded-full"
         >
           Тусламж
         </Link>
@@ -67,7 +67,7 @@ export default function LoginPage() {
       >
         <div className="text-center mb-8">
           <h1 className="font-display text-4xl font-bold tracking-tight text-foreground">
-            Side<span className="text-neon-purple">Quest</span>
+            Side<span className="text-volt">Quest</span>
           </h1>
           <p className="text-muted-foreground text-sm mt-2">
             Sign in to continue your adventure
@@ -82,7 +82,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-neon-purple/40 focus:border-neon-purple transition-all placeholder:text-muted-foreground/50"
+              className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 focus:border-volt transition-all placeholder:text-muted-foreground/50"
               placeholder="you@email.com"
             />
           </div>
@@ -94,7 +94,7 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-neon-purple/40 focus:border-neon-purple transition-all placeholder:text-muted-foreground/50"
+              className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 focus:border-volt transition-all placeholder:text-muted-foreground/50"
               placeholder="Enter your password"
             />
           </div>
@@ -108,7 +108,7 @@ export default function LoginPage() {
           </button>
 
           <div className="text-right">
-            <Link href="/forgot-password" className="text-xs text-muted-foreground hover:text-neon-purple transition-colors">
+            <Link href="/forgot-password" className="text-xs text-muted-foreground hover:text-volt transition-colors">
               Нууц үгээ мартсан?
             </Link>
           </div>
@@ -116,7 +116,7 @@ export default function LoginPage() {
 
         <p className="text-center text-sm text-muted-foreground mt-5">
           Don&apos;t have an account?{" "}
-          <Link href="/register" className="text-neon-purple font-medium hover:underline">
+          <Link href="/register" className="text-volt font-medium hover:underline">
             Sign up
           </Link>
         </p>

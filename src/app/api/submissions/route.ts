@@ -119,7 +119,7 @@ export async function GET(request: Request) {
   const questId = searchParams.get("questId");
 
   if (questId) {
-    const quest = await prisma.quest.findUnique({ where: { id: questId }, select: { lobbyId: true } });
+    const quest = await prisma.quest.findUnique({ where: { id: questId }, select: { lobbyId: true, forUserId: true } });
     if (!quest || !(await canAccessQuest(user, quest))) {
       return NextResponse.json({ error: "Quest олдсонгүй" }, { status: 404 });
     }

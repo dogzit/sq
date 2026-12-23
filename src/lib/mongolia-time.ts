@@ -42,3 +42,16 @@ export function isBirthdayOn(birthDate: Date, dateKey: string): boolean {
   const leapYear = new Date(Date.UTC(y, 1, 29)).getUTCMonth() === 1;
   return month === 2 && day === 29 && !leapYear && m === 2 && d === 28;
 }
+
+/** Monday of the Mongolian week that contains `date`, as "YYYY-MM-DD". */
+export function mongoliaWeekKey(date: Date = new Date()): string {
+  const day = Date.parse(`${mongoliaDateKey(date)}T00:00:00Z`);
+  const sinceMonday = (new Date(day).getUTCDay() + 6) % 7;
+  return new Date(day - sinceMonday * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** First moment of the week, and of the week after it. */
+export function weekBounds(weekKey: string): { start: Date; end: Date } {
+  const start = Date.parse(`${weekKey}T00:00:00Z`) - OFFSET_MS;
+  return { start: new Date(start), end: new Date(start + 7 * DAY_MS) };
+}

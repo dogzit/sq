@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { generateAiQuest } from "@/lib/ai-quest";
+import { generateQuests } from "@/lib/ai-quest";
+import { lobbyBrief, questFields } from "@/lib/quests";
 
 export const maxDuration = 60;
 
@@ -62,7 +63,7 @@ export async function POST(
   // Generate a new quest via AI
   let aiQuest;
   try {
-    aiQuest = await generateAiQuest();
+    [aiQuest] = await generateQuests(1, await lobbyBrief(quest.lobbyId));
   } catch {
     // Refund the reroll on AI failure
     await prisma.userShopItem.update({
@@ -83,17 +84,10 @@ export async function POST(
     }
     return tx.quest.create({
       data: {
-        title: aiQuest.title,
-        description: aiQuest.description,
-        xpReward: aiQuest.rewardXP,
-        coinReward: aiQuest.rewardCoins,
-        difficulty: aiQuest.difficulty,
+        ...questFields(aiQuest),
         questType: quest.questType,
-        status: "ACTIVE",
         expiresAt: quest.expiresAt,
         lobbyId: quest.lobbyId,
-        isAiGenerated: true,
-        bonusClass: aiQuest.bonusClass === "NONE" ? null : aiQuest.bonusClass,
       },
     });
   });

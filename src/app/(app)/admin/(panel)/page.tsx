@@ -17,7 +17,7 @@ export default function AdminDashboardPage() {
       {/* ── STAT TILES ────────────────────────────── */}
       <AnimatedItem>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <Stat label="Users" value={s.userCount} delta={s.last24hUserCount} color="text-neon-purple" emoji="👥" />
+          <Stat label="Users" value={s.userCount} delta={s.last24hUserCount} color="text-volt" emoji="👥" />
           <Stat label="Lobbies" value={s.lobbyCount} color="text-neon-blue" emoji="🏠" />
           <Stat label="Quests" value={s.questCount} sub={`${s.activeQuestCount} active`} color="text-neon-gold" emoji="⚡" />
           <Stat label="Submissions" value={s.submissionCount} delta={s.last24hSubmissionCount} color="text-neon-green" emoji="📸" />
@@ -54,8 +54,8 @@ export default function AdminDashboardPage() {
             href="/admin/quest-templates"
             count={s.pendingQuestTemplateCount}
             emoji="🎯"
-            color="text-neon-purple"
-            ring="border-neon-purple/30"
+            color="text-volt"
+            ring="border-volt/30"
             empty="Шинэ санал байхгүй"
           >
             {data.inbox.pendingQuestTemplates.slice(0, 4).map((it) => (
@@ -107,7 +107,7 @@ export default function AdminDashboardPage() {
             <div className="game-card divide-y divide-border p-0 overflow-hidden">
               {data.recentUsers.slice(0, 6).map((u) => (
                 <div key={u.id} className="flex items-center gap-3 px-4 py-2.5">
-                  <div className="w-8 h-8 rounded-full bg-neon-purple/15 flex items-center justify-center text-xs font-bold text-neon-purple flex-shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-volt/15 flex items-center justify-center text-xs font-bold text-volt flex-shrink-0">
                     {u.displayName[0]?.toUpperCase() ?? "?"}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -138,7 +138,7 @@ export default function AdminDashboardPage() {
                     {q.questType === "EMERGENCY" ? "🚨" : "⚡"}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-semibold truncate group-hover:text-neon-purple transition-colors">
+                    <div className="text-sm font-semibold truncate group-hover:text-volt transition-colors">
                       {q.title}
                     </div>
                     <div className="text-[10px] text-muted-foreground truncate">
@@ -166,7 +166,7 @@ function SectionHeader({ title, href }: { title: string; href?: string }) {
     <div className="flex items-center justify-between mb-2 px-1">
       <h3 className="font-display text-sm font-semibold tracking-tight">{title}</h3>
       {href && (
-        <Link href={href} className="text-[11px] text-neon-purple hover:underline">
+        <Link href={href} className="text-[11px] text-volt hover:underline">
           бүгд →
         </Link>
       )}
@@ -276,7 +276,7 @@ function PendingRow({
     >
       <UserAvatar user={user} size={26} linkToProfile={false} />
       <div className="flex-1 min-w-0">
-        <div className="text-xs font-semibold truncate group-hover:text-neon-purple transition-colors">
+        <div className="text-xs font-semibold truncate group-hover:text-volt transition-colors">
           {title}
         </div>
         <div className="text-[10px] text-muted-foreground truncate">
@@ -289,16 +289,16 @@ function PendingRow({
 
 /* ── Mobile-only quick navigation grid ── */
 const quickNavItems = [
-  { href: "/admin/users",            label: "Users",        emoji: "👥", tint: "from-neon-purple/15", color: "text-neon-purple" },
+  { href: "/admin/users",            label: "Users",        emoji: "👥", tint: "from-volt/15", color: "text-volt" },
   { href: "/admin/quests",           label: "Quests",       emoji: "⚡", tint: "from-neon-gold/15",   color: "text-neon-gold" },
   { href: "/admin/shop",             label: "Shop",         emoji: "🛒", tint: "from-neon-pink/15",   color: "text-neon-pink" },
   { href: "/admin/lobbies",          label: "Lobbies",      emoji: "🏠", tint: "from-neon-blue/15",   color: "text-neon-blue" },
   { href: "/admin/submissions",      label: "Submissions",  emoji: "📸", tint: "from-neon-green/15",  color: "text-neon-green" },
   { href: "/admin/trivia",           label: "Trivia",       emoji: "🧠", tint: "from-neon-gold/15",   color: "text-neon-gold" },
-  { href: "/admin/quest-templates",  label: "User Quests",  emoji: "🎯", tint: "from-neon-purple/15", color: "text-neon-purple" },
+  { href: "/admin/quest-templates",  label: "User Quests",  emoji: "🎯", tint: "from-volt/15", color: "text-volt" },
   { href: "/admin/achievements",     label: "Achievements", emoji: "🏆", tint: "from-neon-gold/15",   color: "text-neon-gold" },
   { href: "/admin/broadcast",        label: "Broadcast",    emoji: "📣", tint: "from-neon-pink/15",   color: "text-neon-pink" },
-  { href: "/admin/effects",          label: "Effects",      emoji: "✨", tint: "from-neon-purple/15", color: "text-neon-purple" },
+  { href: "/admin/effects",          label: "Effects",      emoji: "✨", tint: "from-volt/15", color: "text-volt" },
   { href: "/admin/crons",            label: "Crons",        emoji: "⏰", tint: "from-neon-blue/15",   color: "text-neon-blue" },
 ];
 

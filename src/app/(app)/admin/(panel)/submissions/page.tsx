@@ -86,7 +86,7 @@ export default function AdminSubmissionsPage() {
             onClick={() => setFilter(f.key)}
             className={`pill whitespace-nowrap ${
               filter === f.key
-                ? "bg-neon-purple/20 text-neon-purple"
+                ? "bg-volt/20 text-volt"
                 : "bg-secondary text-muted-foreground"
             }`}
           >

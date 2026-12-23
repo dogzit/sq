@@ -217,7 +217,7 @@ export default function LobbyChat({ lobbyId }: { lobbyId: string }) {
                     <div
                       className={`text-[10px] mb-0.5 px-2 py-1 rounded-lg border-l-2 max-w-full ${
                         mine
-                          ? "bg-neon-purple/10 border-neon-purple/60 text-neon-purple/80"
+                          ? "bg-volt/10 border-volt/60 text-volt/80"
                           : "bg-secondary/60 border-muted-foreground/40 text-muted-foreground"
                       }`}
                     >
@@ -238,7 +238,7 @@ export default function LobbyChat({ lobbyId }: { lobbyId: string }) {
                     <div
                       className={`px-3 py-2 rounded-2xl text-sm break-words ${
                         mine
-                          ? "bg-neon-purple text-white rounded-br-md"
+                          ? "bg-volt text-ink rounded-br-md"
                           : "bg-secondary text-foreground rounded-bl-md"
                       }`}
                     >
@@ -268,9 +268,9 @@ export default function LobbyChat({ lobbyId }: { lobbyId: string }) {
       </div>
 
       {replyTo && (
-        <div className="px-3 py-2 border-t border-border bg-neon-purple/5 flex items-center gap-2">
-          <div className="border-l-2 border-neon-purple/60 pl-2 flex-1 min-w-0">
-            <div className="text-[10px] font-semibold text-neon-purple">
+        <div className="px-3 py-2 border-t border-border bg-volt/5 flex items-center gap-2">
+          <div className="border-l-2 border-volt/60 pl-2 flex-1 min-w-0">
+            <div className="text-[10px] font-semibold text-volt">
               ↪ {replyTo.user.displayName}-д хариулж байна
             </div>
             <div className="text-[11px] text-muted-foreground truncate">{replyTo.body}</div>
@@ -294,12 +294,12 @@ export default function LobbyChat({ lobbyId }: { lobbyId: string }) {
           onChange={(e) => setDraft(e.target.value)}
           placeholder={replyTo ? `${replyTo.user.displayName}-д хариулах...` : "Зурвас бичих... (@username)"}
           maxLength={500}
-          className="flex-1 bg-secondary border border-border rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-neon-purple/40 placeholder:text-muted-foreground/50"
+          className="flex-1 bg-secondary border border-border rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 placeholder:text-muted-foreground/50"
         />
         <button
           type="submit"
           disabled={!draft.trim() || sending}
-          className="px-4 py-2 rounded-full bg-neon-purple text-white font-semibold text-sm disabled:opacity-40 transition-all active:scale-95"
+          className="px-4 py-2 rounded-full bg-volt text-ink font-semibold text-sm disabled:opacity-40 transition-all active:scale-95"
         >
           {sending ? "..." : "→"}
         </button>

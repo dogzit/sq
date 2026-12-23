@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { generateDailyQuestBatch, type AiQuest } from "@/lib/ai-quest";
+import { generateQuests } from "@/lib/ai-quest";
+import { getDayContext } from "@/lib/quest-context";
+import { lobbyBrief, questFields } from "@/lib/quests";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { isCronRequest } from "@/lib/cron-auth";
@@ -59,28 +61,20 @@ async function generateAndInsert() {
     }
 
     const endOfDay = mongoliaEndOfDay(startedAt);
+    const ctx = await getDayContext(startedAt);
 
     const results = await Promise.all(
       lobbies.map(async (lobby) => {
-        const quests = await generateDailyQuestBatch(QUESTS_PER_LOBBY);
+        const quests = await generateQuests(QUESTS_PER_LOBBY, {
+          ...(await lobbyBrief(lobby.id)),
+          ctx,
+        });
         if (quests.length === 0) return { lobbyId: lobby.id, inserted: 0 };
 
         const created = await prisma.$transaction(
-          quests.map((q: AiQuest) =>
+          quests.map((q) =>
             prisma.quest.create({
-              data: {
-                title: q.title,
-                description: q.description,
-                xpReward: q.rewardXP,
-                coinReward: q.rewardCoins,
-                difficulty: q.difficulty,
-                questType: "DAILY",
-                status: "ACTIVE",
-                expiresAt: endOfDay,
-                lobbyId: lobby.id,
-                isAiGenerated: true,
-                bonusClass: q.bonusClass === "NONE" ? null : q.bonusClass,
-              },
+              data: { ...questFields(q), questType: "DAILY", expiresAt: endOfDay, lobbyId: lobby.id },
               select: { id: true },
             }),
           ),

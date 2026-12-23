@@ -68,7 +68,7 @@ export default function PushUpsPage() {
 
       <div className="px-4 py-4 space-y-4 max-w-2xl mx-auto pb-24">
         {/* Hero stats */}
-        <div className="game-card p-4 flex items-center justify-between bg-gradient-to-br from-neon-purple/10 to-cyan-500/10 border-neon-purple/30">
+        <div className="game-card p-4 flex items-center justify-between bg-gradient-to-br from-volt/10 to-cyan-500/10 border-volt/30">
           <div>
             <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
               Хийсэн нийт
@@ -93,7 +93,7 @@ export default function PushUpsPage() {
             {error ? "Уншиж чадсангүй. Хуудсаа дахин ачаална уу." : "Ачаалж байна..."}
           </div>
         ) : locked ? (
-          <div className="game-card p-6 text-center bg-gradient-to-br from-rose-500/10 to-neon-purple/10 border-neon-purple/30 space-y-3">
+          <div className="game-card p-6 text-center bg-gradient-to-br from-rose-500/10 to-volt/10 border-volt/30 space-y-3">
             <div className="text-5xl">🔒</div>
             <div>
               <div className="font-display text-lg font-bold text-foreground">
@@ -101,7 +101,7 @@ export default function PushUpsPage() {
               </div>
               <div className="text-xs text-muted-foreground">
                 Дараагийн суниалт{" "}
-                <span className="font-mono font-bold text-neon-purple">
+                <span className="font-mono font-bold text-volt">
                   {status!.daysLeft} хоног
                 </span>
                 -ийн дараа нээгдэнэ
@@ -130,8 +130,8 @@ export default function PushUpsPage() {
                       onClick={() => startSession(p.n)}
                       className={`game-card p-2.5 flex flex-col items-center transition-all ${
                         active
-                          ? "ring-2 ring-neon-purple shadow-[0_0_16px_rgba(124,92,255,0.4)]"
-                          : "hover:border-neon-purple/40"
+                          ? "ring-2 ring-volt shadow-[0_0_16px_rgba(200,255,61,0.4)]"
+                          : "hover:border-volt/40"
                       }`}
                     >
                       <div className="text-xl mb-0.5">{p.emoji}</div>

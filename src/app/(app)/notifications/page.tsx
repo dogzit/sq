@@ -209,7 +209,7 @@ export default function NotificationsPage() {
                     onClick={markAllRead}
                     title="Бүгдийг уншсан болгох"
                     aria-label="Бүгдийг уншсан болгох"
-                    className="p-2 rounded-lg text-neon-purple hover:bg-neon-purple/10 transition-colors"
+                    className="p-2 rounded-lg text-volt hover:bg-volt/10 transition-colors"
                   >
                     <CheckCheck className="w-[18px] h-[18px]" />
                   </button>
@@ -239,7 +239,7 @@ export default function NotificationsPage() {
                 onClick={() => setFilter("all")}
                 className={`px-3 py-1.5 rounded-full text-xs font-medium transition ${
                   filter === "all"
-                    ? "bg-neon-purple text-white"
+                    ? "bg-volt text-ink"
                     : "bg-secondary text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -249,7 +249,7 @@ export default function NotificationsPage() {
                 onClick={() => setFilter("unread")}
                 className={`px-3 py-1.5 rounded-full text-xs font-medium transition ${
                   filter === "unread"
-                    ? "bg-neon-purple text-white"
+                    ? "bg-volt text-ink"
                     : "bg-secondary text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -286,7 +286,7 @@ export default function NotificationsPage() {
                         isSelected
                           ? "ring-2 ring-destructive/60 bg-destructive/5"
                           : !notif.read
-                            ? "border-neon-purple/30 bg-neon-purple/5"
+                            ? "border-volt/30 bg-volt/5"
                             : "opacity-60"
                       }`}
                     >
@@ -313,7 +313,7 @@ export default function NotificationsPage() {
                           <div className="flex items-center gap-2">
                             <h3 className="text-sm font-semibold truncate">{notif.title}</h3>
                             {!notif.read && !selectMode && (
-                              <span className="w-2 h-2 rounded-full bg-neon-purple flex-shrink-0" />
+                              <span className="w-2 h-2 rounded-full bg-volt flex-shrink-0" />
                             )}
                           </div>
                           <p className="text-xs text-muted-foreground mt-0.5">{notif.body}</p>

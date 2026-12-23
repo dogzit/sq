@@ -42,7 +42,7 @@ export default function AdminUsersPage() {
       <div className="space-y-2">
         {data.recentUsers.map((u) => (
           <div key={u.id} className="game-card p-3.5 flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-neon-purple/15 flex items-center justify-center text-sm font-bold text-neon-purple flex-shrink-0">
+            <div className="w-9 h-9 rounded-full bg-volt/15 flex items-center justify-center text-sm font-bold text-volt flex-shrink-0">
               {u.displayName[0]}
             </div>
             <div className="flex-1 min-w-0">

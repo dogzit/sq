@@ -501,7 +501,7 @@ export default function QuestDetailPage() {
       <AnimatedList className="px-4 py-4 space-y-4 max-w-2xl mx-auto pb-24">
         <AnimatedItem>
           <div className="game-card p-5 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-neon-purple/5 rounded-full blur-2xl -translate-y-1/2 translate-x-1/2" />
+            <div className="absolute top-0 right-0 w-24 h-24 bg-volt/5 rounded-full blur-2xl -translate-y-1/2 translate-x-1/2" />
             <h2 className="font-display text-lg font-bold mb-2 relative">{quest.title}</h2>
             <p className="text-sm text-muted-foreground mb-4 relative">{quest.description}</p>
             <div className="flex items-center gap-2 relative flex-wrap">
@@ -515,7 +515,7 @@ export default function QuestDetailPage() {
                   {CLASS_INFO[quest.bonusClass].emoji} {quest.bonusClass} +25%
                 </span>
               )}
-              <span className="pill bg-neon-purple/10 text-neon-purple">
+              <span className="pill bg-volt/10 text-volt">
                 {quest.lobbyId ? "Lobby Quest" : "🌍 Нийтийн quest"}
               </span>
               {!quest.isOpen && (
@@ -584,7 +584,7 @@ export default function QuestDetailPage() {
                       <button
                         onClick={() => fileRef.current?.click()}
                         disabled={uploading}
-                        className="aspect-square rounded-xl border-2 border-dashed border-border hover:border-neon-purple/40 flex items-center justify-center text-2xl text-muted-foreground hover:text-neon-purple transition-colors"
+                        className="aspect-square rounded-xl border-2 border-dashed border-border hover:border-volt/40 flex items-center justify-center text-2xl text-muted-foreground hover:text-volt transition-colors"
                         aria-label="Зураг нэмэх"
                       >
                         ＋
@@ -600,7 +600,7 @@ export default function QuestDetailPage() {
                     value={caption}
                     onChange={(e) => setCaption(e.target.value)}
                     placeholder="Caption бичих..."
-                    className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-neon-purple/40 transition-all placeholder:text-muted-foreground/50"
+                    className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 transition-all placeholder:text-muted-foreground/50"
                   />
 
                   <div className="flex gap-2">
@@ -623,10 +623,10 @@ export default function QuestDetailPage() {
               ) : (
                 <button
                   onClick={() => fileRef.current?.click()}
-                  className="w-full border-2 border-dashed border-border rounded-2xl py-10 text-center hover:border-neon-purple/40 transition-all group"
+                  className="w-full border-2 border-dashed border-border rounded-2xl py-10 text-center hover:border-volt/40 transition-all group"
                 >
                   <div className="text-4xl mb-2">📸 🎥</div>
-                  <div className="text-sm font-semibold text-foreground group-hover:text-neon-purple transition-colors">
+                  <div className="text-sm font-semibold text-foreground group-hover:text-volt transition-colors">
                     Камераар зураг/видео авах
                   </div>
                   <div className="text-[11px] text-muted-foreground mt-1">
@@ -666,7 +666,7 @@ export default function QuestDetailPage() {
                   <div className="ml-auto flex gap-2">
                     <button
                       onClick={startEditing}
-                      className="pill bg-neon-purple/15 text-neon-purple hover:bg-neon-purple/25 transition-colors"
+                      className="pill bg-volt/15 text-volt hover:bg-volt/25 transition-colors"
                     >
                       ✎ Засах
                     </button>
@@ -686,7 +686,7 @@ export default function QuestDetailPage() {
 
         {mySubmission && editing && (
           <AnimatedItem>
-            <div className="game-card p-5 space-y-4 ring-1 ring-neon-purple/30">
+            <div className="game-card p-5 space-y-4 ring-1 ring-volt/30">
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-sm font-semibold">Submission засах</h3>
                 <span className="text-[11px] text-muted-foreground">Media өөрчилбөл vote дахин эхэлнэ</span>
@@ -721,10 +721,10 @@ export default function QuestDetailPage() {
                   </div>
                 ))}
                 {editPicked.map((p) => (
-                  <div key={p.id} className="relative aspect-square rounded-xl overflow-hidden border border-neon-purple/40 bg-black">
+                  <div key={p.id} className="relative aspect-square rounded-xl overflow-hidden border border-volt/40 bg-black">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={p.previewUrl} alt="" className="w-full h-full object-cover" />
-                    <span className="absolute bottom-1 left-1 pill bg-neon-purple/80 text-white text-[10px]">шинэ</span>
+                    <span className="absolute bottom-1 left-1 pill bg-volt/80 text-white text-[10px]">шинэ</span>
                     <button
                       onClick={() => removeEditPicked(p.id)}
                       disabled={editSaving}
@@ -739,7 +739,7 @@ export default function QuestDetailPage() {
                     <button
                       onClick={() => editFileRef.current?.click()}
                       disabled={editSaving}
-                      className="aspect-square rounded-xl border-2 border-dashed border-border hover:border-neon-purple/40 flex items-center justify-center text-2xl text-muted-foreground hover:text-neon-purple transition-colors"
+                      className="aspect-square rounded-xl border-2 border-dashed border-border hover:border-volt/40 flex items-center justify-center text-2xl text-muted-foreground hover:text-volt transition-colors"
                     >
                       ＋
                     </button>
@@ -750,7 +750,7 @@ export default function QuestDetailPage() {
                 value={editCaption}
                 onChange={(e) => setEditCaption(e.target.value)}
                 placeholder="Caption..."
-                className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-neon-purple/40 transition-all placeholder:text-muted-foreground/50"
+                className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 transition-all placeholder:text-muted-foreground/50"
               />
 
               <div className="flex gap-2">
@@ -793,7 +793,7 @@ export default function QuestDetailPage() {
                 return (
                   <div key={sub.id} className="game-card p-3.5">
                     <div className="flex items-center gap-2 mb-2">
-                      <div className="w-6 h-6 rounded-full bg-neon-purple/15 flex items-center justify-center text-[10px] font-bold text-neon-purple">
+                      <div className="w-6 h-6 rounded-full bg-volt/15 flex items-center justify-center text-[10px] font-bold text-volt">
                         {sub.user.displayName[0]}
                       </div>
                       <span className="text-sm font-medium">{sub.user.displayName}</span>
@@ -920,7 +920,7 @@ export default function QuestDetailPage() {
                         <div className="space-y-2">
                           {sub.comments.map((c) => (
                             <div key={c.id} className="flex items-start gap-2">
-                              <div className="w-6 h-6 rounded-full bg-neon-purple/15 flex items-center justify-center text-[10px] font-bold text-neon-purple shrink-0 overflow-hidden">
+                              <div className="w-6 h-6 rounded-full bg-volt/15 flex items-center justify-center text-[10px] font-bold text-volt shrink-0 overflow-hidden">
                                 {c.user.avatarUrl ? (
                                   // eslint-disable-next-line @next/next/no-img-element
                                   <img src={c.user.avatarUrl} alt="" className="w-full h-full object-cover" />
@@ -957,12 +957,12 @@ export default function QuestDetailPage() {
                           placeholder="Сэтгэгдэл бичих..."
                           maxLength={300}
                           disabled={commentSubmitting === sub.id}
-                          className="flex-1 bg-secondary border border-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-neon-purple/40 placeholder:text-muted-foreground/50"
+                          className="flex-1 bg-secondary border border-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 placeholder:text-muted-foreground/50"
                         />
                         <button
                           onClick={() => submitComment(sub.id)}
                           disabled={commentSubmitting === sub.id || !(commentDrafts[sub.id] || "").trim()}
-                          className="pill bg-neon-purple/15 text-neon-purple hover:bg-neon-purple/25 transition-colors disabled:opacity-40"
+                          className="pill bg-volt/15 text-volt hover:bg-volt/25 transition-colors disabled:opacity-40"
                         >
                           {commentSubmitting === sub.id ? "..." : "Илгээх"}
                         </button>

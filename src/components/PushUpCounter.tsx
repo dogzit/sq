@@ -242,7 +242,7 @@ export default function PushUpCounter({ target = 10, onSuccess, onCount }: Props
       }
 
       ctx.lineWidth = 3;
-      ctx.strokeStyle = "rgba(124,92,255,0.6)";
+      ctx.strokeStyle = "rgba(200,255,61,0.6)";
       ctx.shadowBlur = 0;
       for (const [a, b] of bodyPairs) {
         const A = map[a], B = map[b];
@@ -346,7 +346,7 @@ export default function PushUpCounter({ target = 10, onSuccess, onCount }: Props
 
   return (
     <div className="w-full max-w-xl mx-auto space-y-3">
-      <div className="relative aspect-[3/4] sm:aspect-[4/3] bg-black rounded-2xl overflow-hidden border border-border shadow-[0_0_24px_rgba(124,92,255,0.15)]">
+      <div className="relative aspect-[3/4] sm:aspect-[4/3] bg-black rounded-2xl overflow-hidden border border-border shadow-[0_0_24px_rgba(200,255,61,0.15)]">
         <video
           ref={videoRef}
           playsInline
@@ -376,7 +376,7 @@ export default function PushUpCounter({ target = 10, onSuccess, onCount }: Props
         </div>
 
         {/* Top-right: compact counter card with mini progress ring */}
-        <div className="absolute top-3 right-3 flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-black/60 backdrop-blur-md border border-white/10 shadow-[0_0_16px_rgba(124,92,255,0.4)]">
+        <div className="absolute top-3 right-3 flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-black/60 backdrop-blur-md border border-white/10 shadow-[0_0_16px_rgba(200,255,61,0.4)]">
           <svg width="36" height="36" viewBox="0 0 64 64" className="-rotate-90">
             <circle cx="32" cy="32" r={R} stroke="rgba(255,255,255,0.15)" strokeWidth="6" fill="none" />
             <circle
@@ -443,9 +443,9 @@ export default function PushUpCounter({ target = 10, onSuccess, onCount }: Props
 
         {/* Privacy consent screen */}
         {!consented && !error && !done && (
-          <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-black/85 via-neon-purple/20 to-cyan-500/15 backdrop-blur-sm p-5">
+          <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-black/85 via-volt/20 to-cyan-500/15 backdrop-blur-sm p-5">
             <div className="max-w-sm w-full space-y-4 text-center text-white">
-              <div className="mx-auto w-16 h-16 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-3xl shadow-[0_0_24px_rgba(124,92,255,0.4)]">
+              <div className="mx-auto w-16 h-16 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-3xl shadow-[0_0_24px_rgba(200,255,61,0.4)]">
                 🔒
               </div>
               <div className="space-y-1.5">
@@ -476,7 +476,7 @@ export default function PushUpCounter({ target = 10, onSuccess, onCount }: Props
               </ul>
               <button
                 onClick={() => setConsented(true)}
-                className="w-full px-6 py-3 rounded-full bg-neon-purple text-white font-display font-bold shadow-[0_0_18px_rgba(124,92,255,0.6)] hover:brightness-110 active:scale-95 transition"
+                className="w-full px-6 py-3 rounded-full bg-volt text-ink font-display font-bold shadow-[0_0_18px_rgba(200,255,61,0.6)] hover:brightness-110 active:scale-95 transition"
               >
                 ▶ Зөвшөөрөх ба эхлүүлэх
               </button>
@@ -517,7 +517,7 @@ export default function PushUpCounter({ target = 10, onSuccess, onCount }: Props
 
         {/* Success overlay */}
         {done && (
-          <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-black/85 via-neon-purple/30 to-cyan-500/20 backdrop-blur-sm animate-in fade-in p-5">
+          <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-black/85 via-volt/30 to-cyan-500/20 backdrop-blur-sm animate-in fade-in p-5">
             <div className="text-center text-white max-w-xs space-y-3">
               <div className="text-7xl animate-bounce">🏆</div>
               <div className="space-y-0.5">

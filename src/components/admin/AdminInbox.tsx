@@ -99,7 +99,7 @@ export default function AdminInbox({ data }: { data: AdminData }) {
                     href="/admin/quest-templates"
                     count={quests}
                     emoji="🎯"
-                    color="text-neon-purple"
+                    color="text-volt"
                   >
                     {data.inbox.pendingQuestTemplates.slice(0, 3).map((q) => (
                       <InboxRow
@@ -202,7 +202,7 @@ function InboxRow({
     >
       <UserAvatar user={user} size={28} linkToProfile={false} />
       <div className="flex-1 min-w-0">
-        <div className="text-xs font-semibold truncate group-hover:text-neon-purple transition-colors">
+        <div className="text-xs font-semibold truncate group-hover:text-volt transition-colors">
           {title}
         </div>
         <div className="text-[10px] text-muted-foreground truncate">

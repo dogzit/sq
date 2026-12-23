@@ -44,7 +44,7 @@ type FeedPage = { events: FeedEvent[]; nextCursor: string | null };
 const rarityColor: Record<string, string> = {
   COMMON: "text-muted-foreground",
   RARE: "text-neon-blue",
-  EPIC: "text-neon-purple",
+  EPIC: "text-neon-violet",
   LEGENDARY: "text-neon-gold",
 };
 
@@ -121,7 +121,7 @@ export default function FeedPage() {
             <div className="text-3xl">📭</div>
             <div className="text-sm text-muted-foreground">
               Найзуудын идэвхжил алга. Найз нэмэхийн тулд{" "}
-              <Link href="/users" className="text-neon-purple">
+              <Link href="/users" className="text-volt">
                 Хүмүүс
               </Link>{" "}
               рүү ороорой.
@@ -157,7 +157,7 @@ function FeedRow({ event: e }: { event: FeedEvent }) {
     return (
       <Link
         href={e.quest ? `/quests/${e.quest.id}` : "#"}
-        className="game-card p-3 block hover:ring-1 hover:ring-neon-purple/30 transition-all"
+        className="game-card p-3 block hover:ring-1 hover:ring-volt/30 transition-all"
       >
         <div className="flex items-center gap-3 mb-2">
           <UserAvatar user={e.user} size={36} />

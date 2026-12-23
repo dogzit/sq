@@ -23,7 +23,8 @@ export async function GET(request: Request) {
           : {
               OR: [
                 { lobby: { members: { some: { userId: user.id } } } },
-                { lobbyId: null },
+                { lobbyId: null, forUserId: null },
+                { forUserId: user.id },
               ],
             },
         {

@@ -77,7 +77,7 @@ export default function CreateQuestPage() {
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Жишээ нь: Танихгүй хүнтэй мэндчилэх"
             maxLength={80}
-            className="w-full rounded-xl bg-secondary border border-border px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-neon-purple/60 transition-all"
+            className="w-full rounded-xl bg-secondary border border-border px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-volt/60 transition-all"
           />
           <div className="text-[10px] text-muted-foreground/60 text-right">{title.length}/80</div>
         </div>
@@ -92,7 +92,7 @@ export default function CreateQuestPage() {
             placeholder="Quest-ийг хэрхэн биелүүлэх вэ? Ямар нотолгоо илгээх шаардлагатай вэ?"
             rows={4}
             maxLength={500}
-            className="w-full rounded-xl bg-secondary border border-border px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-neon-purple/60 transition-all resize-none"
+            className="w-full rounded-xl bg-secondary border border-border px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-volt/60 transition-all resize-none"
           />
           <div className="text-[10px] text-muted-foreground/60 text-right">{description.length}/500</div>
         </div>
@@ -135,7 +135,7 @@ export default function CreateQuestPage() {
                 max={cap.maxXp}
                 value={xpReward}
                 onChange={(e) => setXpReward(Math.min(Math.max(Number(e.target.value) || 0, 5), cap.maxXp))}
-                className="w-full bg-secondary border border-border rounded-xl px-3 py-2 text-sm font-mono text-neon-purple focus:outline-none focus:border-neon-purple/60 transition-all"
+                className="w-full bg-secondary border border-border rounded-xl px-3 py-2 text-sm font-mono text-volt focus:outline-none focus:border-volt/60 transition-all"
               />
             </div>
             <div className="space-y-1.5">

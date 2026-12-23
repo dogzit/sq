@@ -66,7 +66,7 @@ export default function CreateTriviaPage() {
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Жишээ нь: Монгол улсын нийслэл хот юу вэ?"
             rows={3}
-            className="w-full rounded-xl bg-secondary border border-border px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-neon-purple/60 transition-all resize-none"
+            className="w-full rounded-xl bg-secondary border border-border px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-volt/60 transition-all resize-none"
           />
         </div>
 
@@ -96,7 +96,7 @@ export default function CreateTriviaPage() {
                   className={`flex-shrink-0 w-9 h-9 rounded-lg flex items-center justify-center font-bold text-sm transition-all ${
                     isCorrect
                       ? "bg-neon-green text-white shadow-[0_0_12px_rgba(52,211,153,0.4)]"
-                      : "bg-secondary text-muted-foreground hover:bg-neon-purple/15 hover:text-neon-purple"
+                      : "bg-secondary text-muted-foreground hover:bg-volt/15 hover:text-volt"
                   }`}
                   aria-label={`${String.fromCharCode(65 + i)}-г зөв хариулт болгох`}
                 >
@@ -143,7 +143,7 @@ export default function CreateTriviaPage() {
                 max={200}
                 value={xpReward}
                 onChange={(e) => setXpReward(Number(e.target.value))}
-                className="w-full bg-secondary border border-border rounded-xl px-3 py-2 text-sm font-mono text-neon-purple focus:outline-none focus:border-neon-purple/60 transition-all"
+                className="w-full bg-secondary border border-border rounded-xl px-3 py-2 text-sm font-mono text-volt focus:outline-none focus:border-volt/60 transition-all"
               />
             </div>
           </div>

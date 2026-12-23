@@ -51,7 +51,7 @@ export default function MyTriviaPage() {
         rightAction={
           <Link
             href="/trivia/create"
-            className="text-xs px-3 py-1.5 rounded-full font-semibold bg-neon-purple/15 text-neon-purple"
+            className="text-xs px-3 py-1.5 rounded-full font-semibold bg-volt/15 text-volt"
           >
             + Шинэ
           </Link>
@@ -106,7 +106,7 @@ export default function MyTriviaPage() {
 
                   <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
                     <span className="pill bg-neon-gold/10 text-neon-gold">🪙 {q.coinReward}</span>
-                    <span className="pill bg-neon-purple/10 text-neon-purple">⚡ {q.xpReward}</span>
+                    <span className="pill bg-volt/10 text-volt">⚡ {q.xpReward}</span>
                     {q.status === "APPROVED" && (
                       <span>· {q._count.answers} хариулт</span>
                     )}

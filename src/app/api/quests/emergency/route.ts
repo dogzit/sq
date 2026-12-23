@@ -8,13 +8,13 @@ import { notifyLobbyMembers } from "@/lib/notifications";
 import { emergencySchema } from "@/lib/validations";
 
 const emergencyQuests = [
-  { title: "Flash Mob Dance!", description: "Drop everything and do a 15-second dance — video proof NOW!", xpReward: 200, difficulty: "LEGENDARY" as const },
-  { title: "Speed Selfie", description: "Take a creative selfie with something RED in 15 minutes!", xpReward: 150, difficulty: "HARD" as const },
-  { title: "Emergency Compliment", description: "Call a friend RIGHT NOW and give them the most dramatic compliment", xpReward: 120, difficulty: "MEDIUM" as const },
-  { title: "Instant Art", description: "Draw your current mood in 5 minutes — pen and paper only!", xpReward: 130, difficulty: "HARD" as const },
-  { title: "Scream into the Void", description: "Go outside and photograph the sky — add a dramatic caption", xpReward: 100, difficulty: "MEDIUM" as const },
-  { title: "Mirror Challenge", description: "Take the most creative mirror selfie you can in 15 minutes", xpReward: 140, difficulty: "HARD" as const },
-];
+  { title: "Галзуу бүжиг", description: "Байгаа газраа 15 секунд бүжиглэж бичлэг хий. Яг одоо!", xpReward: 200, difficulty: "LEGENDARY", pillar: "MOVE" },
+  { title: "Улаан ан", description: "15 минутын дотор 5 улаан зүйл олж нэг кадрт багтаа.", xpReward: 150, difficulty: "HARD", pillar: "EXPLORE" },
+  { title: "Яаралтай магтаал", description: "Яг одоо нэг найз руугаа залгаж, хамгийн дуулиантай магтаалаа хэл. Ярианы үеэр зураг ав.", xpReward: 120, difficulty: "MEDIUM", pillar: "CONNECT" },
+  { title: "Таван минутын зураг", description: "Одоогийн сэтгэл санаагаа 5 минутад цаасан дээр зур. Утас хэрэглэхгүй.", xpReward: 130, difficulty: "HARD", pillar: "CREATE" },
+  { title: "Тэнгэрийн гарчиг", description: "Цонхоор эсвэл гарч яг одоогийн тэнгэрийг зураг аваад киноны нэр өг.", xpReward: 100, difficulty: "MEDIUM", pillar: "EXPLORE" },
+  { title: "15 минутын баатар", description: "Хажууд чинь байгаа хүнд яг одоо нэг юмаар тусал. Юу хийснээ зурагтай харуул.", xpReward: 140, difficulty: "HARD", pillar: "KIND" },
+] as const;
 
 const DURATION_MIN = 15;
 /** Every emergency quest emails the whole lobby, so keep them rare. */
@@ -61,6 +61,8 @@ export async function POST(request: Request) {
       description: template.description,
       xpReward: template.xpReward,
       difficulty: template.difficulty,
+      pillar: template.pillar,
+      minutes: DURATION_MIN,
       questType: "EMERGENCY",
       expiresAt: new Date(Date.now() + DURATION_MIN * 60 * 1000),
       lobbyId,

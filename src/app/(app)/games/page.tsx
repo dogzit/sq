@@ -251,7 +251,7 @@ export default function GamesHubPage() {
                     onClick={() => setGameType(g.value)}
                     className={`py-2.5 rounded-xl text-xs font-semibold border transition-all ${
                       gameType === g.value
-                        ? "bg-neon-purple/15 border-neon-purple/60 text-neon-purple"
+                        ? "bg-volt/15 border-volt/60 text-volt"
                         : "bg-secondary border-border text-muted-foreground"
                     }`}
                   >
@@ -284,7 +284,7 @@ export default function GamesHubPage() {
               ) : friends.length === 0 ? (
                 <div className="text-xs text-muted-foreground p-3 bg-secondary rounded-xl text-center">
                   Найз байхгүй байна.{" "}
-                  <Link href="/users" className="text-neon-purple underline">
+                  <Link href="/users" className="text-volt underline">
                     Хүмүүс хайх
                   </Link>
                 </div>
@@ -296,7 +296,7 @@ export default function GamesHubPage() {
                       onClick={() => setSelectedFriend(f)}
                       className={`w-full game-card p-2.5 flex items-center gap-2.5 transition-all ${
                         selectedFriend?.id === f.id
-                          ? "border-neon-purple/60 bg-neon-purple/5"
+                          ? "border-volt/60 bg-volt/5"
                           : ""
                       }`}
                     >
@@ -308,7 +308,7 @@ export default function GamesHubPage() {
                         </div>
                       </div>
                       {selectedFriend?.id === f.id && (
-                        <span className="text-neon-purple text-sm">✓</span>
+                        <span className="text-volt text-sm">✓</span>
                       )}
                     </button>
                   ))}

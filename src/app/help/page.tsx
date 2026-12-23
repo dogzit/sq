@@ -73,7 +73,7 @@ export default function HelpPage() {
 
       {/* Decorative gradient backdrop */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden -z-10">
-        <div className="absolute -top-40 -left-40 w-[600px] h-[600px] rounded-full bg-neon-purple/10 blur-[120px]" />
+        <div className="absolute -top-40 -left-40 w-[600px] h-[600px] rounded-full bg-volt/10 blur-[120px]" />
         <div className="absolute top-1/3 -right-40 w-[500px] h-[500px] rounded-full bg-neon-blue/10 blur-[120px]" />
         <div className="absolute bottom-0 left-1/3 w-[500px] h-[500px] rounded-full bg-neon-gold/5 blur-[120px]" />
       </div>
@@ -81,11 +81,11 @@ export default function HelpPage() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-16">
         {/* ─────── HERO ─────── */}
         <header className="text-center space-y-4 mb-12">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-neon-purple/10 border border-neon-purple/30 text-[11px] uppercase tracking-widest font-semibold text-neon-purple">
-            <span className="w-1.5 h-1.5 rounded-full bg-neon-purple animate-pulse" /> Manual · v1
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-volt/10 border border-volt/30 text-[11px] uppercase tracking-widest font-semibold text-volt">
+            <span className="w-1.5 h-1.5 rounded-full bg-volt animate-pulse" /> Manual · v1
           </div>
           <h1 className="font-display text-4xl sm:text-6xl font-extrabold tracking-tight">
-            <span className="bg-gradient-to-r from-neon-purple via-neon-blue to-neon-gold bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-volt via-neon-blue to-neon-gold bg-clip-text text-transparent">
               SideQuest
             </span>
             <span className="block text-2xl sm:text-3xl text-muted-foreground font-semibold mt-2">
@@ -100,7 +100,7 @@ export default function HelpPage() {
           <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
             <Link
               href="/dashboard"
-              className="text-xs px-4 py-2 rounded-full bg-neon-purple text-white font-semibold hover:bg-neon-purple/90 transition-all"
+              className="text-xs px-4 py-2 rounded-full bg-volt text-ink font-semibold hover:bg-volt/90 transition-all"
             >
               ← Dashboard руу буцах
             </Link>
@@ -249,8 +249,8 @@ export default function HelpPage() {
             <ClassCard
               name="MAGE"
               emoji="🔮"
-              color="text-neon-purple"
-              bg="bg-neon-purple/10"
+              color="text-volt"
+              bg="bg-volt/10"
               bonus="Trivia / Q&A"
               desc="Оюуны даалгавар, асуулт хариулт, унших / судлахтай холбоотой quest-д давуу талтай."
             />
@@ -436,7 +436,7 @@ export default function HelpPage() {
           </p>
           <h4 className="sub">Бараа төрлүүд</h4>
           <Grid2>
-            <ItemType emoji="🏷️" name="TITLE" color="text-neon-purple">
+            <ItemType emoji="🏷️" name="TITLE" color="text-volt">
               Lobby-д харагдах <em>neon title</em> (ж: “Quest Master”). Lobby тус бүрт зүүнэ.
             </ItemType>
             <ItemType emoji="✨" name="BUFF" color="text-neon-green">
@@ -974,7 +974,7 @@ function Section({
         <a
           href={`#${id}`}
           aria-label="Линк хуулах"
-          className="ml-auto text-[11px] text-muted-foreground hover:text-neon-purple transition-colors font-mono"
+          className="ml-auto text-[11px] text-muted-foreground hover:text-volt transition-colors font-mono"
         >
           #{id}
         </a>
@@ -1081,7 +1081,7 @@ function RarityBadge({ name }: { name: string }) {
   const map: Record<string, string> = {
     COMMON: "text-muted-foreground bg-secondary border-border",
     RARE: "text-neon-blue bg-neon-blue/10 border-neon-blue/40",
-    EPIC: "text-neon-purple bg-neon-purple/10 border-neon-purple/40",
+    EPIC: "text-neon-violet bg-neon-violet/10 border-neon-violet/40",
     LEGENDARY: "text-neon-gold bg-neon-gold/10 border-neon-gold/40",
   };
   return (
@@ -1169,7 +1169,7 @@ function Change({
   children: React.ReactNode;
 }) {
   const tagColor: Record<string, string> = {
-    UI: "bg-neon-purple/15 text-neon-purple",
+    UI: "bg-volt/15 text-volt",
     Game: "bg-neon-blue/15 text-neon-blue",
     Perf: "bg-neon-green/15 text-neon-green",
     Fix: "bg-neon-orange/15 text-neon-orange",

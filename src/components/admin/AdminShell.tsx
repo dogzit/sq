@@ -127,7 +127,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                   href={item.href}
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
                     active
-                      ? "bg-neon-purple/10 text-neon-purple ring-1 ring-neon-purple/30"
+                      ? "bg-volt/10 text-volt ring-1 ring-volt/30"
                       : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
                   }`}
                 >
@@ -156,7 +156,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                     href={item.href}
                     className={`relative snap-start flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
                       active
-                        ? "bg-neon-purple text-white"
+                        ? "bg-volt text-ink"
                         : "bg-secondary text-muted-foreground"
                     }`}
                   >

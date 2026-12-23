@@ -131,7 +131,7 @@ export default function AdminTriviaPage() {
               <div key={q.id} className="game-card p-4 space-y-3">
                 {/* Header */}
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <div className="w-6 h-6 rounded-full overflow-hidden bg-neon-purple/15 flex items-center justify-center text-[10px] font-bold text-neon-purple">
+                  <div className="w-6 h-6 rounded-full overflow-hidden bg-volt/15 flex items-center justify-center text-[10px] font-bold text-volt">
                     {q.creator.avatarUrl ? (
                       <img src={q.creator.avatarUrl} alt="" className="w-full h-full object-cover" />
                     ) : (
@@ -172,7 +172,7 @@ export default function AdminTriviaPage() {
                 {/* Rewards */}
                 <div className="flex items-center gap-2 text-xs">
                   <span className="pill bg-neon-gold/10 text-neon-gold">🪙 {q.coinReward}</span>
-                  <span className="pill bg-neon-purple/10 text-neon-purple">⚡ {q.xpReward}</span>
+                  <span className="pill bg-volt/10 text-volt">⚡ {q.xpReward}</span>
                 </div>
 
                 {/* Reject reason if rejected */}

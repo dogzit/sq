@@ -151,7 +151,7 @@ export default function ForgotPasswordPage() {
       >
         <div className="text-center mb-8">
           <h1 className="font-display text-4xl font-bold tracking-tight text-foreground">
-            Side<span className="text-neon-purple">Quest</span>
+            Side<span className="text-volt">Quest</span>
           </h1>
           <p className="text-muted-foreground text-sm mt-2">
             Нууц үг сэргээх
@@ -174,7 +174,7 @@ export default function ForgotPasswordPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@email.com"
-                  className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-neon-purple/40 transition-all placeholder:text-muted-foreground/50"
+                  className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 transition-all placeholder:text-muted-foreground/50"
                   autoFocus
                 />
               </div>
@@ -213,7 +213,7 @@ export default function ForgotPasswordPage() {
                     value={d}
                     onChange={(e) => handleDigit(i, e.target.value)}
                     onKeyDown={(e) => handleKeyDown(i, e)}
-                    className="w-11 h-13 text-center text-xl font-bold bg-secondary border border-border rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-neon-purple/40 transition-all"
+                    className="w-11 h-13 text-center text-xl font-bold bg-secondary border border-border rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-volt/40 transition-all"
                   />
                 ))}
               </div>
@@ -222,7 +222,7 @@ export default function ForgotPasswordPage() {
                 <button
                   onClick={resendCode}
                   disabled={cooldown > 0}
-                  className="text-xs text-muted-foreground hover:text-neon-purple transition-colors disabled:opacity-50"
+                  className="text-xs text-muted-foreground hover:text-volt transition-colors disabled:opacity-50"
                 >
                   {cooldown > 0 ? `Дахин илгээх (${cooldown}с)` : "Код дахин илгээх"}
                 </button>
@@ -255,7 +255,7 @@ export default function ForgotPasswordPage() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Хамгийн багадаа 6 тэмдэгт"
-                  className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-neon-purple/40 transition-all placeholder:text-muted-foreground/50"
+                  className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 transition-all placeholder:text-muted-foreground/50"
                   autoFocus
                 />
               </div>
@@ -266,7 +266,7 @@ export default function ForgotPasswordPage() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Дахин оруулна уу"
-                  className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-neon-purple/40 transition-all placeholder:text-muted-foreground/50"
+                  className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 transition-all placeholder:text-muted-foreground/50"
                 />
               </div>
               <button
@@ -281,7 +281,7 @@ export default function ForgotPasswordPage() {
         </AnimatePresence>
 
         <p className="text-center text-sm text-muted-foreground mt-5">
-          <Link href="/login" className="text-neon-purple font-medium hover:underline">
+          <Link href="/login" className="text-volt font-medium hover:underline">
             Нэвтрэх хуудас руу буцах
           </Link>
         </p>

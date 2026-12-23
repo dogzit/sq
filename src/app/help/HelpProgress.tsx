@@ -26,10 +26,10 @@ export default function HelpProgress() {
         className="fixed top-0 left-0 right-0 h-0.5 z-[60] pointer-events-none"
       >
         <div
-          className="h-full bg-gradient-to-r from-neon-purple via-neon-blue to-neon-gold transition-[width] duration-150"
+          className="h-full bg-gradient-to-r from-volt via-neon-blue to-neon-gold transition-[width] duration-150"
           style={{
             width: `${(progress * 100).toFixed(2)}%`,
-            boxShadow: "0 0 10px rgba(124, 92, 255, 0.6)",
+            boxShadow: "0 0 10px rgba(200,255,61, 0.6)",
           }}
         />
       </div>
@@ -37,7 +37,7 @@ export default function HelpProgress() {
       <button
         type="button"
         onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-        className={`fixed bottom-6 right-6 z-[60] w-11 h-11 rounded-full bg-background/85 backdrop-blur-xl border border-border text-foreground shadow-lg flex items-center justify-center transition-all hover:text-neon-purple ${
+        className={`fixed bottom-6 right-6 z-[60] w-11 h-11 rounded-full bg-background/85 backdrop-blur-xl border border-border text-foreground shadow-lg flex items-center justify-center transition-all hover:text-volt ${
           showTop ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3 pointer-events-none"
         }`}
         aria-label="Дээш буцах"
