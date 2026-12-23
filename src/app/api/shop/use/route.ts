@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   // XP_BOOST: self-only. BUFF/DEBUFF: others only.
   if (purchase.item.itemType === "XP_BOOST") {
     if (targetUserId !== user.id) {
-      return NextResponse.json({ error: "XP Boost can only be used on yourself" }, { status: 400 });
+      return NextResponse.json({ error: "XP Boost-ыг зөвхөн өөртөө ашиглана" }, { status: 400 });
     }
   } else if (targetUserId === user.id) {
     return NextResponse.json({ error: "Өөртөө ашиглах боломжгүй" }, { status: 400 });

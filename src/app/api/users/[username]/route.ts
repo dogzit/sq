@@ -73,7 +73,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
 
   // Last 6 approved submissions for showcase
   const recentSubmissions = await prisma.questSubmission.findMany({
-    where: { userId: user.id, vetoStatus: "APPROVED" },
+    // Photos of personal quests are shown to their owner only
+    where: { userId: user.id, vetoStatus: "APPROVED", ...(me.id !== user.id && { quest: { forUserId: null } }) },
     orderBy: { createdAt: "desc" },
     take: 6,
     select: {

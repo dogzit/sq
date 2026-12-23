@@ -1,37 +1,64 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SideQuest
 
-## Getting Started
+**Put the feed down, do something real with your friends, and beat the boss that wants you to keep scrolling.**
 
-First, run the development server:
+SideQuest is a mobile web app for high-school friends in Mongolia. Every morning a group gets short real-world quests written for that day's weather and weekday. You do one, take a photo, and your friends vote on whether it counts. Every approved quest damages the group's weekly boss, a phone-shaped monster that lives on endless scrolling. Beat it together before Sunday night.
+
+The public pages `/` and `/impact` explain the project in Mongolian and English. `/impact` shows totals counted from the database.
+
+## How it works
+
+- **Quests** belong to one of five pillars: move, create, connect, kind, explore.
+- **Friends verify, not algorithms.** A group quest needs votes from people you know.
+- **The weekly boss** has 300 HP per member (600 at least). Damage is the base XP of approved group quests.
+- **Personal quests** are written for your mood and free time. They pay no XP, and only you see the photo.
+- **The feed ends.** It shows one week of friends and then stops.
+- **Honest numbers.** Weekly survey averages are published only when at least five people answered.
+- **Fair play.** XP and coins are never sold.
+
+## Stack
+
+Next.js 16 (App Router), React 19, Tailwind 4, Framer Motion, Prisma 7 with Neon Postgres, Pusher, Web Push, Cloudinary, Leaflet. Claude Haiku 5.5 writes the quests, Gemini is the backup, and a hand-written pool fills any gap.
+
+## Run it
 
 ```bash
+npm install
+cp .env.example .env          # fill in at least DATABASE_URL and JWT_SECRET
+npx prisma migrate deploy
+npm run seed                  # shop items and achievements
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`.env.example` explains every variable and says which ones are optional.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Test it
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm test
+```
 
-## Learn More
+The route tests need a throwaway Postgres on this machine and are skipped without it:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+docker run -d --name sq-test-db -e POSTGRES_PASSWORD=test -p 127.0.0.1:55439:5432 postgres:17-alpine
+export TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:55439/postgres
+DATABASE_URL=$TEST_DATABASE_URL npx prisma migrate deploy
+npm test
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Database changes
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Add a migration under `prisma/migrations` and run `npx prisma migrate deploy`. Do not use `prisma db push` on the live database: it leaves no history, and the next migration then fails.
 
-## Deploy on Vercel
+## Where things are
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-# sq
+| Path | What |
+|---|---|
+| `src/app/(app)` | the app behind sign-in |
+| `src/app/api` | route handlers |
+| `src/lib/ai-quest.ts`, `quest-pool.ts` | who writes the quests, and the safety filter |
+| `src/lib/boss.ts`, `submissions.ts`, `economy.ts` | game rules: every reward goes through these |
+| `src/lib/plus.ts`, `qpay.ts`, `plans.ts` | paid extras |
+| `src/lib/impact.ts`, `impact-export.ts` | public totals and the weekly CSV for admins |
+| `PRODUCT.md`, `DESIGN.md` | why it exists and how it looks |

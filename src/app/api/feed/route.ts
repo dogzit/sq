@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   const cursor = searchParams.get("cursor");
   const cursorDate = cursor ? new Date(cursor) : null;
   if (cursor && (!cursorDate || Number.isNaN(cursorDate.getTime()))) {
-    return NextResponse.json({ error: "Invalid cursor" }, { status: 400 });
+    return NextResponse.json({ error: "Буруу хүсэлт" }, { status: 400 });
   }
 
   const fs = await prisma.friendship.findMany({
@@ -40,6 +40,8 @@ export async function GET(request: Request) {
       where: {
         userId: { in: friendIds },
         vetoStatus: "APPROVED",
+        // A personal quest can come from a low mood, so its photo stays with its owner
+        quest: { forUserId: null },
         createdAt: range,
       },
       orderBy: { createdAt: "desc" },
@@ -54,7 +56,7 @@ export async function GET(request: Request) {
         user: {
           select: { id: true, username: true, displayName: true, avatarUrl: true, equippedFrameValue: true },
         },
-        quest: { select: { id: true, title: true, pillar: true, lobbyId: true, forUserId: true } },
+        quest: { select: { id: true, title: true, pillar: true, lobbyId: true } },
       },
     }),
     prisma.userAchievement.findMany({
@@ -108,8 +110,8 @@ export async function GET(request: Request) {
         id: s.quest.id,
         title: s.quest.title,
         pillar: s.quest.pillar,
-        // Quests of other groups and personal quests have no page this viewer may open
-        open: s.quest.forUserId ? s.quest.forUserId === user.id : !s.quest.lobbyId || myLobbies.has(s.quest.lobbyId),
+        // Quests of other groups have no page this viewer may open
+        open: !s.quest.lobbyId || myLobbies.has(s.quest.lobbyId),
       },
       mediaUrl: s.mediaUrl,
       mediaType: s.mediaType,

@@ -1,4 +1,3 @@
-import { prisma } from "@/lib/db";
 import { Prisma } from "@/generated/prisma/client";
 import { mongoliaDateKey, previousDateKey } from "@/lib/mongolia-time";
 import { calculateLevel } from "@/lib/utils";

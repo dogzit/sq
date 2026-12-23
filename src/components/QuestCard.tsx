@@ -6,7 +6,6 @@ import PillarIcon from "@/components/PillarIcon";
 import { DIFFICULTY_BOLTS, DIFFICULTY_MN, PILLAR_INFO, pillarOf } from "@/lib/pillars";
 
 export function formatTimeLeft(expiresAt: string) {
-  // eslint-disable-next-line react-hooks/purity -- benign read of current time for a "time left" badge
   const diff = new Date(expiresAt).getTime() - Date.now();
   if (diff <= 0) return "Дууссан";
   const h = Math.floor(diff / 3600000);

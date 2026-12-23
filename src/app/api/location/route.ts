@@ -105,7 +105,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       locations: [],
       fogOfWar: true,
-      message: "Complete a quest and get approved to reveal the map for 1 hour",
+      message: "Quest-ээ батлуулбал газрын зураг 1 цаг нээгдэнэ",
     });
   }
 

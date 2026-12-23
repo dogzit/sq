@@ -1,0 +1,184 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { keepGood, rewardFor } from "@/lib/ai-quest";
+import { bossMaxHp } from "@/lib/boss";
+import { bossOfWeek, BOSSES } from "@/lib/bosses";
+import { MIN_GROUP } from "@/lib/impact";
+import { toCsv, weeklyRows } from "@/lib/impact-export";
+import { mongoliaWeekKey, weekBounds } from "@/lib/mongolia-time";
+import { quotaWindow } from "@/lib/personal-quest";
+import { BOSS_LOOKS, dressBoss, FREE_MINUTES, isAccent, isBossLook, isMood, isProduct, isQuestTheme, MOODS, type Mood } from "@/lib/plans";
+import { coversAmount, tokenExpiry } from "@/lib/qpay";
+import { isHarsh } from "@/lib/quest-context";
+import { pickFromPool } from "@/lib/quest-pool";
+import { mediaOf } from "@/lib/user-media";
+import { readForecast } from "@/lib/weather";
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe("game week", () => {
+  it("starts on Monday at midnight in Mongolia", () => {
+    expect(mongoliaWeekKey(new Date("2026-12-20T15:59:59Z"))).toBe("2026-12-14"); // Sunday 23:59
+    expect(mongoliaWeekKey(new Date("2026-12-20T16:00:00Z"))).toBe("2026-12-21"); // Monday 00:00
+    expect(weekBounds("2026-12-21")).toEqual({
+      start: new Date("2026-12-20T16:00:00Z"),
+      end: new Date("2026-12-27T16:00:00Z"),
+    });
+  });
+
+  it("gives every week the next boss", () => {
+    const four = ["2026-12-07", "2026-12-14", "2026-12-21", "2026-12-28"].map((w) => bossOfWeek(w).id);
+    expect(new Set(four).size).toBe(BOSSES.length);
+    expect(bossOfWeek("2027-01-04").id).toBe(four[0]);
+  });
+});
+
+describe("boss", () => {
+  it("grows with the group and never gets too easy", () => {
+    expect([1, 2, 3, 10].map(bossMaxHp)).toEqual([600, 600, 900, 3000]);
+  });
+
+  it("changes its name only when the party picked a known look", () => {
+    const boss = bossOfWeek("2026-12-21");
+    expect(dressBoss(boss, "monday")).toMatchObject({ id: boss.id, name: BOSS_LOOKS.monday.name });
+    for (const look of [null, undefined, "", "Бат", "__proto__", "toString"]) expect(dressBoss(boss, look)).toBe(boss);
+  });
+});
+
+describe("quests that suit the day", () => {
+  const raw = (over: object = {}) => ({
+    title: "🧊 Нэг",
+    description: "Хангалттай урт тайлбар байна.",
+    pillar: "MOVE" as const,
+    difficulty: "EASY" as const,
+    minutes: 20,
+    outdoor: false,
+    bonusClass: "NONE" as const,
+    ...over,
+  });
+
+  it("drops unsafe, empty, repeated and too cold answers", () => {
+    const list = [
+      raw(),
+      raw(),
+      raw({ title: "Хоёр", description: "богино" }),
+      raw({ title: "Гурав", description: "Найзтайгаа архи уугаад зургаа ав." }),
+      raw({ title: "Дөрөв", outdoor: true }),
+      raw({ title: "Хуучин" }),
+    ];
+    expect(keepGood(list, { harsh: true }, ["хуучин "]).map((q) => q.title)).toEqual(["🧊 Нэг"]);
+    expect(keepGood([raw({ outdoor: true })], { harsh: false })).toHaveLength(1);
+  });
+
+  it("pays by difficulty, then by time, inside fixed limits", () => {
+    expect(rewardFor("EASY", 0).xp).toBeGreaterThanOrEqual(30);
+    expect(rewardFor("EASY", 60).xp).toBeLessThan(rewardFor("MEDIUM", 5).xp);
+    expect(rewardFor("LEGENDARY", 9999)).toEqual({ xp: 300, coins: 100 });
+  });
+
+  it("always finds a personal quest that fits the time and needs no group", () => {
+    for (const mood of Object.keys(MOODS) as Mood[]) {
+      for (const maxMinutes of FREE_MINUTES) {
+        for (let i = 0; i < 20; i++) {
+          const [q] = pickFromPool(1, { harsh: true, winter: true, solo: true, maxMinutes, pillars: [...MOODS[mood].pillars] });
+          expect(q.minutes).toBeLessThanOrEqual(maxMinutes);
+          expect(q.difficulty).not.toBe("LEGENDARY");
+        }
+      }
+    }
+  });
+
+  it("mixes pillars and leaves snow out of the summer", () => {
+    for (let i = 0; i < 20; i++) {
+      const five = pickFromPool(5, { winter: false });
+      expect(new Set(five.map((q) => q.pillar)).size).toBe(5);
+      expect(five.some((q) => /цас|өвл/i.test(q.title))).toBe(false);
+    }
+  });
+
+  it("reads today's daytime weather only", () => {
+    const at = (time: string, t: number, symbol: string, wind = 2) => ({
+      time,
+      data: { instant: { details: { air_temperature: t, wind_speed: wind } }, next_1_hours: { summary: { symbol_code: symbol } } },
+    });
+    const day = readForecast(
+      [
+        at("2026-12-24T00:00:00Z", -29.6, "clearsky_day"), // 08:00, before the day starts
+        at("2026-12-24T04:00:00Z", -18.4, "lightsnow"),
+        at("2026-12-24T07:00:00Z", -15.2, "cloudy", 10),
+        at("2026-12-25T04:00:00Z", 30, "rain"), // tomorrow
+      ],
+      new Date("2026-12-24T00:10:00Z"),
+    );
+    expect(day).toEqual({ min: -18, max: -15, now: -30, sky: "snow", windy: true });
+    expect(readForecast([])).toBeNull();
+    expect(isHarsh(day, 12)).toBe(true);
+    expect(isHarsh({ min: 10, max: 20, now: 15, sky: "clear", windy: true }, 7)).toBe(false);
+    expect(isHarsh(null, 1)).toBe(true); // no forecast in January
+  });
+});
+
+describe("Plus and payments", () => {
+  it("accepts known choices only", () => {
+    for (const bad of ["toString", "__proto__", "", null, 1, {}]) {
+      for (const check of [isProduct, isMood, isQuestTheme, isBossLook, isAccent]) expect(check(bad)).toBe(false);
+    }
+    expect(isProduct("PLUS_30") && isMood("LOW") && isQuestTheme("food") && isBossLook("exam") && isAccent("pink")).toBe(true);
+  });
+
+  it("gives one personal quest a day with Plus and one a week without", () => {
+    const now = new Date("2026-12-24T10:00:00Z"); // Thursday evening
+    expect(quotaWindow(true, now)).toEqual({ since: new Date("2026-12-23T16:00:00Z"), nextAt: new Date("2026-12-24T16:00:00Z") });
+    expect(quotaWindow(false, now)).toEqual({ since: new Date("2026-12-20T16:00:00Z"), nextAt: new Date("2026-12-27T16:00:00Z") });
+  });
+
+  it("counts only paid rows, up to the full price", () => {
+    const row = (payment_status: string, payment_amount: number | string) => ({ payment_status, payment_amount });
+    expect(coversAmount({ rows: [row("PAID", "4900.00")] }, 4900)).toBe(true);
+    expect(coversAmount({ rows: [row("PAID", 2000), row("PAID", 2900)] }, 4900)).toBe(true);
+    expect(coversAmount({ rows: [row("NEW", 4900), row("PAID", 100)] }, 4900)).toBe(false);
+    expect(coversAmount({ rows: [row("PAID", "x")] }, 4900)).toBe(false);
+    expect(coversAmount(null, 4900)).toBe(false);
+  });
+
+  it("reads the token lifetime as a date or as a duration", () => {
+    expect(tokenExpiry(1_800_000_000, 0)).toBe(1_800_000_000_000);
+    expect(tokenExpiry(86_400, 1000)).toBe(86_401_000);
+    expect(tokenExpiry(undefined, 1000)).toBe(301_000);
+  });
+});
+
+describe("impact export", () => {
+  const sub = (userId: string, createdAt: string, over: object = {}) => ({
+    userId,
+    createdAt: new Date(createdAt),
+    approveCount: 1,
+    quest: { pillar: "KIND", minutes: 30, lobbyId: "l" as string | null, ...over },
+  });
+  const pulse = (week: string, n: number) => ({ week, _avg: { connected: 3.26, outsideDays: 4 }, _count: { _all: n } });
+
+  it("counts per week, and hides survey averages of small groups", () => {
+    const rows = weeklyRows(
+      [sub("a", "2026-12-21T01:00:00Z"), sub("a", "2026-12-22T01:00:00Z", { lobbyId: null }), sub("b", "2026-12-15T01:00:00Z")],
+      [pulse("2026-12-21", MIN_GROUP), pulse("2026-12-14", MIN_GROUP - 1)],
+    );
+    expect(rows).toMatchObject([
+      { week: "2026-12-14", approved_quests: 1, survey_answers: 4, avg_felt_connected_1_to_5: "", avg_days_outside: "" },
+      { week: "2026-12-21", approved_quests: 2, active_people: 1, approved_by_a_friend: 1, estimated_hours: 1, kind: 2, avg_felt_connected_1_to_5: 3.3 },
+    ]);
+    const lines = toCsv(rows).trim().split("\n");
+    expect(lines).toHaveLength(3);
+    expect(new Set(lines.map((l) => l.split(",").length)).size).toBe(1);
+  });
+});
+
+describe("deleting files", () => {
+  it("touches only our own upload folder", () => {
+    vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "ours");
+    const base = "https://res.cloudinary.com/ours";
+    expect(mediaOf(`${base}/image/upload/v12/sidequest/a_b-1.jpg`)).toEqual({ type: "image", publicId: "sidequest/a_b-1" });
+    expect(mediaOf(`${base}/video/upload/sidequest/x/y.mp4`)).toEqual({ type: "video", publicId: "sidequest/x/y" });
+    for (const url of [`${base}/image/upload/v12/other/a.jpg`, "https://res.cloudinary.com/theirs/image/upload/sidequest/a.jpg", "not a url"]) {
+      expect(mediaOf(url)).toBeNull();
+    }
+  });
+});

@@ -85,7 +85,7 @@ export async function POST() {
   }, { status: 201 });
 }
 
-export async function GET(request: Request) {
+export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 

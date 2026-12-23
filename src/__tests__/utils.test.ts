@@ -85,20 +85,20 @@ describe("levelProgress", () => {
 });
 
 describe("formatTimeAgo", () => {
-  it("returns 'just now' for recent dates", () => {
+  it("says it just happened for recent dates", () => {
     const result = formatTimeAgo(new Date());
-    expect(result).toBe("just now");
+    expect(result).toBe("дөнгөж сая");
   });
 
   it("returns minutes for older dates", () => {
     const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
     const result = formatTimeAgo(fiveMinAgo);
-    expect(result).toBe("5m ago");
+    expect(result).toBe("5 минутын өмнө");
   });
 
   it("returns hours for much older dates", () => {
     const twoHrsAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
     const result = formatTimeAgo(twoHrsAgo);
-    expect(result).toBe("2h ago");
+    expect(result).toBe("2 цагийн өмнө");
   });
 });

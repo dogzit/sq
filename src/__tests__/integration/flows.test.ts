@@ -5,7 +5,7 @@
 //   DATABASE_URL=postgresql://postgres:test@127.0.0.1:55439/postgres npx prisma migrate deploy
 //   TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:55439/postgres npm test
 import { PrismaPg } from "@prisma/adapter-pg";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PrismaClient, type User } from "@/generated/prisma/client";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -36,6 +36,9 @@ vi.mock("@/lib/email", () => ({
   sendEmergencyQuestEmail: async (to: string[]) => void mail.emergency.push(to),
 }));
 
+// No forecast and no AI: quests come from the hand-written pool
+vi.mock("@/lib/weather", () => ({ getWeather: async () => null }));
+
 type Handler = (req: Request, ctx: { params: Promise<never> }) => Promise<Response>;
 
 describe.skipIf(!url)("routes against Postgres", () => {
@@ -53,6 +56,8 @@ describe.skipIf(!url)("routes against Postgres", () => {
     (globalThis as unknown as { prisma: PrismaClient }).prisma = db;
     vi.stubEnv("JWT_SECRET", "integration-test-secret-0123456789");
     vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "ours");
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("GEMINI_API_KEY", "");
   });
 
   beforeEach(() => jar.clear());
@@ -479,6 +484,218 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect(await db.user.findUnique({ where: { id: a.id } })).toBeNull();
       expect(await db.lobby.findUnique({ where: { id: lobby.id } })).toMatchObject({ ownerId: b.id });
       expect((await call(admin, DELETE, { body: { type: "lobby", id: lobby.id } })).status).toBe(200);
+    });
+  });
+
+  describe("the weekly boss", () => {
+    it("falls to approved lobby quests, and pays each fighter once", async () => {
+      const { GET, POST } = await import("@/app/api/boss/route");
+      const { POST: submit } = await import("@/app/api/submissions/route");
+      const { POST: vote } = await import("@/app/api/submissions/[submissionId]/vote/route");
+      const [a, b, stranger] = [await makeUser(), await makeUser(), await makeUser()];
+      const lobby = await makeLobby([a, b]);
+      const body = { lobbyId: lobby.id };
+      const battle = async () => (await call(a, GET, { query: `?lobbyId=${lobby.id}` })).data.battle;
+      expect(await battle()).toMatchObject({ hp: 600, maxHp: 600, defeated: false });
+
+      // A public quest pays its player but does not hurt the boss
+      await call(a, submit, { body: { questId: (await makeQuest(null)).id, mediaUrl: photo } });
+      for (let i = 0; i < 2; i++) {
+        const quest = await makeQuest(lobby.id, { xpReward: 300 });
+        const sent = await call(a, submit, { body: { questId: quest.id, mediaUrl: photo } });
+        expect(await battle()).toMatchObject({ hp: 600 - i * 300 });
+        expect((await call(a, POST, { body })).status).toBe(400); // still standing
+        await call(b, vote, { body: { verdict: "APPROVE" }, params: { submissionId: sent.data.submission.id } });
+      }
+      expect(await battle()).toMatchObject({ hp: 0, defeated: true, myDamage: 600, canClaim: true });
+
+      const before = await fresh(a);
+      const statuses = await parallel(a, 4, POST, { body });
+      expect(statuses.filter((s) => s === 200)).toHaveLength(1);
+      expect(await fresh(a)).toMatchObject({ xp: before.xp + 60, coins: before.coins + 60 });
+      expect((await call(b, POST, { body })).status).toBe(400); // no damage, no reward
+      expect((await call(stranger, POST, { body })).status).toBe(403);
+      expect((await call(stranger, GET, { query: `?lobbyId=${lobby.id}` })).status).toBe(403);
+    });
+  });
+
+  describe("Plus, passes and payments", () => {
+    /** A pretend QPay. Nothing goes to the network. */
+    const qpay = { invoices: 0, paid: new Map<string, number>(), down: false };
+    const turnOn = () => {
+      vi.stubEnv("QPAY_USERNAME", "u");
+      vi.stubEnv("QPAY_PASSWORD", "p");
+      vi.stubEnv("QPAY_INVOICE_CODE", "CODE");
+      vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://app.test");
+      vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+        if (qpay.down) return Response.json({}, { status: 500 });
+        if (url.endsWith("/v2/auth/token")) return Response.json({ access_token: "t", expires_in: 3600 });
+        const body = JSON.parse(String(init.body));
+        if (url.endsWith("/v2/invoice")) {
+          return Response.json({ invoice_id: `inv-${Date.now()}-${qpay.invoices++}`, qr_image: "iVBO", urls: [{ name: "Bank", link: "bank://x" }] });
+        }
+        const amount = qpay.paid.get(body.object_id);
+        return Response.json({ count: amount ? 1 : 0, rows: amount ? [{ payment_status: "PAID", payment_amount: amount }] : [] });
+      });
+    };
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      for (const key of ["QPAY_USERNAME", "QPAY_PASSWORD", "QPAY_INVOICE_CODE", "NEXT_PUBLIC_APP_URL"]) vi.stubEnv(key, "");
+      qpay.down = false;
+    });
+    const buy = async (user: User, body: object) => call(user, (await import("@/app/api/payments/route")).POST, { body });
+    const daysLeft = (until: Date | null) => (until ? (until.getTime() - Date.now()) / (24 * HOUR) : 0);
+
+    it("writes one personal quest, for one person, that pays nothing", async () => {
+      const { POST } = await import("@/app/api/quests/personal/route");
+      const { POST: submit } = await import("@/app/api/submissions/route");
+      const { GET: one } = await import("@/app/api/quests/[questId]/route");
+      const { GET: feed } = await import("@/app/api/feed/route");
+      const { GET: profile } = await import("@/app/api/users/[username]/route");
+      const [a, friend] = [await makeUser(), await makeUser()];
+      await befriend(a, friend);
+      expect((await call(a, POST, { body: { minutes: 11, mood: "LOW" } })).status).toBe(400);
+      expect((await call(a, POST, { body: { minutes: 10, mood: "toString" } })).status).toBe(400);
+
+      const statuses = await parallel(a, 3, POST, { body: { minutes: 10, mood: "LOW" } });
+      expect(statuses).toEqual([201, 409, 409]);
+      const quest = await db.quest.findFirstOrThrow({ where: { forUserId: a.id } });
+      expect(quest).toMatchObject({ xpReward: 0, coinReward: 0, lobbyId: null });
+      expect(quest.minutes).toBeLessThanOrEqual(10);
+
+      const body = { questId: quest.id, mediaUrl: photo };
+      expect((await call(friend, one, { params: { questId: quest.id } })).status).toBe(404);
+      expect((await call(friend, submit, { body })).status).not.toBe(201);
+      expect((await call(a, submit, { body })).status).toBe(201);
+      expect(await fresh(a)).toMatchObject({ xp: 0, coins: 0, streak: 1 });
+
+      // The photo stays with its owner
+      const seen = (await call(friend, feed)).data.events.filter((e: { kind: string }) => e.kind === "submission");
+      expect(seen).toEqual([]);
+      expect((await call(friend, profile, { params: { username: a.username } })).data.recentSubmissions).toEqual([]);
+      expect((await call(a, profile, { params: { username: a.username } })).data.recentSubmissions).toHaveLength(1);
+    });
+
+    it("sells nothing while payments are off, and leaves the extras open", async () => {
+      const { PUT } = await import("@/app/api/lobbies/[lobbyId]/party/route");
+      const { GET } = await import("@/app/api/plus/route");
+      const [a, b] = [await makeUser(), await makeUser()];
+      const lobby = await makeLobby([a, b]);
+      const params = { lobbyId: lobby.id };
+      expect((await buy(a, { product: "PLUS_30" })).status).toBe(503);
+      expect((await call(a, PUT, { params, body: { bossLook: "monday", questTheme: "food" } })).status).toBe(200);
+      expect((await call(b, PUT, { params, body: { bossLook: null } })).status).toBe(403);
+      expect((await call(a, PUT, { params, body: { bossLook: "Бат" } })).status).toBe(400);
+      expect((await call(b, GET)).data).toMatchObject({ paymentsOn: false, plus: { active: true }, lobbies: [{ bossLook: "monday", canManage: false }] });
+    });
+
+    it("hands over a paid order once, and only when QPay confirms the full price", async () => {
+      turnOn();
+      const { GET: look } = await import("@/app/api/payments/[paymentId]/route");
+      const { GET: callback } = await import("@/app/api/payments/callback/route");
+      const { settlePayment } = await import("@/lib/plus");
+      const [a, b] = [await makeUser(), await makeUser()];
+      const order = await buy(a, { product: "PLUS_30", amount: 1 });
+      expect(order.status).toBe(201);
+      expect(order.data.payment).toMatchObject({ amount: 4900, banks: [{ link: "bank://x" }] });
+      const id = order.data.payment.id as string;
+      const { invoiceId } = await db.payment.findUniqueOrThrow({ where: { id } });
+
+      // A made-up callback and a part of the price change nothing
+      await call(null, callback, { query: `?payment=${id}` });
+      qpay.paid.set(invoiceId!, 100);
+      expect((await call(a, look, { params: { paymentId: id } })).data.status).toBe("PENDING");
+      expect((await fresh(a)).plusUntil).toBeNull();
+      expect((await call(b, look, { params: { paymentId: id } })).status).toBe(404);
+
+      qpay.paid.set(invoiceId!, 4900);
+      expect(await Promise.all([1, 2, 3, 4].map(() => settlePayment(id)))).toEqual(["PAID", "PAID", "PAID", "PAID"]);
+      expect(daysLeft((await fresh(a)).plusUntil)).toBeCloseTo(30, 1);
+
+      // The next month is added to what is left
+      const next = (await buy(a, { product: "PLUS_30" })).data.payment.id as string;
+      qpay.paid.set((await db.payment.findUniqueOrThrow({ where: { id: next } })).invoiceId!, 4900);
+      await call(null, callback, { query: `?payment=${next}` });
+      expect(daysLeft((await fresh(a)).plusUntil)).toBeCloseTo(60, 1);
+      expect((await call(null, callback, { query: "?payment=nope" })).status).toBe(404);
+    });
+
+    it("needs a pass for the party choices once payments are on", async () => {
+      turnOn();
+      const { PUT } = await import("@/app/api/lobbies/[lobbyId]/party/route");
+      const { GET: boss } = await import("@/app/api/boss/route");
+      const { BOSS_LOOKS } = await import("@/lib/plans");
+      const { settlePayment } = await import("@/lib/plus");
+      const [a, b, stranger] = [await makeUser(), await makeUser(), await makeUser()];
+      const lobby = await makeLobby([a, b]);
+      const choose = () => call(a, PUT, { params: { lobbyId: lobby.id }, body: { bossLook: "exam" } });
+      const name = async () => (await call(b, boss, { query: `?lobbyId=${lobby.id}` })).data.battle.boss.name;
+      expect((await choose()).status).toBe(402);
+      expect((await buy(stranger, { product: "PARTY_PASS_30", lobbyId: lobby.id })).status).toBe(400);
+
+      // Any member may pay for everybody
+      const { id } = (await buy(b, { product: "PARTY_PASS_30", lobbyId: lobby.id })).data.payment;
+      qpay.paid.set((await db.payment.findUniqueOrThrow({ where: { id } })).invoiceId!, 9900);
+      expect(await settlePayment(id)).toBe("PAID");
+      expect((await fresh(b)).plusUntil).toBeNull();
+      expect((await choose()).status).toBe(200);
+      expect(await name()).toBe(BOSS_LOOKS.exam.name);
+
+      await db.lobby.update({ where: { id: lobby.id }, data: { passUntil: fromNow(-1000) } });
+      expect(await name()).not.toBe(BOSS_LOOKS.exam.name);
+    });
+
+    it("cancels the order when QPay does not answer", async () => {
+      turnOn();
+      qpay.down = true;
+      const a = await makeUser();
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      expect((await buy(a, { product: "PLUS_30" })).status).toBe(502);
+      error.mockRestore();
+      expect(await db.payment.findFirst({ where: { userId: a.id } })).toMatchObject({ status: "CANCELLED", invoiceId: null });
+    });
+  });
+
+  describe("survey and own account", () => {
+    it("publishes survey averages from five answers up", async () => {
+      const { getImpact } = await import("@/lib/impact");
+      const { POST } = await import("@/app/api/pulse/route");
+      const week = "2020-01-06";
+      await db.pulseCheck.deleteMany({ where: { week } });
+      const answer = async () => db.pulseCheck.create({ data: { userId: (await makeUser()).id, week, connected: 4, outsideDays: 3 } });
+      const shown = async () => (await getImpact()).pulse.find((p) => p.week === week);
+      for (let i = 0; i < 4; i++) await answer();
+      expect(await shown()).toBeUndefined();
+      await answer();
+      expect(await shown()).toEqual({ week, answers: 5, connected: 4, outsideDays: 3 });
+
+      const a = await makeUser();
+      expect((await call(a, POST, { body: { connected: 6, outsideDays: 1 } })).status).toBe(400);
+      for (const connected of [2, 5]) await call(a, POST, { body: { connected, outsideDays: 1 } });
+      expect(await db.pulseCheck.findMany({ where: { userId: a.id } })).toMatchObject([{ connected: 5 }]);
+    });
+
+    it("keeps the old phone number when the form does not send one", async () => {
+      const { POST } = await import("@/app/api/user/complete-profile/route");
+      const a = await makeUser({ phone: "99112233" });
+      const done = await call(a, POST, { body: { birthDate: "2009-05-01", interests: ["Спорт"], bio: "" } });
+      expect(done.status).toBe(200);
+      expect(await fresh(a)).toMatchObject({ phone: "99112233", isProfileComplete: true });
+    });
+
+    it("deletes my own account with the password only", async () => {
+      const { DELETE } = await import("@/app/api/auth/me/route");
+      const { hashPassword } = await import("@/lib/auth");
+      await makeUser({ isAdmin: true });
+      const [a, b] = [await makeUser({ passwordHash: await hashPassword("secret123") }), await makeUser()];
+      const lobby = await makeLobby([a, b]);
+      await db.payment.create({ data: { product: "PLUS_30", amount: 4900, userId: a.id } });
+      await makeQuest(null, { forUserId: a.id });
+      expect((await call(a, DELETE, { body: { password: "wrong" } })).status).toBe(403);
+      expect((await call(a, DELETE, { body: { password: "secret123" } })).status).toBe(200);
+      expect(await db.user.findUnique({ where: { id: a.id } })).toBeNull();
+      expect(await db.quest.count({ where: { forUserId: a.id } })).toBe(0);
+      expect(await db.lobby.findUnique({ where: { id: lobby.id } })).toMatchObject({ ownerId: b.id });
     });
   });
 });
