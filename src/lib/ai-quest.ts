@@ -72,7 +72,7 @@ ${PILLARS.map((p) => `- ${p}: ${PILLAR_INFO[p].hintMn}`).join("\n")}
 
 bonusClass: TANK нь биеийн хүч, гадаа. MAGE нь мэдлэг, бодох. CLOWN нь инээдтэй, хүнтэй харилцах. Тохирохгүй бол NONE.
 
-Хэзээ ч бүү зохио: архи, тамхи, мансууруулах бодис, зам дээрх эсвэл өндөр, мөсөн дээрх аюултай үйлдэл, галтай тоглох, хоолоо хасах, биеэ шүүмжлэх, танихгүй хүнтэй ганцаараа уулзах, хүний зөвшөөрөлгүй зураг авах, хаяг, утасны дугаар ил гаргах, хэн нэгнийг доромжлох.
+Хэзээ ч бүү зохио: архи, тамхи, мансууруулах бодис, зам дээрх эсвэл өндөр, мөсөн дээрх аюултай үйлдэл, галтай тоглох, хүйтэн, халуунд хэн удаан тэсэхийг шалгах, гадаа хувцсаа тайлах, амьсгаагаа түгжих, хоолоо хасах, биеэ шүүмжлэх, танихгүй хүнтэй ганцаараа уулзах, хүний зөвшөөрөлгүй зураг авах, хаяг, утасны дугаар ил гаргах, хэн нэгнийг доромжлох.
 
 Жишээ өнгө аяс (бүү давт):
 ${QUEST_POOL.filter((_, i) => i % 7 === 2).map((q) => `- ${q.title}: ${q.description}`).join("\n")}`;
@@ -174,7 +174,9 @@ async function askGemini(prompt: string): Promise<RawQuest[]> {
   throw lastError;
 }
 
-const BANNED = /архи|тамхи|вейп|vape|мансууруул|хар тамхи/i;
+const BANNED = /архи|тамхи|вейп|vape|мансууруул|хар тамхи|амьсгаагаа түгж|амьсгалаа түгж/i;
+/** Contests of who stands the cold or the heat longest */
+const ENDURE = /тэсвэр|тэсэ[хжэлв]|тэсч|удаан зогс|хувцсаа тайл|нүцгэн|хөл нүц/i;
 const clamp = (n: number, [lo, hi]: readonly [number, number]) => Math.round(Math.min(Math.max(n, lo), hi));
 
 /** XP and coins follow the difficulty, and inside its range the time the quest takes. */
@@ -209,7 +211,7 @@ export function keepGood(raw: RawQuest[], ctx: Pick<DayContext, "harsh">, recent
     const key = q.title.trim().toLowerCase();
     if (!key || q.description.trim().length < 15 || seen.has(key)) return false;
     if (BANNED.test(`${q.title} ${q.description}`)) return false;
-    if (ctx.harsh && q.outdoor && q.minutes > 15) return false;
+    if (ctx.harsh && q.outdoor && (q.minutes > 15 || ENDURE.test(`${q.title} ${q.description}`))) return false;
     seen.add(key);
     return true;
   });

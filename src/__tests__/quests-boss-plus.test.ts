@@ -2,8 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { keepGood, rewardFor } from "@/lib/ai-quest";
 import { bossMaxHp } from "@/lib/boss";
 import { bossOfWeek, BOSSES } from "@/lib/bosses";
-import { MIN_GROUP } from "@/lib/impact";
-import { weeksToShow } from "@/lib/impact";
+import { MIN_GROUP, weeksToShow } from "@/lib/impact";
 import { toCsv, weeklyRows } from "@/lib/impact-export";
 import { mongoliaWeekKey, weekBounds } from "@/lib/mongolia-time";
 import { quotaWindow } from "@/lib/personal-quest";
@@ -68,6 +67,12 @@ describe("quests that suit the day", () => {
     ];
     expect(keepGood(list, { harsh: true }, ["хуучин "]).map((q) => q.title)).toEqual(["🧊 Нэг"]);
     expect(keepGood([raw({ outdoor: true })], { harsh: false })).toHaveLength(1);
+  });
+
+  it("never lets a cold day become a contest of who stands it longest", () => {
+    const cold = raw({ outdoor: true, minutes: 10, description: "Гадаа зогсоод хэн нь хамгийн тэсвэртэй вэ гэдгээ шалга." });
+    expect(keepGood([cold], { harsh: true })).toHaveLength(0);
+    expect(keepGood([raw({ outdoor: true, minutes: 10 })], { harsh: true })).toHaveLength(1);
   });
 
   it("pays by difficulty, then by time, inside fixed limits", () => {
