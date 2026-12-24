@@ -3,8 +3,8 @@ import { prisma } from "@/lib/db";
 import { areConnected } from "@/lib/access";
 import { getCurrentUser } from "@/lib/auth";
 import { isBlockedBy } from "@/lib/blocks";
-import { NOT_IN_CLASS } from "@/lib/classroom";
-import { mayMeet } from "@/lib/contact";
+import { FRIENDS_MAY_SEE } from "@/lib/classroom";
+import { canReach } from "@/lib/contact";
 import { VISIBLE } from "@/lib/legal";
 import { ageFromBirthDate } from "@/lib/mongolia-time";
 import { shownPartner } from "@/lib/pair";
@@ -61,7 +61,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
     age: close ? ageFromBirthDate(birthDate) : null,
     isCamping: isCamping({ isSafeMode, safeModeExpires }),
   };
-  const canAsk = close || mayMeet(me.birthDate, birthDate);
+  const canAsk = close || (await canReach(me, found));
   if (!canAsk) user.avatarUrl = null;
 
   // Friendship state between me and target
@@ -90,8 +90,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
 
   // Last 6 approved submissions for showcase
   const recentSubmissions = !close ? [] : await prisma.questSubmission.findMany({
-    // Photos of personal quests and dates are shown to their owner only, and those of a class stay in it
-    where: { userId: user.id, vetoStatus: "APPROVED", ...(me.id !== user.id && { quest: { forUserId: null, pairId: null, ...NOT_IN_CLASS } }) },
+    // Photos of personal quests and dates are shown to their owner only, and those of a class or a family stay in it
+    where: { userId: user.id, vetoStatus: "APPROVED", ...(me.id !== user.id && { quest: { forUserId: null, pairId: null, ...FRIENDS_MAY_SEE } }) },
     orderBy: { createdAt: "desc" },
     take: 6,
     select: {

@@ -791,6 +791,8 @@ enum TaskStatus {
 enum LobbyKind {
   TEAM
   CLASSROOM
+  /// Parents and children, see `src/lib/family.ts`
+  FAMILY
 }
 
 enum FriendshipStatus {

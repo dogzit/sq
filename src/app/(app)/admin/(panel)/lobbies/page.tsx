@@ -30,7 +30,7 @@ export default function AdminLobbiesPage() {
             key={lobby.id}
             title={lobby.kind === "CLASSROOM" ? `${lobby.name}, ${lobby.school}` : lobby.name}
             detail={`${LEADER_NAMES[lobby.kind].OWNER} ${lobby.owner.displayName}, код ${lobby.code}`}
-            meta={<>{lobby.kind === "CLASSROOM" && <span className={lobby.approvedAt ? "text-volt" : ""}>{lobby.approvedAt ? "баталсан анги" : "батлаагүй анги"}</span>}<span>{lobby._count.members} хүн</span><span>{lobby._count.quests} quest</span>{lobby.passUntil && <span>пасс {mongoliaDateKey(new Date(lobby.passUntil))}</span>}{!lobby.isActive && <span className="text-neon-red">хаагдсан</span>}</>}
+            meta={<>{lobby.kind === "FAMILY" && <span>гэр бүл</span>}{lobby.kind === "CLASSROOM" && <span className={lobby.approvedAt ? "text-volt" : ""}>{lobby.approvedAt ? "баталсан анги" : "батлаагүй анги"}</span>}<span>{lobby._count.members} хүн</span><span>{lobby._count.quests} quest</span>{lobby.passUntil && <span>пасс {mongoliaDateKey(new Date(lobby.passUntil))}</span>}{!lobby.isActive && <span className="text-neon-red">хаагдсан</span>}</>}
           >
             {lobby.kind === "TEAM" && <button onClick={() => grantPass(lobby.id)} aria-label={`${lobby.name} багт пасс 30 хоног бэлэглэх`} title="Пасс 30 хоног бэлэглэх" className="press flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:text-volt"><Gift size={18} aria-hidden="true" /></button>}
             <DeleteButton onClick={() => requestDelete({ type: "lobby", id: lobby.id, name: lobby.name })} name={lobby.name} />

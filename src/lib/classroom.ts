@@ -2,8 +2,8 @@ import { JURY } from "@/lib/classroom-rules";
 import { prisma } from "@/lib/db";
 import { mongoliaWeekKey, weekBounds } from "@/lib/mongolia-time";
 
-/** Quests that people outside the team may see when a friend did them. What happens in a class stays there. */
-export const NOT_IN_CLASS = { OR: [{ lobbyId: null }, { lobby: { kind: "TEAM" as const } }] };
+/** Quests that people outside the team may see when a friend did them. What happens in a class or a family stays there. */
+export const FRIENDS_MAY_SEE = { OR: [{ lobbyId: null }, { lobby: { kind: "TEAM" as const } }] };
 
 /** Is this person a teacher of this classroom? The leader of a team of friends has none of these powers. */
 export async function teaches(userId: string, lobbyId: string | null): Promise<boolean> {

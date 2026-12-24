@@ -21,7 +21,7 @@ export async function canAccessQuest(
   return isLobbyMember(user.id, quest.lobbyId);
 }
 
-/** True when two users are friends or share a team. Being in one class is not enough, see `classroom-rules.ts`. */
+/** True when two users are friends or share a team. Being in one class or family is not enough, see `classroom-rules.ts` and `family.ts`. */
 export async function areConnected(aId: string, bId: string): Promise<boolean> {
   const [friendship, sharedLobby] = await Promise.all([
     prisma.friendship.findFirst({

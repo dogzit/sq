@@ -1,3 +1,4 @@
+import type { LobbyKind } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { addReward, awardQuestXP, type Tx } from "@/lib/economy";
 import { checkAchievements } from "@/lib/achievements";
@@ -9,9 +10,10 @@ import { createNotification } from "@/lib/notifications";
 import { keepAlive } from "@/lib/keep-alive";
 import { deleteMedia, listSubmissionMedia } from "@/lib/user-media";
 
-export const VOTE_WINDOW_MS = 3 * 60 * 60 * 1000;
-/** A date has one voter, who may be at school or asleep. */
-export const PAIR_VOTE_WINDOW_MS = 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
+/** When the vote on a new photo ends. A date or a family has one voter, who may be at school, at work or asleep. */
+export const voteEnd = (quest: { pairId: string | null; lobby?: { kind: LobbyKind } | null }) =>
+  new Date(Date.now() + (quest.pairId || quest.lobby?.kind === "FAMILY" ? 24 : 3) * HOUR);
 
 /**
  * One more photo after the others said no, while the quest is open.
@@ -53,7 +55,7 @@ type Outcome = {
 /** Lock one submission until the transaction ends, so verdicts cannot race each other. */
 export async function lockSubmission(tx: Tx, id: string) {
   await tx.$queryRaw`SELECT "id" FROM "QuestSubmission" WHERE "id" = ${id} FOR UPDATE`;
-  return tx.questSubmission.findUnique({ where: { id }, include: { quest: true } });
+  return tx.questSubmission.findUnique({ where: { id }, include: { quest: { include: { lobby: { select: { kind: true } } } } } });
 }
 
 type Locked = NonNullable<Awaited<ReturnType<typeof lockSubmission>>>;

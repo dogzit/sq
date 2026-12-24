@@ -96,7 +96,9 @@ describe.skipIf(!url)("routes against Postgres", () => {
     vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "ours");
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     vi.stubEnv("GEMINI_API_KEY", "");
-    // The city counts all good deeds there are, so those of an earlier run would light it
+    // The city counts all good deeds there are, and the admins see the oldest reports first.
+    // Rows of earlier runs would be in the way.
+    await db.report.deleteMany();
     await db.questSubmission.deleteMany();
     await db.pastQuest.deleteMany();
     await db.cityStep.deleteMany();
@@ -324,6 +326,70 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect((await say({ action: "delete" })).data).toEqual({ deleted: true });
       expect(await db.user.count({ where: { id: kid.id } })).toBe(0);
       expect((await say({ action: "view" })).status).toBe(404);
+    });
+
+    it("opens one family team for a parent who agreed, and shows them nothing else of the child", async () => {
+      const { POST: answer } = await import("@/app/api/consent/route");
+      const { askGuardian } = await import("@/lib/consent");
+      const { POST: join } = await import("@/app/api/lobbies/join/route");
+      const { POST: send } = await import("@/app/api/submissions/route");
+      const { POST: vote } = await import("@/app/api/submissions/[submissionId]/vote/route");
+      const { GET: profile } = await import("@/app/api/users/[username]/route");
+      const { GET: map } = await import("@/app/api/location/route");
+      const { GET: feed } = await import("@/app/api/feed/route");
+      const { POST: ask } = await import("@/app/api/friendships/route");
+      const { PATCH: reply } = await import("@/app/api/friendships/[id]/route");
+      const kid = await makeUser({ birthDate: new Date(birthday(14)) });
+      const parent = await makeUser({ birthDate: new Date("1985-03-02") });
+      const mail1 = `fam-${kid.username}@test.local`;
+      await askGuardian(kid, mail1);
+      const say = (body: object) => call(null, answer, { body: { token: mail.guardian.get(mail1), ...body } });
+      expect((await say({ action: "family" })).status).toBe(409); // first the consent itself
+      await say({ action: "grant", name: "Сарнай", relation: "Ээж", adult: true });
+
+      // The email can be opened twice at the same time
+      const codes = await Promise.all([1, 2, 3].map(async () => (await say({ action: "family" })).data.code));
+      expect(new Set(codes).size).toBe(1);
+      const team = await db.lobby.findFirstOrThrow({ where: { code: codes[0] }, include: { members: true, quests: true } });
+      expect(team).toMatchObject({ kind: "FAMILY", ownerId: kid.id });
+      expect(team.members.map((m) => m.userId)).toEqual([kid.id]);
+      expect(team.quests).toHaveLength(5);
+      await vi.waitFor(async () => expect((await db.notification.findMany({ where: { userId: kid.id, type: "family_opened" } })).map((n) => n.body.slice(0, 9))).toEqual(["Ээж чинь "]));
+
+      // Before the parent comes in, the child of somebody else stays out of sight
+      const look = async (who: User) => (await call(who, profile, { params: { username: kid.username } })).data;
+      expect(await look(parent)).toMatchObject({ limited: true, canAsk: false });
+      expect((await call(parent, join, { body: { code: team.code } })).data.lobby.id).toBe(team.id);
+
+      // A photo of another team, and one from home
+      const friend = await makeUser({ birthDate: new Date(birthday(14)) });
+      await db.guardianConsent.create({ data: { userId: friend.id, email: mail1, tokenHash: `h-${friend.id}`, status: "GRANTED" } });
+      await befriend(kid, friend);
+      const other = await makeLobby([kid, friend]);
+      const post = async (lobbyId: string, voter: User) => {
+        const quest = await makeQuest(lobbyId);
+        const { submission } = (await call(kid, send, { body: { questId: quest.id, mediaUrl: shot() } })).data;
+        expect((await call(voter, vote, { body: { verdict: "APPROVE" }, params: { submissionId: submission.id } })).status).toBe(200);
+        return submission as { id: string; vetoDeadline: string };
+      };
+      const outside = await post(other.id, friend);
+      const home = await post(team.id, parent);
+      const hours = (s: { vetoDeadline: string }) => Math.round((new Date(s.vetoDeadline).getTime() - Date.now()) / HOUR);
+      expect([hours(outside), hours(home)]).toEqual([3, 24]);
+
+      expect(await look(parent)).toMatchObject({ limited: true, canAsk: true, recentSubmissions: [], user: { age: null } });
+      const seen = (await look(friend)).recentSubmissions.map((s: { id: string }) => s.id);
+      expect(seen).toEqual([outside.id]);
+      const news = JSON.stringify((await call(friend, feed)).data);
+      expect([news.includes(outside.id), news.includes(home.id)]).toEqual([true, false]);
+      expect((await call(parent, map, { query: `?lobbyId=${team.id}` })).status).toBe(403);
+
+      // Friends only when the child wants that too
+      expect((await call(parent, ask, { body: { addresseeId: kid.id } })).status).toBeLessThan(300);
+      expect((await look(parent)).recentSubmissions).toEqual([]);
+      const { id } = await db.friendship.findFirstOrThrow({ where: { requesterId: parent.id } });
+      expect((await call(kid, reply, { params: { id }, body: { action: "ACCEPT" } })).status).toBe(200);
+      expect((await look(parent)).recentSubmissions.map((s: { id: string }) => s.id)).toEqual([outside.id]);
     });
 
     it("keeps the team of a link until the player may enter it", async () => {

@@ -11,13 +11,14 @@ import { notificationHref } from "@/lib/notification-links";
 import PushToggle from "@/components/PushToggle";
 import { toast } from "sonner";
 import {
-  Bell, Check, CheckCheck, CircleCheck, CircleX, Heart, Lightbulb, ListChecks, Megaphone, MessageCircle, School, Skull, Sparkles, Swords, Tent, Trash2, TreePine, Trophy, Users, Vote, X, Zap,
+  Bell, Check, CheckCheck, CircleCheck, CircleX, Heart, House, Lightbulb, ListChecks, Megaphone, MessageCircle, School, Skull, Sparkles, Swords, Tent, Trash2, TreePine, Trophy, Users, Vote, X, Zap,
   type LucideIcon,
 } from "lucide-react";
 
 const LOOK: [RegExp, LucideIcon, string][] = [
   [/^event_/, TreePine, "text-neon-green"],
   [/^class_/, School, "text-neon-gold"],
+  [/^family_/, House, "text-neon-gold"],
   [/^contest_/, Swords, "text-neon-gold"],
   [/^city_/, Lightbulb, "text-neon-gold"],
   [/^pair_/, Heart, "text-neon-pink"],

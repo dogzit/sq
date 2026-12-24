@@ -6,6 +6,7 @@ import { PILLARS, PILLAR_INFO, type Pillar } from "@/lib/pillars";
 import { describeDay, getDayContext, type DayContext } from "@/lib/quest-context";
 import { MOODS, QUEST_THEMES, type Mood, type QuestTheme } from "@/lib/plans";
 import { CLASS_QUESTS } from "@/lib/class-quests";
+import { FAMILY_QUESTS } from "@/lib/family-quests";
 import { pickFromPool, QUEST_POOL } from "@/lib/quest-pool";
 import { isFreeDay } from "@/lib/school-days";
 
@@ -42,6 +43,8 @@ export interface QuestBrief {
   hard?: boolean;
   /** A school class: no AI, nothing that needs the whole group, and on school days mostly things for a break */
   classroom?: boolean;
+  /** A parent and a child: no AI, nothing that needs a group, and at most an hour on a school day */
+  family?: boolean;
   ctx?: DayContext;
 }
 
@@ -243,8 +246,11 @@ export async function generateQuests(count: number, brief: QuestBrief, { ai = tr
   const recent = brief.recentTitles ?? [];
   const prompt = buildRequest(count, brief, ctx);
 
-  let good: RawQuest[] = brief.classroom && !isFreeDay() ? pickFromPool(Math.ceil(count * 0.6), { from: CLASS_QUESTS, avoid: recent, hard: brief.hard }) : [];
-  const writers = !ai || brief.classroom ? [] : [
+  const maxMinutes = brief.classroom ? 45 : brief.family && !isFreeDay() ? 60 : brief.maxMinutes;
+  const day = { harsh: ctx.harsh, season: ctx.season, maxMinutes, hard: brief.hard };
+  const own = brief.family ? FAMILY_QUESTS : brief.classroom && !isFreeDay() ? CLASS_QUESTS : null;
+  let good: RawQuest[] = own ? pickFromPool(Math.ceil(count * 0.6), { ...day, from: own, avoid: recent }) : [];
+  const writers = !ai || own || brief.classroom ? [] : [
     process.env.ANTHROPIC_API_KEY ? askClaude : null,
     process.env.GEMINI_API_KEY ? askGemini : null,
   ].filter((w) => w !== null);
@@ -266,13 +272,10 @@ export async function generateQuests(count: number, brief: QuestBrief, { ai = tr
     const missing = count - good.length;
     good = good.concat(
       pickFromPool(missing, {
-        harsh: ctx.harsh,
-        season: ctx.season,
+        ...day,
         avoid: [...recent, ...good.map((q) => q.title)],
         pillars: brief.pillars ?? (brief.mood ? [...MOODS[brief.mood].pillars] : open.length >= missing ? open : undefined),
-        solo: brief.members <= 1 || brief.classroom,
-        maxMinutes: brief.classroom ? 45 : brief.maxMinutes,
-        hard: brief.hard,
+        solo: brief.members <= 1 || brief.classroom || brief.family,
       }),
     );
   }

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { askConfirm } from "@/components/Confirm";
 import QrCode from "@/components/QrCode";
 import Sheet from "@/components/Sheet";
+import type { TeamKind } from "@/lib/classroom-rules";
 import { ApiError, fetchJson } from "@/lib/swr";
 
 const post = (url: string, body?: object) =>
@@ -27,7 +28,7 @@ interface Team {
   id: string;
   name: string;
   code: string;
-  kind: "TEAM" | "CLASSROOM";
+  kind: TeamKind;
 }
 
 /** The phone's own share sheet, or the clipboard where there is none. */
@@ -36,6 +37,12 @@ export async function shareTeam(team: Team) {
   if (!navigator.share) return copyText(url, "Холбоос хуулагдлаа!");
   await navigator.share({ text: `SideQuest дээр "${team.name}" ${team.kind === "CLASSROOM" ? "ангид" : "багт"} нэгдээрэй`, url }).catch(() => {});
 }
+
+const SHEET: Record<TeamKind, { title: string; scan: string }> = {
+  TEAM: { title: "Багтаа урих", scan: "Найз чинь утасныхаа камераар уншуулаад шууд нэгдэнэ." },
+  FAMILY: { title: "Гэр бүлийнхнээ урих", scan: "Ээж, аав, ах, эгч, дүү чинь утасныхаа камераар уншуулаад бүртгүүлнэ." },
+  CLASSROOM: { title: "Ангидаа урих", scan: "Сурагч утасныхаа камераар уншуулаад бүртгүүлнэ." },
+};
 
 /** Every way to bring somebody into a team: a QR code to scan, a link to send, or a name. */
 export default function InviteSheet({ open, onClose, team, canManage, onChange }: {
@@ -86,11 +93,11 @@ export default function InviteSheet({ open, onClose, team, canManage, onChange }
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={inClass ? "Ангидаа урих" : "Багтаа урих"}>
+    <Sheet open={open} onClose={onClose} title={SHEET[team.kind].title}>
       {open && (
         <div className="flex flex-col items-center">
           <QrCode text={joinLink(team.code)} label={`${team.name} ${inClass ? "ангид" : "багт"} нэгдэх QR код`} className="w-52 rounded-2xl" />
-          <p className="mt-3 text-center text-[15px] leading-snug text-muted-foreground">{inClass ? "Сурагч утасныхаа камераар уншуулаад бүртгүүлнэ." : "Найз чинь утасныхаа камераар уншуулаад шууд нэгдэнэ."}</p>
+          <p className="mt-3 text-center text-[15px] leading-snug text-muted-foreground">{SHEET[team.kind].scan}</p>
           <p className="mt-2 font-mono text-2xl font-bold tracking-[0.18em]">{team.code}</p>
         </div>
       )}

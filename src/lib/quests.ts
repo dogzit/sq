@@ -102,5 +102,6 @@ export async function lobbyBrief(lobbyId: string): Promise<QuestBrief> {
     recentTitles: recent.map((q) => q.title),
     theme: lobby && isActive(lobby.passUntil) && isQuestTheme(lobby.questTheme) ? lobby.questTheme : undefined,
     classroom: lobby?.kind === "CLASSROOM",
+    family: lobby?.kind === "FAMILY",
   };
 }

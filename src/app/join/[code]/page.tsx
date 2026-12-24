@@ -24,7 +24,7 @@ const findTeam = cache(async (code: string) => {
 export async function generateMetadata({ params }: Props, parent: ResolvingMetadata): Promise<Metadata> {
   const team = await findTeam((await params).code);
   const title = team ? `«${team.name}» ${team.kind === "CLASSROOM" ? "ангид" : "багт"} нэгдээрэй` : "Багт нэгдэх";
-  const description = "Өдөр бүр бодит даалгавар хийж, найзуудтайгаа хамт боссыг унагана.";
+  const description = team?.kind === "FAMILY" ? "Өдөр бүр гэр бүлээрээ хамт хийх жижиг даалгавар ирнэ." : "Өдөр бүр бодит даалгавар хийж, найзуудтайгаа хамт боссыг унагана.";
   // An own openGraph replaces everything of the layout, the picture too
   const { siteName, locale, images } = (await parent).openGraph ?? {};
   return { title, description, robots: { index: false }, openGraph: { title, description, type: "website", siteName, locale, images } };
@@ -47,11 +47,14 @@ export default async function JoinPage({ params }: Props) {
   const upper = code.toUpperCase();
   const full = team._count.members >= team.maxMembers;
   const inClass = team.kind === "CLASSROOM";
+  const family = team.kind === "FAMILY";
   const tooOld = inClass && !!user && (ageFromBirthDate(user.birthDate) ?? 0) > OLDEST_BY_CODE;
   return (
     <AuthScreen
-      title={`«${team.name}» чамайг дуудаж байна`}
-      lead={inClass
+      title={`«${team.name}» ${family ? "таныг" : "чамайг"} дуудаж байна`}
+      lead={family
+        ? `${team._count.members} хүнтэй гэр бүлийн баг. Өдөр бүр гэртээ хамт хийх жижиг даалгавар ирнэ, хамтдаа боссыг унагана.`
+        : inClass
         ? `${team.school}, ${team._count.members} хүнтэй анги.${team.approvedAt ? " Админ шалгасан." : ""} Өдөр бүр бодит даалгавар хийж, ангиараа боссыг унагана.`
         : `${team._count.members} хүнтэй баг. Өдөр бүр бодит даалгавар хийж, хамтдаа боссыг унагана.`}
       footer={!user && !full && !tooOld && (
@@ -65,6 +68,11 @@ export default async function JoinPage({ params }: Props) {
       {inClass && !full && !tooOld && (
         <p className="mb-5 text-[15px] leading-relaxed text-[#C9C4DC]">
           Энд илгээсэн зургийг чинь ангийнхан, багш хоёр харна. Багш зохисгүй зургийг устгаж чадна. Ангид чат, байршил байхгүй. Чиний нэр ангиудын чансаанд гарахгүй.
+        </p>
+      )}
+      {family && !full && (
+        <p className="mb-5 text-[15px] leading-relaxed text-[#C9C4DC]">
+          Энд илгээсэн зургийг зөвхөн гэр бүлийнхэн чинь харна. Гишүүд бие биеийнхээ өөр багийн зураг, чат, байршлыг харахгүй.
         </p>
       )}
       {tooOld ? (

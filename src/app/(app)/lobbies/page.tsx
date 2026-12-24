@@ -3,11 +3,11 @@
 import { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronRight, KeyRound, Plus, School, Zap } from "lucide-react";
+import { ChevronRight, House, KeyRound, Plus, School, Zap } from "lucide-react";
 import Boss from "@/components/boss/Boss";
 import CityScene from "@/components/boss/CityScene";
 import { field } from "@/components/classroom/ClassFields";
-import CreateGroup from "@/components/classroom/CreateGroup";
+import CreateGroup, { isKind } from "@/components/classroom/CreateGroup";
 import TopBar from "@/components/TopBar";
 import { SkeletonList } from "@/components/Skeleton";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
@@ -17,7 +17,7 @@ import { toast } from "sonner";
 
 function Lobbies() {
   const router = useRouter();
-  // The page for teachers leads here with ?new=class
+  // The page for teachers leads here with ?new=class, the help with ?new=family
   const wanted = useSearchParams().get("new");
   const { lobbies, isLoading, mutate } = useLobbies();
   const [form, setForm] = useState<"create" | "join" | null>(wanted ? "create" : null);
@@ -100,6 +100,11 @@ function Lobbies() {
                     <School size={16} className="flex-shrink-0 text-neon-gold" aria-hidden="true" /> <span className="truncate">{lobby.school}</span>
                   </p>
                 )}
+                {lobby.kind === "FAMILY" && (
+                  <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <House size={16} className="flex-shrink-0 text-neon-gold" aria-hidden="true" /> Гэр бүл
+                  </p>
+                )}
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex gap-2.5">
                     {lobby.members.slice(0, lobby.members.length > 5 ? 4 : 5).map((m: any, i: number) => (
@@ -151,11 +156,11 @@ function Lobbies() {
           </button>
         </div>
 
-        {form === "create" && <CreateGroup first={wanted === "class" ? "class" : "friends"} />}
+        {form === "create" && <CreateGroup first={isKind(wanted) ? wanted : "friends"} />}
 
         {form === "join" && (
           <form onSubmit={(e) => { e.preventDefault(); joinLobby(); }} className="mt-4 space-y-3">
-            <label className="block text-sm font-semibold" htmlFor="lobby-code">Найз, багшаасаа авсан 6 тэмдэгт</label>
+            <label className="block text-sm font-semibold" htmlFor="lobby-code">Багийнхнаасаа авсан 6 тэмдэгт</label>
             <input
               id="lobby-code"
               autoFocus

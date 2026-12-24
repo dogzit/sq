@@ -18,7 +18,7 @@ import Sheet from "@/components/Sheet";
 import TitleTag from "@/components/TitleTag";
 import UserAvatar from "@/components/UserAvatar";
 import { CLASS_INFO, CLASS_KEYS, type CharacterClassKey } from "@/lib/character-class";
-import { LEADER_NAMES } from "@/lib/classroom-rules";
+import { LEADER_NAMES, type TeamKind } from "@/lib/classroom-rules";
 import { ApiError, fetchJson, useBoss, useLobbies, useUser } from "@/lib/swr";
 import { timeWords } from "@/lib/time-words";
 
@@ -29,7 +29,7 @@ interface LobbyDetail {
   name: string;
   /** Null for the students of a class: only its teacher hands it out */
   code: string | null;
-  kind: "TEAM" | "CLASSROOM";
+  kind: TeamKind;
   school: string | null;
   approvedAt: string | null;
   classroom: { asked: boolean; onTheirWay: number | null } | null;

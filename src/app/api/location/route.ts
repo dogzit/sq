@@ -96,7 +96,7 @@ export async function GET(request: Request) {
     select: { lobby: { select: { kind: true } } },
   });
   if (!member) return NextResponse.json({ error: "Гишүүн биш байна" }, { status: 403 });
-  if (member.lobby.kind === "CLASSROOM") return NextResponse.json({ error: NO_MAP }, { status: 403 });
+  if (member.lobby.kind !== "TEAM") return NextResponse.json({ error: NO_MAP }, { status: 403 });
 
   // ── FOG OF WAR CHECK ──
   // Current user must have visibleUntil > now() to see others

@@ -55,6 +55,7 @@ export const classroomSchema = z.object({
 export const lobbyCreateSchema = z.object({
   name: z.string().trim().min(1, "Нэр бичнэ үү").max(50),
   classroom: classroomSchema.optional(),
+  family: z.boolean().optional(),
 });
 
 export const lobbyJoinSchema = z.object({

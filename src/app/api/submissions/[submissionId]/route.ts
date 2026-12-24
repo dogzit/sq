@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { teaches } from "@/lib/classroom";
 import { keepAlive } from "@/lib/keep-alive";
 import { createNotification } from "@/lib/notifications";
-import { PAIR_VOTE_WINDOW_MS, VOTE_WINDOW_MS, deleteSubmission, lockSubmission } from "@/lib/submissions";
+import { deleteSubmission, lockSubmission, voteEnd } from "@/lib/submissions";
 import { areFreshUploads, deleteMedia, listSubmissionMedia, mediaOf } from "@/lib/user-media";
 
 const MAX_EXTRA = 9;
@@ -110,7 +110,7 @@ export async function PATCH(
               ...data,
               approveCount: 0,
               rejectCount: 0,
-              vetoDeadline: new Date(Date.now() + (locked.quest.pairId ? PAIR_VOTE_WINDOW_MS : VOTE_WINDOW_MS)),
+              vetoDeadline: voteEnd(locked.quest),
               revision: { increment: 1 },
             }
           : data,

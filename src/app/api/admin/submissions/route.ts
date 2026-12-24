@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/admin";
 import {
-  VOTE_WINDOW_MS,
+  voteEnd,
   announceVerdict,
   applyVerdict,
   deleteSubmission,
@@ -66,7 +66,7 @@ export async function PUT(req: NextRequest) {
     const sub = await lockSubmission(tx, id);
     if (!sub) return null;
     return applyVerdict(tx, sub, vetoStatus, {
-      vetoDeadline: vetoStatus === "PENDING" ? new Date(Date.now() + VOTE_WINDOW_MS) : null,
+      vetoDeadline: vetoStatus === "PENDING" ? voteEnd(sub.quest) : null,
     });
   });
   if (!outcome) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });

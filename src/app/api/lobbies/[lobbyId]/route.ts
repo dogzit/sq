@@ -42,7 +42,7 @@ export async function GET(
   const members = lobby.members.map(({ user: u, ...m }) => {
     const { isSafeMode, safeModeExpires, birthDate, ...rest } = u;
     // Only the owner names a second leader, and in a class only a grown-up can be one
-    const mayLead = member.role === "OWNER" && m.role !== "OWNER" && (lobby.kind === "TEAM" || !isMinor(birthDate));
+    const mayLead = member.role === "OWNER" && m.role !== "OWNER" && (lobby.kind !== "CLASSROOM" || !isMinor(birthDate));
     return { ...m, mayLead, user: { ...rest, isCamping: isCamping({ isSafeMode, safeModeExpires }) } };
   });
 

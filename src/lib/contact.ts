@@ -1,4 +1,3 @@
-import { areConnected } from "@/lib/access";
 import { prisma } from "@/lib/db";
 import { ADULT_AGE } from "@/lib/legal";
 import { mongoliaDateKey } from "@/lib/mongolia-time";
@@ -38,10 +37,10 @@ type Person = { id: string; birthDate: Date | null };
 
 /** May this person send a friend request or an invitation to the other one? */
 export async function canReach(me: Person & { isAdmin: boolean }, other: Person): Promise<boolean> {
-  return me.isAdmin || mayMeet(me.birthDate, other.birthDate) || areConnected(me.id, other.id);
+  return me.isAdmin || mayMeet(me.birthDate, other.birthDate) || (await circleOf(me.id)).includes(other.id);
 }
 
-/** Ids of friends and team mates. Being in one class is not enough, see `classroom-rules.ts`. */
+/** Ids of friends, team mates and family. Being in one class is not enough, see `classroom-rules.ts`. */
 export async function circleOf(userId: string): Promise<string[]> {
   const [friends, mates] = await Promise.all([
     prisma.friendship.findMany({
@@ -49,7 +48,7 @@ export async function circleOf(userId: string): Promise<string[]> {
       select: { requesterId: true, addresseeId: true },
     }),
     prisma.lobbyMember.findMany({
-      where: { userId: { not: userId }, lobby: { kind: "TEAM", members: { some: { userId } } } },
+      where: { userId: { not: userId }, lobby: { kind: { not: "CLASSROOM" }, members: { some: { userId } } } },
       select: { userId: true },
     }),
   ]);

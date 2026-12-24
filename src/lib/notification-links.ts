@@ -34,6 +34,7 @@ export function notificationHref(
     case "chat_reply":
     case "lobby_message":
     case "lobby_owner":
+    case "family_opened":
     case "class_approved":
     case "class_rejected":
     case "boss_defeated":

@@ -8,7 +8,7 @@ import { isActive } from "@/lib/plus";
 import { mongoliaWeekKey, weekBounds } from "@/lib/mongolia-time";
 
 /** In a class many only look on at first, so everybody has to do half as much as in a team of friends */
-const HP_PER_MEMBER = { TEAM: 300, CLASSROOM: 150 };
+const HP_PER_MEMBER = { TEAM: 300, FAMILY: 300, CLASSROOM: 150 };
 const MIN_HP = 600;
 export const BOSS_REWARD = { xp: 60, coins: 60 };
 

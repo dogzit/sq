@@ -3,6 +3,7 @@ import { generateQuests, keepGood, rewardFor, withCare } from "@/lib/ai-quest";
 import { bossMaxHp } from "@/lib/boss";
 import { bossOfWeek, BOSSES } from "@/lib/bosses";
 import { CLASS_QUESTS } from "@/lib/class-quests";
+import { FAMILY_QUESTS } from "@/lib/family-quests";
 import { MIN_GROUP, weeksToShow, whoStayed } from "@/lib/impact";
 import { toCsv, weeklyRows } from "@/lib/impact-export";
 import { mongoliaWeekKey, weekBounds } from "@/lib/mongolia-time";
@@ -149,6 +150,35 @@ describe("quests that suit the day", () => {
       return quests.filter((q) => inSchool.has(q.title)).length;
     };
     expect([await count("2027-01-20"), await count("2027-01-23"), await count("2027-01-05")]).toEqual([3, 0, 0]);
+  });
+
+  it("gives a family things that two ages can do at home, longer ones on free days", async () => {
+    const plain = (t: string) => t.replace(/[^\p{L}\p{N} ]/gu, "").trim().toLowerCase();
+    const titles = [...QUEST_POOL, ...CLASS_QUESTS, ...FAMILY_QUESTS].map((q) => plain(q.title));
+    expect(titles.filter((t, i) => titles.indexOf(t) !== i)).toEqual([]);
+    for (const q of FAMILY_QUESTS) {
+      expect(q.description, q.title).toMatch(/зур[аг]|бичлэг/i);
+      expect(q.description, q.title).not.toMatch(/(^|[^\p{L}])(чи|чиний|чинь|найз\p{L}*|анги\p{L}*)([^\p{L}]|$)/iu); // it speaks to a parent and a child at once
+      expect(q.title.length > 32 || q.description.length > 180 || !!q.team || q.minutes < 5 || q.minutes > 180, q.title).toBe(false);
+    }
+    for (const p of PILLARS) expect(FAMILY_QUESTS.filter((q) => q.pillar === p && q.minutes <= 60).length, p).toBeGreaterThan(6);
+
+    vi.stubEnv("ANTHROPIC_API_KEY", "a key that must not be used");
+    const home = new Set(FAMILY_QUESTS.map((q) => q.title));
+    const morning = async (day: string, more: object = {}, n = 5) => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${day}T04:00:00Z`) });
+      const quests = await generateQuests(n, { members: 2, family: true, ctx: { season: "өвөл", harsh: true } as never, ...more });
+      vi.useRealTimers();
+      expect(new Set(quests.map((q) => q.title)).size).toBe(n);
+      return quests;
+    };
+    for (let i = 0; i < 20; i++) {
+      const school = await morning("2027-01-20");
+      expect(school.filter((q) => home.has(q.title))).toHaveLength(3);
+      expect(school.every((q) => q.minutes <= 60 && q.difficulty !== "LEGENDARY")).toBe(true);
+      expect((await morning("2027-01-23")).filter((q) => home.has(q.title))).toHaveLength(3);
+      expect(await morning("2027-01-20", { hard: true }, 1)).toMatchObject([{ difficulty: "HARD" }]);
+    }
   });
 
   it("reads today's daytime weather only", () => {

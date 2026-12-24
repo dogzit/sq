@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, ShieldCheck, Trash2, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Check, House, ShieldCheck, Trash2, X } from "lucide-react";
 import Sheet from "@/components/Sheet";
 import { CONTACT_EMAIL, CONTACT_PHONE, OPERATOR_NAME, RELATIONS } from "@/lib/legal";
 import { ApiError, fetchJson } from "@/lib/swr";
@@ -21,12 +22,13 @@ const FACTS = [
   "Мөнгө шаардахгүй. Дарамталсан хүнийг мэдэгдэх, блоклох товчтой.",
 ];
 
-const call = (body: object): Promise<Consent & { deleted?: boolean }> =>
+const call = (body: object): Promise<Consent & { deleted?: boolean; code?: string }> =>
   fetchJson("/api/consent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const reasonOf = (e: unknown) => (e instanceof ApiError ? e.message : "Сүлжээ алга. Дахин оролдоно уу");
 
 /** A parent or guardian answers for a child. The token comes after the # in the link. */
 export default function ParentAnswer() {
+  const router = useRouter();
   const [token, setToken] = useState("");
   const [consent, setConsent] = useState<Consent | null>(null);
   const [error, setError] = useState("");
@@ -73,6 +75,18 @@ export default function ParentAnswer() {
     }
   }
 
+  async function playTogether() {
+    setBusy(true);
+    setProblem("");
+    try {
+      const { code } = await call({ action: "family", token });
+      router.push(`/join/${code}`);
+    } catch (e) {
+      setProblem(reasonOf(e));
+      setBusy(false);
+    }
+  }
+
   const eraseButton = (
     <button onClick={() => setAsking(true)} disabled={busy} className="mt-3 flex min-h-12 items-center gap-2 font-semibold text-[#FF9BC4]">
       <Trash2 size={19} aria-hidden="true" /> Бүртгэл, мэдээллийг бүрмөсөн устгах
@@ -98,6 +112,13 @@ export default function ParentAnswer() {
             <Check size={52} strokeWidth={3} className="text-[#C8FF3D]" aria-hidden="true" />
             <h1 className="mt-4 font-display text-3xl font-extrabold leading-tight">Та зөвшөөрсөн байна</h1>
             <p className="mt-3 text-[17px] leading-relaxed text-[#C9C4DC]">{consent.child.displayName} одоо SIDEQUEST ашиглаж болно. Бодлоо өөрчилбөл энэ хуудас руу дахин ороод зөвшөөрлөө буцаагаарай.</p>
+            <div className="mt-8 rounded-3xl bg-[#161422] p-5">
+              <House size={32} className="text-[#FFC83D]" aria-hidden="true" />
+              <h2 className="mt-3 font-display text-2xl font-extrabold leading-tight">Хамт тоглох уу?</h2>
+              <p className="mt-2 leading-relaxed text-[#C9C4DC]">Гэр бүлийн багт өдөр бүр гэртээ хамт хийх жижиг зүйл ирнэ: утасгүй цай уух, шагай няслах, хамт хоол зохиох. Зургийг нь зөвхөн гэр бүлийнхэн чинь харна.</p>
+              <button onClick={playTogether} disabled={busy} className="btn-game mt-5 w-full !py-4 text-base">Гэр бүлийн багт орох</button>
+              <p className="mt-3 text-sm leading-relaxed text-[#A09AB8]">Танд өөрийн бүртгэл хэрэгтэй, нэг минут болно. Хүүхдийнхээ өөр багийн зураг, чат, байршил танд харагдахгүй.</p>
+            </div>
             {problem && <p className="mt-4 font-semibold text-[#FF9BC4]" role="alert">{problem}</p>}
             <button onClick={() => answer("refuse")} disabled={busy} className="btn-game-outline mt-8 w-full">Зөвшөөрлөө буцаах</button>
             <p className="mt-3 text-sm text-[#A09AB8]">Буцаахад хүүхдийн бүртгэл шууд хаагдана. Мэдээлэл нь үлдэнэ, дараа дахин зөвшөөрч болно.</p>

@@ -141,7 +141,7 @@ export async function removeMember(
     const done = { status: "removed" as const, newOwnerId: null, closed: false, name: lobby.name, classroom: lobby.kind === "CLASSROOM", sentHome: [] as string[] };
     if (target.role !== "OWNER") return done;
 
-    const heir = rest.find((m) => m.role === "ADMIN") ?? (lobby.kind === "TEAM" ? rest[0] : undefined);
+    const heir = rest.find((m) => m.role === "ADMIN") ?? (lobby.kind === "CLASSROOM" ? undefined : rest[0]);
     if (!heir) {
       await tx.lobbyMember.deleteMany({ where: { lobbyId } });
       await tx.lobby.update({ where: { id: lobbyId }, data: { isActive: false, checkNote: null } });

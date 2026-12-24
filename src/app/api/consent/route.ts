@@ -3,6 +3,7 @@ import { z } from "zod";
 import { deleteOwnAccount } from "@/lib/admin-delete";
 import { findConsent } from "@/lib/consent";
 import { prisma } from "@/lib/db";
+import { openFamily } from "@/lib/family";
 import { LEGAL_VERSION, RELATIONS } from "@/lib/legal";
 import { joinWaiting } from "@/lib/lobbies";
 import { createNotification } from "@/lib/notifications";
@@ -19,6 +20,7 @@ const schema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("refuse"), token: z.string() }),
   z.object({ action: z.literal("delete"), token: z.string() }),
+  z.object({ action: z.literal("family"), token: z.string() }),
 ]);
 
 /** The parent has no account. The private token from the email is what proves who they are. */
@@ -39,6 +41,10 @@ export async function POST(request: Request) {
     if (status === "PENDING") return NextResponse.json({ error: "Эхлээд зөвшөөрөх эсэхээ сонгоно уу" }, { status: 409 });
     if (!(await deleteOwnAccount(user.id))) return NextResponse.json({ error: "Энэ бүртгэлийг эндээс устгах боломжгүй" }, { status: 409 });
     return NextResponse.json({ deleted: true });
+  }
+  if (parsed.data.action === "family") {
+    if (status !== "GRANTED") return NextResponse.json({ error: "Эхлээд зөвшөөрнө үү" }, { status: 409 });
+    return NextResponse.json({ code: (await openFamily(user.id, consent.relation)).code });
   }
   if (parsed.data.action === "grant" && status !== "GRANTED") {
     const { name, relation } = parsed.data;

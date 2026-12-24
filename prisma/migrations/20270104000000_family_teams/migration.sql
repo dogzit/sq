@@ -1,0 +1,1 @@
+ALTER TYPE "LobbyKind" ADD VALUE 'FAMILY';

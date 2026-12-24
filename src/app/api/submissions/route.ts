@@ -9,13 +9,12 @@ import { isUniqueViolation } from "@/lib/db-errors";
 import { createNotification, notifyLobbyMembers } from "@/lib/notifications";
 import { keepAlive } from "@/lib/keep-alive";
 import {
-  PAIR_VOTE_WINDOW_MS,
-  VOTE_WINDOW_MS,
   announceVerdict,
   applyVerdict,
   canRetry,
   lockSubmission,
   resolveExpiredSubmissions,
+  voteEnd,
 } from "@/lib/submissions";
 import { areFreshUploads, deleteMedia, listSubmissionMedia, mediaOf } from "@/lib/user-media";
 
@@ -85,8 +84,8 @@ export async function POST(req: NextRequest) {
   } as const;
 
   /** Write the photo and open the vote. The second try replaces the first one, with its files and votes. */
-  async function openVote(windowMs: number) {
-    const fields = { ...data, vetoStatus: "PENDING" as const, vetoDeadline: new Date(Date.now() + windowMs) };
+  async function openVote() {
+    const fields = { ...data, vetoStatus: "PENDING" as const, vetoDeadline: voteEnd(quest!) };
     if (!existing) return prisma.questSubmission.create({ data: fields });
     const old = await listSubmissionMedia({ id: existing.id });
     const submission = await prisma.$transaction(async (tx) => {
@@ -107,7 +106,7 @@ export async function POST(req: NextRequest) {
 
   try {
     if (quest.lobbyId) {
-      const submission = await openVote(VOTE_WINDOW_MS);
+      const submission = await openVote();
       if (!submission) return sentAlready();
 
       notifyLobbyMembers({
@@ -124,7 +123,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (pair) {
-      const submission = await openVote(PAIR_VOTE_WINDOW_MS);
+      const submission = await openVote();
       if (!submission) return sentAlready();
       await touchToday(pair, sideOf(pair, user.id));
       createNotification({

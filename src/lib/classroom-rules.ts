@@ -21,11 +21,16 @@ export const OLDEST_BY_CODE = 19;
 export const JURY = 8;
 
 export const NO_CHAT = "Ангийн багт чат байхгүй";
-export const NO_MAP = "Ангийн баг газрын зураг дээр гарахгүй";
+export const NO_MAP = "Энэ баг газрын зураг дээр гарахгүй";
 export const TEACHER_ONLY = "Ангид үүнийг зөвхөн багш хийнэ";
 
 /** What people in a class call the one who leads it */
 export const LEADER_NAMES = {
   TEAM: { OWNER: "Ахлагч", ADMIN: "Туслах ахлагч" },
+  FAMILY: { OWNER: "Ахлагч", ADMIN: "Туслах ахлагч" },
   CLASSROOM: { OWNER: "Багш", ADMIN: "Туслах багш" },
 } as const;
+export type TeamKind = keyof typeof LEADER_NAMES;
+
+/** Name of a family team until somebody writes a better one. The rules of these teams are in `family.ts`. */
+export const FAMILY_NAME = "Манай гэр бүл";

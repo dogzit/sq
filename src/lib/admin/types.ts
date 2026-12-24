@@ -9,6 +9,7 @@ import type {
   MediaType,
   EffectType,
 } from "@/generated/prisma/client";
+import type { TeamKind } from "@/lib/classroom-rules";
 import type { Pillar } from "@/lib/pillars";
 
 export type AdminStats = {
@@ -127,7 +128,7 @@ export type AdminLobby = {
   name: string;
   code: string;
   isActive: boolean;
-  kind: "TEAM" | "CLASSROOM";
+  kind: TeamKind;
   school: string | null;
   approvedAt: string | null;
   passUntil: string | null;

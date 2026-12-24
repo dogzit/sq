@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const parsed = lobbyCreateSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
-  const { name, classroom } = parsed.data;
+  const { name, classroom, family } = parsed.data;
   if (classroom && isMinor(user.birthDate)) {
     return NextResponse.json({ error: "Ангийг багш нь үүсгэнэ. Багшдаа хэлээрэй" }, { status: 403 });
   }
@@ -58,6 +58,7 @@ export async function POST(request: Request) {
       name,
       code: await freshCode(),
       ownerId: user.id,
+      ...(family && { kind: "FAMILY" }),
       ...(classroom && { kind: "CLASSROOM", school: classroom.school, checkNote: classroom.note }),
       members: {
         create: { userId: user.id, role: "OWNER" },
