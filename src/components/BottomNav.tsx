@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import {
-  Brain, Camera, Dumbbell, Gamepad2, Home, Images, LifeBuoy, Map as MapIcon, Medal, Plus,
+  Brain, Camera, Dumbbell, Gamepad2, Heart, Home, Images, LifeBuoy, Map as MapIcon, Medal, Plus,
   Search, Shield, ShoppingBag, Tent, Trophy, User, Users, UsersRound, Zap, type LucideIcon,
 } from "lucide-react";
 import PillarIcon from "@/components/PillarIcon";
@@ -23,6 +23,7 @@ const TABS: { href: string; label: string; icon: LucideIcon }[] = [
 
 const PLACES: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/feed", label: "Найзууд", icon: UsersRound },
+  { href: "/pair", label: "Хос", icon: Heart },
   { href: "/leaderboard", label: "Чансаа", icon: Trophy },
   { href: "/achievements", label: "Медаль", icon: Medal },
   { href: "/shop", label: "Дэлгүүр", icon: ShoppingBag },
