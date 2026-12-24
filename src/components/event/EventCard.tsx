@@ -79,7 +79,7 @@ export default function EventCard() {
       </div>
       <div className="flex items-end pr-4">
         <Boss id={event.boss.id} className={`-mb-9 -ml-1 mt-1 w-auto flex-shrink-0 ${live && event.look.row === "boov" ? "h-[208px]" : "h-[172px]"}`} />
-        <div className="min-w-0 flex-1 pb-4 pt-1">
+        <div className={`min-w-0 flex-1 pb-4 pt-1 ${live ? "" : "self-center"}`}>
           <p className="text-[13px] font-medium leading-snug">{live ? nextStep(event, done) : event.boss.line}</p>
           {live ? <EventRow event={event} lit={done} className="mt-2" /> : null}
           <p className={`inline-flex items-center gap-1 text-[13px] font-bold ${live && event.look.row !== "boov" ? "" : "mt-2"}`} style={{ color: event.look.accent }}>

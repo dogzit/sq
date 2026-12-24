@@ -14,6 +14,12 @@ The public pages `/` and `/impact` explain the project in Mongolian and English.
 - **Personal quests** are written for your mood and free time. They pay no XP, and only you see the photo.
 - **The feed ends.** It shows one week of friends and then stops.
 - **Honest numbers.** Weekly survey averages are published only when at least five people answered.
+- **Events.** Now and then a week has its own boss, five quests, a frame and a title that never come back.
+- **A city with 1,000 dark windows.** Every approved quest of the pillar *kind* lights one, and all players share the city.
+- **Classes.** A teacher opens a class, an admin checks it, and classes can beat one boss together in a contest. A class has no chat and no map, and a contest shows only names of classes and schools.
+- **Family.** A parent who said yes can open a team with their child. It shows nothing of the child's other teams.
+- **Couples.** Two friends close in age share date ideas, a pet and one question a day. An adult and a minor cannot become a couple.
+- **Something to keep.** From five approved quests of a season on, a player can make a certificate that anybody can check with its QR code.
 - **Fair play.** XP and coins are never sold.
 - **Safe for teenagers.** Players are 13 or older. Under 18 a parent agrees by email first and can take it back. Everybody can report and block.
 
@@ -64,6 +70,15 @@ Add a migration under `prisma/migrations` and run `npx prisma migrate deploy`. D
 | `src/app/api` | route handlers |
 | `src/lib/ai-quest.ts`, `quest-pool.ts` | who writes the quests, and the safety filter |
 | `src/lib/boss.ts`, `submissions.ts`, `economy.ts` | game rules: every reward goes through these |
+| `src/lib/events.ts`, `event-quests.ts` | the weeks with their own boss, quests and prizes |
+| `src/lib/quest-context.ts`, `towns.ts`, `weather.ts` | what day it is where somebody lives |
+| `src/lib/school-days.ts` | school breaks for the reminders: add the next school year every August |
+| `src/lib/classroom.ts`, `contest.ts` and their `-rules.ts` | classes and their contest |
+| `src/lib/family.ts`, `pair.ts`, `pair-content.ts` | the family team, and couples |
+| `src/lib/city.ts`, `invites.ts`, `certificate.ts` and their `-rules.ts` | the city, the bracelet for bringing a friend, the certificate |
+| `src/lib/story.ts`, `canvas.ts` | pictures to share. `SITE` in `canvas.ts` is the address printed on them |
+| `src/lib/google.ts`, `signup.ts` | sign-in with Google, hidden until its keys are set, and how an account is made |
+| `src/lib/reminders.ts`, `src/app/api/cron`, `vercel.json` | the daily jobs |
 | `src/lib/plus.ts`, `qpay.ts`, `plans.ts` | paid extras |
 | `src/lib/impact.ts`, `impact-export.ts` | public totals and the weekly CSV for admins |
 | `src/lib/legal.ts`, `legal-text.ts`, `consent.ts` | age rules, the terms and privacy texts, consent of a parent |

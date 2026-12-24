@@ -55,7 +55,7 @@ function Terms({ hasBirthDate, birthDate }: { hasBirthDate: boolean; birthDate: 
   }
 
   return (
-    <AuthScreen title="Үргэлжлүүлэхийн өмнө" lead="Бид дүрмээ бичгээр гаргалаа. Нэг удаа л асууна." footer={<SignOut />}>
+    <AuthScreen title="Үргэлжлүүлэхийн өмнө" lead="Бид дүрмээ шинэчиллээ. Уншаад зөвшөөрвөл үргэлжлүүлж болно." footer={<SignOut />}>
       <form onSubmit={submit} className="space-y-4">
         <ConsentFields value={form} onChange={setForm} askBirthDate={!hasBirthDate} />
         <button type="submit" disabled={busy} className="btn-game w-full !py-4 text-base">{busy ? "Түр хүлээ..." : "Үргэлжлүүлэх"}</button>
