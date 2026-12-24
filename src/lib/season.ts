@@ -1,9 +1,10 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { CERT_FROM } from "@/lib/certificate-rules";
 
 /**
  * What a new season throws away. Children come before their parents. Accounts, friends, pairs, blocks, reports and payments are not here.
  * The city of lights (CityStep) is not here either: it counts the good deeds of all seasons.
- * Things that were won in an event stay in the bag: nobody can get them again.
+ * Things that were won in an event stay in the bag: nobody can get them again. Certificates stay too: they hang on walls.
  */
 const CLEARED = [
   "submissionComment", "vetoVote", "albumPhoto", "album", "questSubmission", "quest",
@@ -74,6 +75,10 @@ export async function startNewSeason(db: PrismaClient): Promise<SeasonReport> {
           xp: 0, coins: 0, level: 1, streak: 0, lastStreakDate: null, lastPushupAt: null, pushupTotalReps: 0,
           equippedFrameValue: null, equippedTitle: null, isSafeMode: false, safeModeExpires: null,
         },
+      });
+      const done = await tx.seasonResult.findMany({ where: { season, quests: { gte: CERT_FROM }, user: { suspendedAt: null } }, select: { userId: true, quests: true } });
+      await tx.notification.createMany({
+        data: done.map((d) => ({ userId: d.userId, type: "season_end", title: `${season}-р улирал дууслаа`, body: `Чи ${d.quests} quest хийсэн. Нэртэй гэрчилгээ чинь бэлэн.` })),
       });
       return { season, players, quests, cleared };
     },

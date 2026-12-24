@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Play } from "lucide-react";
+import Link from "next/link";
+import { Play, ScrollText } from "lucide-react";
 import useSWR from "swr";
 import MediaThumb from "@/components/MediaThumb";
 import { splitLeadingEmoji } from "@/components/QuestCard";
 import Sheet from "@/components/Sheet";
+import { CERT_FROM } from "@/lib/certificate-rules";
 import { fitWidth } from "@/lib/media-url";
 import { fetchJson } from "@/lib/swr";
 
@@ -62,6 +64,11 @@ export default function PastSeasons() {
                 </div>
               ))}
             </dl>
+            {quests.length >= CERT_FROM && (
+              <Link href={`/certificate?season=${s.season}`} className="btn-game-outline mt-3 flex w-full items-center justify-center gap-2">
+                <ScrollText size={19} aria-hidden="true" /> Нэртэй гэрчилгээ авах
+              </Link>
+            )}
             {list.length > 0 && (
               <ul className="mt-3 grid grid-cols-3 gap-1.5 overflow-hidden rounded-2xl">
                 {list.map((q) => (

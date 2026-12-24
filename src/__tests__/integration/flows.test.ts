@@ -1813,6 +1813,54 @@ describe.skipIf(!url)("routes against Postgres", () => {
     });
   });
 
+  describe("certificates", () => {
+    const route = () => import("@/app/api/certificates/route");
+    const done = async (u: User, times: number) => {
+      for (let i = 0; i < times; i++) {
+        const quest = await makeQuest(null, { pillar: "KIND", minutes: 30 });
+        await db.questSubmission.create({ data: { questId: quest.id, userId: u.id, mediaUrl: shot(), mediaType: "IMAGE", vetoStatus: "APPROVED", approveCount: 1, vetoDeadline: new Date() } });
+      }
+    };
+
+    it("are made from five quests on, and keep their numbers for everybody who has the code", async () => {
+      const { GET: list, POST: make } = await route();
+      const { findCertificate } = await import("@/lib/certificate");
+      const { deleteOwnAccount } = await import("@/lib/admin-delete");
+      const [me, other] = [await makeUser(), await makeUser()];
+      await done(me, 4);
+      const empty = (await call(me, list)).data;
+      expect(empty).toEqual({ seasons: [], missing: 1, name: null });
+      const season = ((await db.seasonResult.aggregate({ _max: { season: true } }))._max.season ?? 0) + 1;
+      expect((await call(me, make, { body: { season, name: "Туяа" } })).status).toBe(409);
+
+      await done(me, 1);
+      expect((await call(me, list)).data).toMatchObject({ seasons: [{ season, running: true, made: null, facts: { quests: 5, minutes: 150, approvals: 5, pillars: { KIND: [5, 150] } } }], missing: 0 });
+      for (const name of ["<b>x</b>", "Т", "   ", undefined]) expect((await call(me, make, { body: { season, name } })).status).toBe(400);
+      expect((await call(other, make, { body: { season, name: "Туяа" } })).status).toBe(409);
+
+      const { certificate: first } = (await call(me, make, { body: { season, name: "  Болор-Эрдэнэ \n Мөнхбаяр " } })).data;
+      expect(first).toMatchObject({ name: "Болор-Эрдэнэ Мөнхбаяр", quests: 5 });
+      expect(first.code).toMatch(/^[A-Z2-9]{10}$/);
+      // The same words give the same paper, another name another one
+      expect((await call(me, make, { body: { season, name: "Болор-Эрдэнэ Мөнхбаяр" } })).data.certificate.code).toBe(first.code);
+      expect((await call(me, list)).data.seasons[0].made.code).toBe(first.code);
+      const { certificate: second } = (await call(me, make, { body: { season, name: "Bolor-Erdene" } })).data;
+      expect(second.code).not.toBe(first.code);
+
+      // One more quest: the paper on the wall stays as it is, and a new one can be made
+      await done(me, 1);
+      expect((await call(me, list)).data).toMatchObject({ seasons: [{ made: null, facts: { quests: 6 } }], name: "Bolor-Erdene" });
+      const checked = await findCertificate(first.code.toLowerCase());
+      expect(checked).toEqual(first);
+      expect(JSON.stringify(checked)).not.toContain(me.id);
+      expect(await findCertificate("AAAAAAAAAA")).toBeNull();
+      expect(await findCertificate("' OR 1=1")).toBeNull();
+
+      expect(await deleteOwnAccount(me.id)).toBe(true);
+      expect([await findCertificate(first.code), await findCertificate(second.code)]).toEqual([null, null]);
+    });
+  });
+
   describe("a new season", () => {
     it("starts from zero without teams, and keeps what people did", async () => {
       const { previewSeason, startNewSeason } = await import("@/lib/season");
@@ -1833,6 +1881,11 @@ describe.skipIf(!url)("routes against Postgres", () => {
         return (await db.userShopItem.create({ data: { userId: a.id, shopItemId: id } })).id;
       };
       const [won, bought] = [await buy(0), await buy(100)];
+      const busy = await makeUser();
+      for (let i = 0; i < 5; i++) {
+        const { id: questId } = await makeQuest(null, { pillar: "MOVE", minutes: 20 });
+        await db.questSubmission.create({ data: { questId, userId: busy.id, mediaUrl: shot(), mediaType: "IMAGE", vetoStatus: "APPROVED", vetoDeadline: new Date() } });
+      }
       const before = await getImpact();
       const { GET: city } = await import("@/app/api/city/route");
       const lights = (await call(a, city)).data;
@@ -1857,7 +1910,15 @@ describe.skipIf(!url)("routes against Postgres", () => {
       const mine = (await call(a, history)).data;
       expect(mine.seasons).toMatchObject([{ season: plan.season, xp: 900, coins: 77, level: 4, streak: 6, quests: 1 }]);
       expect(mine.quests).toMatchObject([{ title: "Ууланд гарах" }]);
+      // Who did enough for a certificate hears about it, and gets it for the season that ended
+      const told = (u: { id: string }) => db.notification.findMany({ where: { userId: u.id }, select: { type: true, body: true } });
+      expect(await told(busy)).toEqual([{ type: "season_end", body: "Чи 5 quest хийсэн. Нэртэй гэрчилгээ чинь бэлэн." }]);
+      expect(await told(a)).toEqual([]);
+      const { GET: papers, POST: make } = await import("@/app/api/certificates/route");
+      expect((await call(busy, papers)).data).toMatchObject({ seasons: [{ season: plan.season, running: false, facts: { quests: 5, minutes: 100 } }], missing: 5 });
+      const { certificate } = (await call(busy, make, { body: { season: plan.season, name: "Бат" } })).data;
       expect((await startNewSeason(db)).season).toBe(plan.season + 1);
+      expect(await db.certificate.count({ where: { code: certificate.code } })).toBe(1);
     });
   });
 

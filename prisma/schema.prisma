@@ -93,6 +93,7 @@ model User {
   blockedBy              Block[]             @relation("Blocked")
   seasonResults          SeasonResult[]
   pastQuests             PastQuest[]
+  certificates           Certificate[]
   pairsAsked             Pair[]              @relation("PairAsker")
   pairsAnswered          Pair[]              @relation("PairPartner")
   removedFrom            LobbyRemoval[]
@@ -996,6 +997,32 @@ model SeasonResult {
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, season])
+}
+
+/// A certificate that a player printed, with the numbers as they were on that day. Whoever holds the paper
+/// compares it with the page /certificate/<code>. A new season leaves these rows alone.
+model Certificate {
+  code      String   @id
+  userId    String
+  season    Int
+  /// Written by the player. Nobody checks it, and both the paper and the page say so.
+  name      String
+  quests    Int
+  /// Planned minutes of the quests added up
+  minutes   Int
+  days      Int
+  /// How often other players said yes to the photos
+  approvals Int
+  /// Quests and minutes by direction: {"KIND": [3, 60]}
+  pillars   Json
+  /// Some quests had no planned length and count as 20 minutes
+  rough     Boolean
+  firstAt   DateTime
+  lastAt    DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, season])
 }
 
 /// A submission of a season that has ended. Its quest, its team and its votes are gone from the game.

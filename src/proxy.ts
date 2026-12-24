@@ -10,6 +10,8 @@ const publicPaths = [
   "/forgot-password",
   // The link of a team, opened by people who have no account yet
   "/join/",
+  // The QR code of a certificate. The page that makes one is /certificate and needs a sign-in.
+  "/certificate/",
   "/help",
   // For teachers who want to bring their class
   "/class",

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Camera, ChevronRight, CircleHelp, Heart, History, Images, LogOut, Medal, PencilLine, Play, Sparkles, Tent, Trophy, Users } from "lucide-react";
+import { Camera, ChevronRight, CircleHelp, Heart, History, Images, LogOut, Medal, PencilLine, Play, ScrollText, Sparkles, Tent, Trophy, Users } from "lucide-react";
 import MediaThumb from "@/components/MediaThumb";
 import TopBar from "@/components/TopBar";
 import Sheet from "@/components/Sheet";
@@ -35,6 +35,7 @@ const LINKS = [
   { href: "/feed", label: "Найзуудын долоо хоног", icon: Users },
   { href: "/albums", label: "Дурсамжийн цомог", icon: Images },
   { href: "/history", label: "Quest-ийн түүх", icon: History },
+  { href: "/certificate", label: "Гэрчилгээ", icon: ScrollText },
   { href: "/safe-mode", label: "Амралтын горим", icon: Tent },
   { href: "/help", label: "Тусламж", icon: CircleHelp },
 ];
