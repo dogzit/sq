@@ -938,6 +938,78 @@ const FRAMES: Record<string, { back?: (id: string) => ReactNode; front: (id: str
       </>
     ),
   },
+  // Only for people who lit five windows, once the whole city is lit. A small planet with the houses of Ulaanbaatar.
+  "city-lights": {
+    back: (id) => (
+      <>
+        <defs>
+          <radialGradient id={id}>
+            <stop offset=".62" stopColor="#FFA63D" stopOpacity=".75" />
+            <stop offset="1" stopColor="#FFA63D" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <circle r="69" fill={`url(#${id})`} />
+        {range(24).map((i) => {
+          // The tower, the hill of Zaisan and the gers stand here
+          if ([0, 4, 5, 16, 17, 18].includes(i)) return null;
+          const floors = 2 + Math.floor(wob(i, 7) * 3);
+          const h = floors * 4 + 3;
+          return (
+            <g key={i} transform={place(47, i * 15, i * 15)}>
+              <path d={`M-5.900 3 V${-h} H5.900 V3Z`} fill={["#4B3BA0", "#33287A", "#6350C4"][i % 3]} {...ink} strokeWidth="1.5" />
+              {range(floors * 2).map((w) => (
+                <rect key={w} x={w % 2 ? 0.8 : -3.8} y={-h + 1.5 + Math.floor(w / 2) * 4} width="3" height="2.500" rx=".4" fill={wob(i * 9 + w, 2) > 0.8 ? "#C8FF3D" : wob(i * 9 + w, 4) > 0.5 ? "#FFE7AE" : "#FFC94F"} />
+              ))}
+            </g>
+          );
+        })}
+      </>
+    ),
+    front: () => (
+      <>
+        <circle r="46" fill="none" stroke={INK} strokeWidth="8" />
+        <circle r="46" fill="none" stroke="#3A3368" strokeWidth="5.2" />
+        <circle r="46" fill="none" stroke="#FFE08A" strokeWidth=".9" strokeDasharray="3 4.225" strokeLinecap="round" />
+        {/* The cars of the evening */}
+        <g className="frame-orbit frame-orbit-slow">
+          {[20, 98, 171, 262].map((deg, i) => (
+            <g key={deg} transform={place(47.6, deg, deg)}>
+              <rect x="-2.800" y="-1.300" width="5.600" height="2.600" rx="1.200" fill={["#3DD9FF", "#FF3D8B", "#fff", "#C8FF3D"][i]} stroke={INK} strokeWidth=".7" />
+              <circle cx="4" r="1.100" fill="#FFF6C2" />
+            </g>
+          ))}
+        </g>
+        {/* The TV tower */}
+        <g transform="translate(0 -48)">
+          <path d="M-5.500 3 L-1.600 -10 H1.600 L5.500 3 M-4.300 -1 H4.300 M-3 -5.500 H3" fill="none" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+          <path d="M-5.500 3 L-1.600 -10 H1.600 L5.500 3 M-4.300 -1 H4.300 M-3 -5.500 H3" fill="none" stroke="#C9B8FF" strokeWidth="1.500" strokeLinejoin="round" />
+          <path d="M-1 -10 H1 V-19 H-1Z" fill="#F1EFF9" {...ink} strokeWidth="1.2" />
+          <path d="M-4.800 -9.500 L-3.600 -6.800 H3.600 L4.800 -9.500 L3.600 -12.200 H-3.600Z" fill="#FF7AB2" {...ink} strokeWidth="1.2" />
+          <circle cy="-20" r="2.300" fill="#FF3D5E" {...ink} strokeWidth="1" />
+          <circle cy="-20" r="5" fill="#FF3D5E" opacity=".4" className="frame-twinkle-dot" />
+        </g>
+        {/* Zaisan */}
+        <g transform={place(47, 67, 67)}>
+          <path d="M-14 3 C-8 1 -6 -5 0 -5.500 C6 -5 8 1 14 3Z" fill="#2F7D5F" {...ink} strokeWidth="1.5" />
+          <path d="M-1.400 -5 V-16 L0 -18.500 L1.400 -16 V-5Z" fill="#F1EFF9" {...ink} strokeWidth="1.2" />
+          <ellipse cy="-9.500" rx="7" ry="2.600" fill="none" stroke={INK} strokeWidth="4" />
+          <ellipse cy="-9.500" rx="7" ry="2.600" fill="none" stroke="#FFC83D" strokeWidth="2" />
+        </g>
+        {/* Three gers with smoke */}
+        {[240, 255, 270].map((deg, i) => (
+          <g key={deg} transform={`${place(47, deg, deg)} scale(${i === 1 ? 1.08 : 0.86})`}>
+            <path d="M2.600 -9 q-2.400 -3 0 -5.500 t.6 -4" fill="none" stroke="#fff" strokeWidth="1.500" strokeLinecap="round" opacity=".75" />
+            <path d="M-7 3 V-3.600 C-5.600 -7 -3 -8.400 0 -9 C3 -8.400 5.600 -7 7 -3.600 V3Z" fill="#FFF3DC" {...ink} strokeWidth="1.6" />
+            <path d="M-7 -3.400 H7" stroke="#E08A3A" strokeWidth="1.500" />
+            <path d="M-1.900 3 V-2 H1.900 V3Z" fill="#F2602E" {...ink} strokeWidth="1" />
+          </g>
+        ))}
+        <Spark r={65} deg={-28} size={5} />
+        <Spark r={66} deg={13} size={4} fill="#FFE7AE" i={1} />
+        <Spark r={66} deg={142} size={4} i={2} />
+      </>
+    ),
+  },
   // Only for people who finished three quests of the New Year event
   "newyear-2027": {
     front: (id) => (

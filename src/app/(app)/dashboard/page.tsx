@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Check, ChevronRight, Coins, Dumbbell, Flame, Gift, Vote } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import BossStage from "@/components/boss/BossStage";
+import CityCard from "@/components/city/CityCard";
 import ContestCard from "@/components/contest/ContestCard";
 import CountUp from "@/components/CountUp";
 import EventCard from "@/components/event/EventCard";
@@ -254,6 +255,7 @@ export default function DashboardPage() {
 
         <CheckIn />
         <StreakRescue />
+        <CityCard />
 
         {waiting.length > 0 && (
           <section>

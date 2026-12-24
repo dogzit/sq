@@ -1014,3 +1014,10 @@ model PastQuest {
   @@index([userId, doneAt])
   @@index([status, doneAt])
 }
+
+/// A step of the common goal (city-rules.ts) that everybody has reached together. One row, so it is celebrated once.
+model CityStep {
+  /// How many windows were lit
+  at        Int      @id
+  reachedAt DateTime @default(now())
+}

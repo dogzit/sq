@@ -57,6 +57,9 @@ export function notificationHref(
     case "event_start":
     case "event_reward":
       return "/event";
+    case "city_step":
+    case "city_prize":
+      return "/city";
     case "contest_new":
     case "contest_start":
     case "contest_end":

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { eventBounds, type GameEvent } from "@/lib/events";
 import { keepAlive } from "@/lib/keep-alive";
 import { createNotification } from "@/lib/notifications";
+import { givePrize } from "@/lib/prizes";
 
 /**
  * Write the quests of an event: one set for each of these teams, or the set for everybody without a team.
@@ -85,14 +86,12 @@ export async function grantEventRewards(userId: string, event: GameEvent): Promi
   const earned = event.rewards.filter((r) => count >= r.need).map((r) => r.value);
   if (earned.length === 0 || (await prisma.userShopItem.count({ where: { userId, item: { value: { in: earned } } } })) >= earned.length) return;
 
-  const won = await prisma.$transaction(async (tx) => {
-    // Two approvals can come in the same second
-    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
-    const items = await tx.shopItem.findMany({ where: { value: { in: earned }, purchases: { none: { userId } } } });
-    await tx.userShopItem.createMany({ data: items.map((i) => ({ userId, shopItemId: i.id })) });
-    return items;
+  const given = await prisma.$transaction(async (tx) => {
+    const all = [];
+    for (const value of earned) all.push(await givePrize(tx, value, [userId]));
+    return all;
   });
-  for (const item of won) {
+  for (const { item } of given.filter((g) => g !== null).filter((g) => g.got.length > 0)) {
     keepAlive(
       createNotification({
         userId,

@@ -13,6 +13,7 @@ export default function Toasts() {
       offset={{ top: "calc(env(safe-area-inset-top) + 0.75rem)" }}
       mobileOffset={{ top: "calc(env(safe-area-inset-top) + 0.75rem)" }}
       toastOptions={{
+        actionButtonStyle: { height: "2.25rem", padding: "0 0.875rem", borderRadius: "0.75rem", background: "var(--volt)", color: "var(--ink)", fontSize: "0.875rem", fontWeight: 700 },
         style: {
           borderRadius: "1rem",
           padding: "0.875rem 1rem",

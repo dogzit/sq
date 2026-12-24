@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 
 /**
  * What a new season throws away. Children come before their parents. Accounts, friends, pairs, blocks, reports and payments are not here.
+ * The city of lights (CityStep) is not here either: it counts the good deeds of all seasons.
  * Things that were won in an event stay in the bag: nobody can get them again.
  */
 const CLEARED = [

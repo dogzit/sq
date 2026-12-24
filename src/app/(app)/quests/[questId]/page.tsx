@@ -292,7 +292,10 @@ export default function QuestDetailPage() {
       if (data.pending) {
         toast.success(quest?.pairId ? "Илгээлээ! Одоо хос чинь батална." : "Илгээлээ! Одоо найзууд чинь батална.");
       } else {
-        toast.success(quest?.forUserId ? "Хийчихлээ! Энэ мөч чинийх" : `Quest биелэгдлээ! +${data.submission.xpAwarded} XP`);
+        toast.success(
+          quest?.forUserId ? "Хийчихлээ! Энэ мөч чинийх" : `Quest биелэгдлээ! +${data.submission.xpAwarded} XP`,
+          quest?.pillar === "KIND" ? { description: "Гэрэлт хотод чиний цонх аслаа", action: { label: "Харах", onClick: () => router.push("/city") } } : undefined,
+        );
       }
       loadSubmissions();
     } catch (e) {
@@ -670,7 +673,7 @@ export default function QuestDetailPage() {
                       disabled={uploading}
                       className="btn-game flex-1 text-sm disabled:opacity-40"
                     >
-                      {uploading ? "Илгээж байна..." : quest.pairId ? "Хосдоо илгээх" : "Найзууддаа илгээх"}
+                      {uploading ? "Илгээж байна..." : quest.pairId ? "Хосдоо илгээх" : quest.inClass ? "Ангидаа илгээх" : quest.lobbyId ? "Найзууддаа илгээх" : "Илгээх"}
                     </button>
                     <button
                       onClick={clearPreview}

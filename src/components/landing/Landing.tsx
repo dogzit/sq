@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, School } from "lucide-react";
 import Boss, { type BossMood } from "@/components/boss/Boss";
 import CityScene from "@/components/boss/CityScene";
+import CityOfLights from "@/components/city/CityOfLights";
 import HpBar from "@/components/boss/HpBar";
 import PillarIcon from "@/components/PillarIcon";
 import { QuestFace } from "@/components/QuestDeck";
@@ -168,7 +169,7 @@ function HitDemo() {
   );
 }
 
-export default function Landing({ lang, stats }: { lang: Lang; stats: { quests: number; hours: number; doers: number } | null }) {
+export default function Landing({ lang, stats }: { lang: Lang; stats: { quests: number; hours: number; doers: number; kind: number } | null }) {
   const t = COPY[lang];
   const face = (q: (typeof HAND)[number]) => (lang === "en" && HAND_EN[q.title] ? { ...q, title: HAND_EN[q.title][0], description: HAND_EN[q.title][1] } : q);
 
@@ -248,6 +249,18 @@ export default function Landing({ lang, stats }: { lang: Lang; stats: { quests: 
           ))}
         </ul>
       </section>
+
+      {stats && (
+        <section className="pt-16">
+          <div className="mx-auto max-w-5xl px-5">
+            <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl">{t.cityTitle}</h2>
+            <p className="mt-4 max-w-xl text-[17px] leading-relaxed text-[#C9C4DC]">
+              {t.cityText} <strong className="text-[#FFD37A]">{t.cityNow(stats.kind)}</strong>
+            </p>
+          </div>
+          <CityOfLights total={stats.kind} label={`${t.cityTitle}. ${t.cityNow(stats.kind)}`} className="mx-auto mt-2 block w-full max-w-5xl sm:[mask-image:linear-gradient(90deg,transparent,#000_7%,#000_93%,transparent)]" />
+        </section>
+      )}
 
       {stats && stats.quests > 0 && (
         <section className="mx-auto max-w-5xl px-5 py-20">

@@ -85,7 +85,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
   const HOUR = 3_600_000;
   const fromNow = (ms: number) => new Date(Date.now() + ms);
 
-  beforeAll(() => {
+  beforeAll(async () => {
     // The suite writes and deletes rows, so it only ever runs on this machine
     if (!["localhost", "127.0.0.1"].includes(new URL(url!).hostname)) {
       throw new Error("TEST_DATABASE_URL must point to localhost");
@@ -96,6 +96,10 @@ describe.skipIf(!url)("routes against Postgres", () => {
     vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "ours");
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     vi.stubEnv("GEMINI_API_KEY", "");
+    // The city counts all good deeds there are, so those of an earlier run would light it
+    await db.questSubmission.deleteMany();
+    await db.pastQuest.deleteMany();
+    await db.cityStep.deleteMany();
   });
 
   beforeEach(() => jar.clear());
@@ -193,6 +197,15 @@ describe.skipIf(!url)("routes against Postgres", () => {
     const results = await Promise.all(running);
     return results.map((r) => r.status).sort();
   }
+
+  /** Things that the shop knows but does not sell. The seed writes them on the real database. */
+  const stock = async (values: string[]) => {
+    const { SHOP_ITEMS } = await import("@/lib/shop-catalog");
+    for (const { name, description, price, itemType, iconEmoji, rarity, value } of SHOP_ITEMS.filter((i) => values.includes(i.value))) {
+      await db.shopItem.upsert({ where: { name }, create: { name, description, price, itemType, iconEmoji, rarity, value }, update: { value, price } });
+    }
+  };
+  const bag = async (u: { id: string }) => (await db.userShopItem.findMany({ where: { userId: u.id }, include: { item: true } })).map((p) => p.item.value).sort();
 
   /** Link of a photo that nobody has sent yet. A photo can be used once. */
   const shot = (kind: "image" | "video" = "image") =>
@@ -932,7 +945,6 @@ describe.skipIf(!url)("routes against Postgres", () => {
       const last = "2027-02-28";
       const view = async (u: User, now: Date) => (await import("@/lib/contest")).contestFor(u.id, now);
       const morning = async (now: Date) => (await import("@/lib/contest")).contestMorning(now);
-      const bag = async (u: User) => (await db.userShopItem.findMany({ where: { userId: u.id }, include: { item: true } })).map((p) => p.item.value).sort();
 
       /** A checked class whose people have been there since the autumn */
       const oldClass = async (students: number, name: string, where = school) => {
@@ -949,10 +961,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
       const contest = (...ids: string[]) => db.contest.create({ data: { title: "Тулаан", first, last, classes: { connect: ids.map((id) => ({ id })) } } });
       const prizes = async () => {
         const { PRIZES } = await import("@/lib/contest-rules");
-        const { SHOP_ITEMS } = await import("@/lib/shop-catalog");
-        for (const { name, description, price, itemType, iconEmoji, rarity, value } of SHOP_ITEMS.filter((i) => Object.values<string>(PRIZES).includes(i.value))) {
-          await db.shopItem.upsert({ where: { name }, create: { name, description, price, itemType, iconEmoji, rarity, value }, update: { value, price } });
-        }
+        await stock(Object.values(PRIZES));
         return PRIZES;
       };
 
@@ -1378,19 +1387,14 @@ describe.skipIf(!url)("routes against Postgres", () => {
     const setUp = async () => {
       const { EVENTS } = await import("@/lib/events");
       const { mongoliaDateKey } = await import("@/lib/mongolia-time");
-      const { SHOP_ITEMS } = await import("@/lib/shop-catalog");
       party.event = { ...EVENTS[0], first: mongoliaDateKey(), last: mongoliaDateKey(fromNow(6 * 24 * HOUR)) };
-      for (const { value } of party.event.rewards) {
-        const { name, description, price, itemType, iconEmoji, rarity } = SHOP_ITEMS.find((i) => i.value === value)!;
-        await db.shopItem.upsert({ where: { name }, create: { name, description, price, itemType, iconEmoji, rarity, value }, update: { value, price } });
-      }
+      await stock(party.event.rewards.map((r) => r.value));
       return party.event;
     };
     afterEach(() => void (party.event = null));
     const board = async (u: User) => (await call(u, (await import("@/app/api/quests/route")).GET)).data.quests.filter((q: { eventId: string | null }) => q.eventId);
     const page = async (u: User) => (await call(u, (await import("@/app/api/event/route")).GET)).data;
     const send = async (u: User, questId: string) => call(u, (await import("@/app/api/submissions/route")).POST, { body: { questId, mediaUrl: shot() } });
-    const bag = async (u: User) => (await db.userShopItem.findMany({ where: { userId: u.id }, include: { item: true } })).map((p) => p.item.value).sort();
 
     it("brings every team its five quests once, and somebody in two teams sees five", async () => {
       const event = await setUp();
@@ -1501,6 +1505,115 @@ describe.skipIf(!url)("routes against Postgres", () => {
     });
   });
 
+  describe("the city of lights", () => {
+    const TITLE = "Гэрэл асаагч";
+    const FRAME = "city-lights";
+    beforeEach(async () => {
+      await db.cityStep.deleteMany();
+      await stock([TITLE, FRAME]);
+    });
+    afterEach(() => db.pastQuest.deleteMany({ where: { title: "city" } }));
+
+    const view = async (u: User) => (await call(u, (await import("@/app/api/city/route")).GET)).data as { total: number; people: number; mine: number[]; owned: Record<string, string> };
+    /** So many quests of an earlier season */
+    const deeds = (u: User, count: number, data: object = {}) =>
+      db.pastQuest.createMany({
+        data: Array.from({ length: count }, () => ({
+          id: `city${n++}`, season: 1, userId: u.id, title: "city", pillar: "KIND" as const, minutes: 10, status: "APPROVED" as const,
+          mediaType: "IMAGE" as const, mediaUrl: "x", approveCount: 1, rejectCount: 0, xpAwarded: 0, doneAt: fromNow(-300 * 24 * HOUR + n), ...data,
+        })),
+      });
+    /** A public quest needs no votes: it is approved with the photo */
+    const help = async (u: User, pillar = "KIND") => {
+      const quest = await makeQuest(null, { pillar });
+      expect((await call(u, (await import("@/app/api/submissions/route")).POST, { body: { questId: quest.id, mediaUrl: shot() } })).status).toBe(201);
+      return quest;
+    };
+    const news = (u: User, type: string) => db.notification.findMany({ where: { userId: u.id, type }, orderBy: { createdAt: "asc" } });
+
+    it("lights a window for every approved good deed of any season, and shows nobody else's", async () => {
+      const [a, b] = [await makeUser(), await makeUser()];
+      const { total: before } = await view(a);
+      await deeds(a, 1);
+      await deeds(b, 2);
+      await deeds(a, 1, { pillar: "MOVE" });
+      await deeds(a, 1, { status: "REJECTED" });
+      expect((await view(a)).total).toBe(before + 3);
+
+      const quest = await help(a);
+      await help(a, "MOVE");
+      const now = await view(a);
+      expect(now.total).toBe(before + 4);
+      // The newest deed is the newest window
+      expect(now.mine).toEqual([expect.any(Number), before + 3]);
+      expect((await view(b)).mine).toHaveLength(2);
+      expect(JSON.stringify(now)).not.toMatch(new RegExp([b.id, b.username, a.id].join("|")));
+
+      await vi.waitFor(async () => expect(await news(a, "submission_approved")).toHaveLength(2));
+      const [kind, move] = await news(a, "submission_approved");
+      expect(kind.body).toContain("Гэрэлт хотод чиний цонх аслаа");
+      expect(kind.metadata).toMatchObject({ window: true });
+      expect(move.body).not.toContain("цонх");
+
+      // A photo that an admin turns down later was no good deed
+      const { PUT } = await import("@/app/api/admin/submissions/route");
+      const sub = await db.questSubmission.findFirstOrThrow({ where: { questId: quest.id } });
+      expect((await call(await makeUser({ isAdmin: true }), PUT, { body: { id: sub.id, vetoStatus: "REJECTED" } })).status).toBe(200);
+      expect((await view(a)).total).toBe(before + 3);
+    });
+
+    it("celebrates a step once with everybody who lit a window, and whoever comes later still gets the title", async () => {
+      vi.stubEnv("VAPID_PUBLIC_KEY", "k");
+      vi.stubEnv("VAPID_PRIVATE_KEY", "k");
+      const [a, b, late, idle] = [await makeUser(), await makeUser(), await makeUser(), await makeUser()];
+      for (const u of [a, idle]) await db.pushSubscription.create({ data: { userId: u.id, endpoint: `https://push.test/${u.id}`, p256dh: "k", auth: "k" } });
+      await deeds(b, 1);
+      await deeds(a, 99 - (await view(a)).total);
+      phones.got = [];
+
+      await help(b);
+      await vi.waitFor(() => expect(phones.got.filter((p) => p.to === a.id && p.url === "/city")).toHaveLength(1));
+      expect(await db.cityStep.findMany({ select: { at: true } })).toEqual([{ at: 100 }]);
+      for (const u of [a, b]) {
+        expect(await bag(u)).toEqual([TITLE]);
+        expect(await news(u, "city_step")).toMatchObject([{ title: "💡 100 цонх аслаа!", body: "Гэр хороолол гэрэлтэж байна. «Гэрэл асаагч» цол чинийх боллоо. Одоо зүүгээрэй!" }]);
+      }
+      expect(phones.got.some((p) => p.to === idle.id)).toBe(false);
+      expect(await db.notification.count({ where: { userId: idle.id } })).toBe(0);
+      expect((await view(a)).owned).toEqual({ [TITLE]: expect.any(String) });
+
+      await help(late);
+      await help(a);
+      await vi.waitFor(async () => expect(await news(late, "city_prize")).toMatchObject([{ title: "💡 Гэрэл асаагч чинийх боллоо" }]));
+      expect(await bag(late)).toEqual([TITLE]);
+      expect([await news(a, "city_step"), await news(a, "city_prize"), await news(late, "city_step")].map((x) => x.length)).toEqual([1, 0, 0]);
+      vi.stubEnv("VAPID_PUBLIC_KEY", "");
+      vi.stubEnv("VAPID_PRIVATE_KEY", "");
+    });
+
+    it("gives the frame for five windows when the whole city is lit, once, also in one and the same second", async () => {
+      const { cityGrew } = await import("@/lib/city");
+      const [five, four, many] = [await makeUser(), await makeUser(), await makeUser()];
+      await deeds(five, 5);
+      await deeds(four, 4);
+      await deeds(many, 1000 - (await view(many)).total);
+
+      await Promise.all([five, four, many, five].map((u) => cityGrew(u.id)));
+      expect(await db.cityStep.count()).toBe(4);
+      for (const u of [five, many]) {
+        expect(await bag(u)).toEqual([FRAME, TITLE]);
+        const titles = (await news(u, "city_step")).map((x) => x.title);
+        expect(titles).toHaveLength(4);
+        expect(new Set(titles)).toEqual(new Set(["💡 100 цонх аслаа!", "💡 250 цонх аслаа!", "💡 500 цонх аслаа!", "🎆 Хот бүхэлдээ гэрэлтлээ!"]));
+      }
+      expect(await bag(four)).toEqual([TITLE]);
+
+      await help(four);
+      await vi.waitFor(async () => expect(await bag(four)).toEqual([FRAME, TITLE]));
+      expect((await view(four)).total).toBe(1001);
+    });
+  });
+
   describe("weekly cards and the photo wall", () => {
     const done = async (u: User, lobbyId: string | null, quest: object = {}, data: object = {}) => {
       const q = await makeQuest(lobbyId, quest);
@@ -1573,7 +1686,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
       const b = await makeUser({ xp: 5 });
       await befriend(a, b);
       const lobby = await makeLobby([a, b]);
-      const quest = await makeQuest(lobby.id, { title: "Ууланд гарах", pillar: "MOVE", minutes: 45 });
+      const quest = await makeQuest(lobby.id, { title: "Ууланд гарах", pillar: "KIND", minutes: 45 });
       const done = await db.questSubmission.create({
         data: { questId: quest.id, userId: a.id, mediaUrl: shot(), mediaType: "IMAGE", vetoStatus: "APPROVED", approveCount: 1, vetoDeadline: new Date(), xpAwarded: 100 },
       });
@@ -1585,6 +1698,9 @@ describe.skipIf(!url)("routes against Postgres", () => {
       };
       const [won, bought] = [await buy(0), await buy(100)];
       const before = await getImpact();
+      const { GET: city } = await import("@/app/api/city/route");
+      const lights = (await call(a, city)).data;
+      expect(lights.mine).toHaveLength(1);
       const plan = await previewSeason(db);
 
       const report = await startNewSeason(db);
@@ -1597,6 +1713,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
 
       // The public numbers do not fall because the game started again
       expect(await getImpact()).toEqual(before);
+      expect((await call(a, city)).data).toEqual(lights);
 
       const mine = (await call(a, history)).data;
       expect(mine.seasons).toMatchObject([{ season: plan.season, xp: 900, coins: 77, level: 4, streak: 6, quests: 1 }]);
@@ -2054,6 +2171,9 @@ describe.skipIf(!url)("routes against Postgres", () => {
       const first = await seen();
       expect(first).toHaveLength(PUBLIC_PER_DAY);
       for (const q of first) expect(q.xpReward).toBeLessThanOrEqual(125);
+      // Everybody can light a window of the city every day
+      expect(first.filter((q: { pillar: string }) => q.pillar === "KIND")).toHaveLength(1);
+      expect(new Set(first.map((q: { pillar: string }) => q.pillar)).size).toBe(PUBLIC_PER_DAY);
       expect(await seen()).toHaveLength(PUBLIC_PER_DAY);
       await db.rateLimit.deleteMany();
       expect(await fillPublicQuests()).toBe(0);

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { eventBounds } from "@/lib/events";
 import { keepAlive } from "@/lib/keep-alive";
 import { mongoliaDateKey, mongoliaWeekKey } from "@/lib/mongolia-time";
+import { givePrize } from "@/lib/prizes";
 import { sendPushToUsers } from "@/lib/push";
 import { resolveExpiredSubmissions } from "@/lib/submissions";
 
@@ -259,11 +260,7 @@ async function finish(contest: ContestDates & { id: string; title: string; class
     const { count } = await tx.contest.updateMany({ where: { id: contest.id, finishedAt: null }, data: { finishedAt: now, result: table as unknown as Prisma.InputJsonValue } });
     if (count === 0) return false;
     for (const kind of ["title", "frame"] as const) {
-      const ids = [...people].filter(([, p]) => p[kind]).map(([id]) => id);
-      const item = await tx.shopItem.findFirst({ where: { value: PRIZES[kind] }, select: { id: true, purchases: { where: { userId: { in: ids } }, select: { userId: true } } } });
-      if (!item) continue;
-      const have = new Set(item.purchases.map((p) => p.userId));
-      await tx.userShopItem.createMany({ data: ids.filter((id) => !have.has(id)).map((userId) => ({ userId, shopItemId: item.id })) });
+      await givePrize(tx, PRIZES[kind], [...people].filter(([, p]) => p[kind]).map(([id]) => id));
     }
     await tx.notification.createMany({ data: [...groups.values()].flatMap((g) => inApp("contest_end", g.ids, g.news, contest.id)) });
     return true;

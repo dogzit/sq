@@ -19,6 +19,8 @@ export interface Hit {
   coins: number;
   /** How many approvals this hit adds together */
   quests: number;
+  /** How many of them were good deeds, which light a window in the city of everybody */
+  windows: number;
 }
 
 const IMPACT = 0.85;
@@ -150,6 +152,12 @@ export default function HitOverlay({
                 {landed && <CountUp value={hit.coins} prefix="+" delay={0.7} />}
               </span>
             </div>
+            {hit.windows > 0 && (
+              <p className="mt-3.5 flex items-center justify-center gap-3 text-[15px] font-semibold leading-snug">
+                <span className="star h-[1.4rem] w-[1.05rem] flex-shrink-0 rounded-[3px] bg-[#FFD37A] shadow-[0_0_16px_5px_rgba(255,184,77,.55)]" aria-hidden="true" />
+                {hit.windows > 1 ? `Гэрэлт хотод чиний ${hit.windows} цонх аслаа` : "Гэрэлт хотод чиний цонх аслаа"}
+              </p>
+            )}
             <div className="mt-4 flex gap-3">
               {battle.canClaim && (
                 <Link href={`/lobbies/${battle.lobby.id}`} onClick={onClose} className="btn-game btn-gold flex-1">

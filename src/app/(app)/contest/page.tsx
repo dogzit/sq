@@ -1,23 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import confetti from "canvas-confetti";
 import { Clock, Crown, Swords } from "lucide-react";
-import { toast } from "sonner";
 import CityScene from "@/components/boss/CityScene";
 import HpBar from "@/components/boss/HpBar";
 import FourBosses from "@/components/contest/FourBosses";
-import TitleTag from "@/components/TitleTag";
+import PrizeTile from "@/components/PrizeTile";
 import TopBar from "@/components/TopBar";
-import UserAvatar from "@/components/UserAvatar";
 import type { ContestView } from "@/lib/contest";
-import { contestDays, healthOfFour, HIT, HITS_FOR_PRIZE, prizeItem, PRIZES, showScore, SMALL_CLASS } from "@/lib/contest-rules";
+import { contestDays, healthOfFour, HIT, HITS_FOR_PRIZE, PRIZES, showScore, SMALL_CLASS } from "@/lib/contest-rules";
 import { eventWhen } from "@/lib/events";
 import { buzz } from "@/lib/haptics";
 import { mongoliaDateKey } from "@/lib/mongolia-time";
-import { fetchJson, useContest, useUser } from "@/lib/swr";
+import { useContest } from "@/lib/swr";
 
 const WEEKDAYS = ["Да", "Мя", "Лх", "Пү", "Ба", "Бя", "Ня"];
 const H2 = "font-display text-xl font-bold leading-tight";
@@ -149,54 +147,14 @@ function Sides({ contest }: { contest: ContestView }) {
   );
 }
 
-function Prizes({ contest, onChange }: { contest: ContestView; onChange: () => void }) {
-  const { user, mutate: mutateUser } = useUser();
-  const [busy, setBusy] = useState(false);
-  const me = { displayName: user?.displayName ?? "?", avatarUrl: user?.avatarUrl ?? null };
-  const list = [
-    { kind: "title", how: `Дөрвөн босс унавал, ${HITS_FOR_PRIZE} өдөр цохисон хүн бүрд` },
-    { kind: "frame", how: `Түрүүлсэн ${contest.bySchool ? "сургуулийн" : "ангийн"} ${HITS_FOR_PRIZE} өдөр цохисон хүн бүрд` },
-  ] as const;
-
-  async function wear(kind: "frame" | "title", purchaseId: string | null) {
-    setBusy(true);
-    try {
-      await fetchJson(`/api/shop/equip-${kind}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ purchaseId }) });
-      await mutateUser();
-      onChange();
-      buzz([20, 40, 30]);
-      toast.success(purchaseId ? "Зүүлээ" : "Тайллаа");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Сүлжээний алдаа");
-    } finally {
-      setBusy(false);
-    }
-  }
-
+function Prizes({ contest, onChange }: { contest: ContestView; onChange: () => unknown }) {
+  const tile = (value: string, how: string) => <PrizeTile value={value} how={how} purchaseId={contest.owned[value]} onChange={onChange} />;
   return (
     <section>
       <h2 className={H2}>Шагнал</h2>
       <ul className="mt-3 grid grid-cols-2 gap-3">
-        {list.map(({ kind, how }) => {
-          const value = PRIZES[kind];
-          const item = prizeItem(kind);
-          const mine = contest.owned[value];
-          const worn = (kind === "frame" ? user?.equippedFrameValue : user?.equippedTitle) === value;
-          return (
-            <li key={kind} className="game-card flex flex-col items-center px-3 pb-4 pt-5 text-center">
-              <span className="flex h-[96px] items-center">
-                {kind === "frame" ? <UserAvatar user={me} size={72} linkToProfile={false} frameValue={value} /> : <TitleTag title={value} size="lg" />}
-              </span>
-              <span className="mt-2 text-[15px] font-bold leading-tight">{kind === "frame" ? `«${item.name}» хүрээ` : "Цол"}</span>
-              <span className="mt-1 text-[13px] leading-snug text-muted-foreground">{how}</span>
-              {mine && (
-                <button onClick={() => wear(kind, worn ? null : mine)} disabled={busy} className={`mt-3 min-h-11 w-full !px-3 ${worn ? "btn-game-outline" : "btn-game"}`}>
-                  {worn ? "Тайлах" : "Зүүх"}
-                </button>
-              )}
-            </li>
-          );
-        })}
+        {tile(PRIZES.title, `Дөрвөн босс унавал, ${HITS_FOR_PRIZE} өдөр цохисон хүн бүрд`)}
+        {tile(PRIZES.frame, `Түрүүлсэн ${contest.bySchool ? "сургуулийн" : "ангийн"} ${HITS_FOR_PRIZE} өдөр цохисон хүн бүрд`)}
       </ul>
       <p className="mt-3 text-center text-[13px] text-muted-foreground">Зөвхөн тэмцээнээр авна. Дэлгүүрт зарахгүй.</p>
     </section>

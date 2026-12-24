@@ -59,6 +59,7 @@ export default function RealtimeProvider() {
           damage: hits.reduce((s, n) => s + num(n.metadata!.damage), 0),
           xp: hits.reduce((s, n) => s + num(n.metadata!.xpAwarded), 0),
           coins: hits.reduce((s, n) => s + num(n.metadata!.coinsAwarded), 0),
+          windows: hits.filter((n) => n.metadata!.window).length,
         },
       });
     } catch {
@@ -93,6 +94,7 @@ export default function RealtimeProvider() {
       // Something for two happened: the open page shows it at once
       if (n.type.startsWith("pair_") || n.metadata?.questId) mutate("/api/pair");
       if (n.metadata?.eventId || n.metadata?.questId) mutate("/api/event");
+      if (n.metadata?.window || n.type.startsWith("city_")) mutate("/api/city");
       if (n.type === "submission_approved" && n.metadata?.lobbyId) celebrate([n]);
       else toast.message(n.title, { description: n.body });
     };

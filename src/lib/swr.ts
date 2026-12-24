@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import useSWR, { type SWRConfiguration } from "swr";
 import type { BossState } from "@/lib/boss";
+import type { CityView } from "@/lib/city";
 import type { ClassRank } from "@/lib/classroom";
 import { everyMinute } from "@/lib/clock";
 import type { ContestView } from "@/lib/contest";
@@ -131,6 +132,12 @@ export function useContest() {
   const inClass = (lobbies as { kind: string }[]).some((l) => l.kind === "CLASSROOM");
   const { data, error, isLoading, mutate } = useSWR<{ contest: ContestView | null }>(inClass ? "/api/contest" : null, fetcher, defaultConfig);
   return { contest: data?.contest ?? null, isLoading: waits || isLoading, isError: error, mutate };
+}
+
+/** The common goal of everybody who plays */
+export function useCity() {
+  const { data, error, isLoading, mutate } = useSWR<CityView>("/api/city", fetcher, defaultConfig);
+  return { city: data, isLoading, isError: error, mutate };
 }
 
 export function useSubmissions(questId?: string) {

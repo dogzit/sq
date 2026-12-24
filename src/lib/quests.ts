@@ -3,7 +3,8 @@ import { isQuestTheme } from "@/lib/plans";
 import { isActive } from "@/lib/plus";
 import { generateQuests, type AiQuest, type QuestBrief } from "@/lib/ai-quest";
 import { mongoliaEndOfDay, mongoliaStartOfDay } from "@/lib/mongolia-time";
-import type { DayContext } from "@/lib/quest-context";
+import { PILLARS } from "@/lib/pillars";
+import { getDayContext, type DayContext } from "@/lib/quest-context";
 import { rateLimit } from "@/lib/rate-limit";
 
 const RECENT_DAYS = 14;
@@ -50,20 +51,26 @@ export const PUBLIC = { lobbyId: null, forUserId: null, pairId: null, eventId: n
 
 /**
  * Three quests a day for everybody, so that somebody without a team has something to do as well.
+ * One of them is always a good deed: everybody can light a window of the city (city-rules.ts) every day.
  * No friend checks the photo, so they pay half. From the hand-written pool: no AI bill.
  */
 export async function fillPublicQuests(ctx?: DayContext): Promise<number> {
   const now = new Date();
   const recent = await prisma.quest.findMany({
     where: { ...PUBLIC, createdAt: { gte: new Date(now.getTime() - RECENT_DAYS * 24 * 60 * 60 * 1000) } },
-    select: { title: true, createdAt: true, isAiGenerated: true },
+    select: { title: true, createdAt: true, isAiGenerated: true, pillar: true },
   });
-  const today = recent.filter((q) => q.isAiGenerated && q.createdAt >= mongoliaStartOfDay(now)).length;
-  if (today >= PUBLIC_PER_DAY) return 0;
+  const today = recent.filter((q) => q.isAiGenerated && q.createdAt >= mongoliaStartOfDay(now));
+  if (today.length >= PUBLIC_PER_DAY) return 0;
   // Many people can open the page in the same second
   if (!(await rateLimit("public-quests", { maxRequests: 1, windowMs: 60_000 })).success) return 0;
 
-  const quests = await generateQuests(PUBLIC_PER_DAY - today, { members: 1, maxMinutes: 60, recentTitles: recent.map((q) => q.title), ctx }, { ai: false });
+  const brief = { members: 1, maxMinutes: 60, recentTitles: recent.map((q) => q.title), ctx: ctx ?? (await getDayContext()) };
+  const kind = today.some((q) => q.pillar === "KIND") ? 0 : 1;
+  const quests = [
+    ...(await generateQuests(kind, { ...brief, pillars: ["KIND"] }, { ai: false })),
+    ...(await generateQuests(PUBLIC_PER_DAY - today.length - kind, { ...brief, pillars: PILLARS.filter((p) => p !== "KIND") }, { ai: false })),
+  ];
   const { count } = await prisma.quest.createMany({
     data: quests.map((q) => ({
       ...questFields(q),

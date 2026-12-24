@@ -9,7 +9,7 @@ export type Rarity = "COMMON" | "RARE" | "EPIC" | "LEGENDARY";
 export interface CatalogItem {
   name: string;
   description: string;
-  /** 0 for the things that only an event (`rewards` in events.ts) or a contest (`PRIZES` in contest-rules.ts) gives. The shop does not sell them. */
+  /** 0 for the things that only an event (`rewards` in events.ts), a contest (`PRIZES` in contest-rules.ts) or the city (`CITY_STEPS` in city-rules.ts) gives. The shop does not sell them. */
   price: number;
   itemType: ItemType;
   /** TITLE: the worn text. AVATAR_FRAME: a key of FRAME_COLORS, for two people without the "-l" or "-r" at its end. XP items: the multiplier. Reroll: "1" or "hard". */
@@ -39,6 +39,7 @@ export const SHOP_ITEMS: CatalogItem[] = [
   title("Скролл ялагч", "⚡", "LEGENDARY", 3000, "Утас нь биш, өөрөө удирддаг"),
   title("Өвлийн баатар", "❄️", "LEGENDARY", 0, "2027 оны шинэ жилийн таван quest-ийг бүгдийг хийсэн"),
   title("Босс унагагч", "⚔️", "EPIC", 0, "Ангиудын тэмцээнд дөрвөн боссыг унагахад тусалсан"),
+  title("Гэрэл асаагч", "💡", "EPIC", 0, "Гэрэлт хотод сайн үйлээрээ цонх асаасан"),
 
   { name: "Сүүтэй цай", description: "Аягалаад уу. Бага зэрэг сэргээнэ", price: 120, itemType: "XP_BOOST", value: "1.15", iconEmoji: "🍵", rarity: "COMMON", durationHours: 12 },
   { name: "Бууз", description: "Арван бууз идсэн хүн шиг хүчтэй болно", price: 300, itemType: "XP_BOOST", value: "1.30", iconEmoji: "🥟", rarity: "RARE", durationHours: 24 },
@@ -81,6 +82,7 @@ export const SHOP_ITEMS: CatalogItem[] = [
   { name: "Солонго", description: "Борооны дараах солонго, хоёр үүлтэй", price: 3800, itemType: "AVATAR_FRAME", value: "rainbow-pulse", iconEmoji: "🌈", rarity: "LEGENDARY" },
   { name: "Шинэ жил 2027", description: "Гэрэлт гирлянд, цасан хүн, нэг бэлэг. Дахиж гарахгүй", price: 0, itemType: "AVATAR_FRAME", value: "newyear-2027", iconEmoji: "🎄", rarity: "LEGENDARY" },
   { name: "Аварга", description: "Алтан лавр, хөх хадаг, цом. Ангиудын тэмцээнд түрүүлсэн", price: 0, itemType: "AVATAR_FRAME", value: "champion", iconEmoji: "🏆", rarity: "LEGENDARY" },
+  { name: "Гэрэлт хот", description: "Чамайг тойрсон бяцхан хот. 1,000 цонхыг хамт асаасан", price: 0, itemType: "AVATAR_FRAME", value: "city-lights", iconEmoji: "🌃", rarity: "LEGENDARY" },
   { name: "Нарны аймаг", description: "Гараг бүр өөрийн замаар эргэнэ", price: 4500, itemType: "AVATAR_FRAME", value: "cosmic-rainbow", iconEmoji: "🪐", rarity: "LEGENDARY" },
 ];
 
@@ -118,6 +120,7 @@ export const FRAME_COLORS: Record<string, string> = {
   "hero-helm": "#FFC83D",
   "newyear-2027": "#2FBF71",
   "champion": "#FFC83D",
+  "city-lights": "#FFB84D",
   "pair-heart-l": "#FF3D8B",
   "pair-heart-r": "#FF6BA6",
   "pair-sky-l": "#FFC83D",

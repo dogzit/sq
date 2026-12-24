@@ -1,24 +1,20 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Check, ChevronRight, Clock, Hourglass, Lock, RotateCcw, Timer } from "lucide-react";
-import { toast } from "sonner";
 import Boss from "@/components/boss/Boss";
 import CityScene from "@/components/boss/CityScene";
 import Garland from "@/components/event/Garland";
 import PillarIcon from "@/components/PillarIcon";
+import PrizeTile from "@/components/PrizeTile";
 import { splitLeadingEmoji } from "@/components/QuestCard";
-import TitleTag from "@/components/TitleTag";
 import TopBar from "@/components/TopBar";
-import UserAvatar from "@/components/UserAvatar";
 import { everyMinute } from "@/lib/clock";
 import { eventWhen, type EventQuest } from "@/lib/events";
-import { buzz } from "@/lib/haptics";
 import { PILLAR_INFO } from "@/lib/pillars";
-import { SHOP_ITEMS } from "@/lib/shop-catalog";
-import { fetchJson, useEvent, useUser, type EventProgress } from "@/lib/swr";
+import { useEvent, type EventProgress } from "@/lib/swr";
 
 type Mine = EventProgress["quests"][number] | undefined;
 
@@ -59,8 +55,6 @@ function EventQuestCard({ quest, mine, live }: { quest: EventQuest; mine: Mine; 
 export default function EventPage() {
   const ready = useSyncExternalStore(everyMinute, () => true, () => false);
   const { event, live, progress, mutate } = useEvent();
-  const { user, mutate: mutateUser } = useUser();
-  const [busy, setBusy] = useState(false);
 
   if (!event) {
     return (
@@ -82,21 +76,6 @@ export default function EventPage() {
   }
 
   const done = progress?.done ?? 0;
-  const me = { displayName: user?.displayName ?? "?", avatarUrl: user?.avatarUrl ?? null };
-
-  async function wear(kind: "frame" | "title", purchaseId: string | null) {
-    setBusy(true);
-    try {
-      await fetchJson(`/api/shop/equip-${kind}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ purchaseId }) });
-      await Promise.all([mutateUser(), mutate()]);
-      buzz([20, 40, 30]);
-      toast.success(purchaseId ? "Зүүлээ" : "Тайллаа");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Сүлжээний алдаа");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <div className="relative">
@@ -136,27 +115,9 @@ export default function EventPage() {
           <p className="mt-0.5 text-sm text-muted-foreground">Quest батлагдах бүрд нэг гэрэл асна</p>
           <Garland lit={done} count={event.quests.length} gifts={event.rewards.map((r) => r.need)} className="mt-4" />
           <ul className="mt-3 grid grid-cols-2 gap-3">
-            {event.rewards.map((r) => {
-              const item = SHOP_ITEMS.find((i) => i.value === r.value);
-              if (!item) return null;
-              const frame = item.itemType === "AVATAR_FRAME";
-              const mine = progress?.owned[r.value];
-              const worn = (frame ? user?.equippedFrameValue : user?.equippedTitle) === r.value;
-              return (
-                <li key={r.value} className="game-card flex flex-col items-center px-3 pb-4 pt-5 text-center">
-                  <span className="flex h-[92px] items-center">
-                    {frame ? <UserAvatar user={me} size={76} linkToProfile={false} frameValue={r.value} /> : <TitleTag title={r.value} size="lg" />}
-                  </span>
-                  <span className="mt-2 text-[15px] font-bold leading-tight">{item.name}</span>
-                  <span className="mt-0.5 text-[13px] text-muted-foreground">{frame ? "Хүрээ" : "Цол"}, {r.need} quest</span>
-                  {mine && (
-                    <button onClick={() => wear(frame ? "frame" : "title", worn ? null : mine)} disabled={busy} className={`mt-3 min-h-11 w-full !px-3 ${worn ? "btn-game-outline" : "btn-game"}`}>
-                      {worn ? "Тайлах" : "Зүүх"}
-                    </button>
-                  )}
-                </li>
-              );
-            })}
+            {event.rewards.map((r) => (
+              <PrizeTile key={r.value} value={r.value} how={`${r.need} quest хийсэн хүнд`} purchaseId={progress?.owned[r.value]} onChange={mutate} />
+            ))}
           </ul>
           <p className="mt-3 text-center text-[13px] text-muted-foreground">Зөвхөн энэ event-ээр авна. Дахиж гарахгүй, зарахгүй.</p>
         </section>

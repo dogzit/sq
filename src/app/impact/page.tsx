@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { unstable_cache } from "next/cache";
 import { ArrowLeft } from "lucide-react";
+import CityOfLights from "@/components/city/CityOfLights";
 import { PillarBars, PulseLine, WeeklyColumns } from "@/components/landing/ImpactCharts";
+import { nextCityStep } from "@/lib/city-rules";
 import { getImpact, MIN_GROUP } from "@/lib/impact";
 import { readLang, type Lang } from "@/lib/landing-copy";
 
@@ -24,6 +26,9 @@ const TEXT = {
     weeklyNote: "Эхнээс нь хойш долоо хоног бүр батлагдсан quest. Огноо нь Даваа гараг.",
     pillars: "Юу хийдэг вэ?",
     pillarsNote: (n: number) => (n > 0 ? `Чиглэлийг 2026 оны 12-р сараас тэмдэглэж эхэлсэн. Өмнөх ${n} quest энд ороогүй.` : "Батлагдсан quest, таван чиглэлээр."),
+    goal: "Хамтын зорилго: 1,000 сайн үйл",
+    goalNote: "«Тусал» чиглэлийн батлагдсан quest бүр энэ хотод, Улаанбаатарт, нэг цонх асаана. Зураг өөрөө график: асаалттай цонх бүр хийгдсэн нэг quest.",
+    goalNext: (name: string, at: string) => `Дараа нь гэрэлтэх газар: ${name}, ${at} дахь цонхонд`,
     pulse: "Мэдрэмж",
     pulseNone: `Долоо хоног бүр хоёр асуулт асуудаг: найз, гэр бүлтэйгээ хэр ойр байсан, хэдэн өдөр гадаа гарсан. ${MIN_GROUP}-аас олон хүн хариулсан үед л дундажийг энд гаргана. Одоогоор хүрэлцээгүй байна.`,
     connected: "Найз, гэр бүлтэйгээ ойр байсан мэдрэмж (1-5)",
@@ -56,6 +61,9 @@ const TEXT = {
     weeklyNote: "Approved quests in every week since the start. Dates are Mondays.",
     pillars: "What do people do?",
     pillarsNote: (n: number) => (n > 0 ? `Directions are recorded since December 2026. The ${n} quests before that are not included.` : "Approved quests in five directions."),
+    goal: "One shared goal: 1,000 good deeds",
+    goalNote: "Every approved quest in the direction \"Be kind\" lights one window of this city, Ulaanbaatar. The picture is the chart: each lit window is one finished quest.",
+    goalNext: (name: string, at: string) => `Next to light up: ${name}, at window ${at}`,
     pulse: "How it feels",
     pulseNone: `Once a week the app asks two questions: how close people felt to friends and family, and on how many days they went outside. An average appears here only when at least ${MIN_GROUP} people have answered. There are not enough answers yet.`,
     connected: "Felt close to friends and family (1-5)",
@@ -87,6 +95,7 @@ export default async function ImpactPage({ searchParams }: Props) {
   const t = TEXT[lang];
   const data = await cachedImpact().catch(() => null);
   const home = lang === "en" ? "/?lang=en" : "/";
+  const next = data && nextCityStep(data.pillars.KIND);
   const sorted = data ? Object.values(data.pillars).reduce((a, b) => a + b, 0) : 0;
 
   return (
@@ -146,6 +155,16 @@ export default async function ImpactPage({ searchParams }: Props) {
                 <PillarBars counts={data.pillars} lang={lang} />
               </section>
             )}
+
+            <section className="mt-16">
+              <h2 className="font-display text-2xl font-bold [text-wrap:balance]">{t.goal}</h2>
+              <p className="mb-5 mt-1 max-w-xl text-sm leading-relaxed text-[#A09AB8]">{t.goalNote}</p>
+              <CityOfLights total={data.pillars.KIND} label={`${t.goal}: ${data.pillars.KIND}`} className="block w-full rounded-3xl" />
+              <p className="mt-4 font-display text-[2.6rem] font-black leading-none text-[#FFD37A] tnum">
+                {data.pillars.KIND.toLocaleString("en-US")} <span className="text-xl text-[#A09AB8]">/ 1,000</span>
+              </p>
+              {next && <p className="mt-2 text-sm text-[#A09AB8]">{t.goalNext(next[lang], next.at.toLocaleString("en-US"))}</p>}
+            </section>
 
             <section className="mt-16">
               <h2 className="font-display text-2xl font-bold">{t.pulse}</h2>

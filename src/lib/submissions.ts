@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { addReward, awardQuestXP, type Tx } from "@/lib/economy";
 import { checkAchievements } from "@/lib/achievements";
+import { cityGrew } from "@/lib/city";
 import { announceBossDefeat } from "@/lib/boss";
 import { grantEventRewards } from "@/lib/event-quests";
 import { eventById } from "@/lib/events";
@@ -34,6 +35,8 @@ type Outcome = {
   /** Set when the quest belongs to an event, where finished quests add up to a reward */
   eventId: string | null;
   personal: boolean;
+  /** A good deed lights a window in the city of everybody (city-rules.ts) */
+  kind: boolean;
   /** Base XP of the quest, which is also the damage it does to the lobby's boss. */
   questXp: number;
   /** The quest is still open, so a rejected photo may be replaced once. */
@@ -75,6 +78,7 @@ export async function applyVerdict(
     lobbyId: sub.quest.lobbyId,
     eventId: sub.quest.eventId,
     personal: !!sub.quest.forUserId,
+    kind: sub.quest.pillar === "KIND",
     questXp: sub.quest.xpReward,
     retry: canRetry({ ...sub, vetoStatus: status, ...deadlineOf(opts) }, sub.quest),
     status,
@@ -138,28 +142,31 @@ export function announceVerdict(outcome: Outcome): void {
     return;
   }
 
+  const body = lobbyId
+    ? `Босс ${outcome.questXp} цохилт авлаа. +${xpAwarded} XP, +${coinsAwarded} coin`
+    : outcome.personal
+      ? "Энэ чинийх байлаа. Маргааш ч бас нэгийг хий"
+      : `+${xpAwarded} XP, +${coinsAwarded} coin`;
   keepAlive(
     createNotification({
       userId,
       type: "submission_approved",
       title: "Quest батлагдлаа!",
-      body: lobbyId
-        ? `Босс ${outcome.questXp} цохилт авлаа. +${xpAwarded} XP, +${coinsAwarded} coin`
-        : outcome.personal
-          ? "Энэ чинийх байлаа. Маргааш ч бас нэгийг хий"
-          : `+${xpAwarded} XP, +${coinsAwarded} coin`,
+      body: outcome.kind ? `${body}. Гэрэлт хотод чиний цонх аслаа` : body,
       metadata: {
         submissionId,
         questId,
         xpAwarded,
         coinsAwarded,
         ...(lobbyId ? { lobbyId, damage: outcome.questXp } : {}),
+        ...(outcome.kind ? { window: true } : {}),
       },
     }),
   );
   if (lobbyId) keepAlive(announceBossDefeat(lobbyId));
   const event = eventById(outcome.eventId);
   if (event) keepAlive(grantEventRewards(userId, event));
+  if (outcome.kind) keepAlive(cityGrew(userId));
   keepAlive(
     checkAchievements(userId, {
       questCompleted: true,

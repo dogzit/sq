@@ -17,5 +17,5 @@ export default async function Home({ searchParams }: Props) {
   const lang = readLang((await searchParams).lang);
   // The page must open even when the database does not answer
   const impact = await cachedImpact().catch(() => null);
-  return <Landing lang={lang} stats={impact && { quests: impact.quests, hours: impact.hours, doers: impact.doers }} />;
+  return <Landing lang={lang} stats={impact && { quests: impact.quests, hours: impact.hours, doers: impact.doers, kind: impact.pillars.KIND }} />;
 }

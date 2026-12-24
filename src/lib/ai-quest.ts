@@ -35,6 +35,8 @@ export interface QuestBrief {
   theme?: QuestTheme;
   /** Personal quest only: how the person feels, and how long they have. */
   mood?: Mood;
+  /** Hand-written quests only: nothing outside these directions */
+  pillars?: Pillar[];
   maxMinutes?: number;
   /** Golden dice: only HARD and LEGENDARY quests, which pay the most. */
   hard?: boolean;
@@ -267,7 +269,7 @@ export async function generateQuests(count: number, brief: QuestBrief, { ai = tr
         harsh: ctx.harsh,
         season: ctx.season,
         avoid: [...recent, ...good.map((q) => q.title)],
-        pillars: brief.mood ? [...MOODS[brief.mood].pillars] : open.length >= missing ? open : undefined,
+        pillars: brief.pillars ?? (brief.mood ? [...MOODS[brief.mood].pillars] : open.length >= missing ? open : undefined),
         solo: brief.members <= 1 || brief.classroom,
         maxMinutes: brief.classroom ? 45 : brief.maxMinutes,
         hard: brief.hard,
