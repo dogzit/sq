@@ -132,7 +132,8 @@ export default function PushUpCounter({ target = 10, cooldownDays = 5, onSuccess
         setLoading("Тоолуур ачаалж байна...");
         const detector = await poseDetection.createDetector(
           poseDetection.SupportedModels.MoveNet,
-          { modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING },
+          // Our own copy, so no other company learns who counts push-ups
+          { modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING, modelUrl: "/models/movenet-lightning-4/model.json" },
         );
         if (cancelled) {
           detector.dispose();

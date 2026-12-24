@@ -164,7 +164,6 @@ export const PRIVACY: LegalSection[] = [
       ...(process.env.GOOGLE_CLIENT_ID ? [["Google нэвтрэлт", "Чи Google-ээр нэвтэрсэн бол л. Google чамайг SIDEQUEST-д нэвтэрснийг мэднэ."] as [string, string]] : []),
       ["Google Gemini, Anthropic Claude", "Quest зохиоход аль нэгийг нь ашиглана. Нэр, зураг, чат, байршил явахгүй. Цаг агаар, чи нийслэлд үү, аймгийн төвд үү гэдэг нь явна, аль аймаг гэдэг нь явахгүй. «Зөвхөн чамд» quest-д сэтгэл санаа, зав, сонирхол нэргүй явна."],
       ["CARTO, OpenStreetMap", "Газрын зургийн дэвсгэр. Зураг нээхэд IP хаяг, үзэж буй хэсгийг чинь мэднэ."],
-      ["TensorFlow Hub, Kaggle (Google)", "Суниалт тоолох загварыг эндээс татна, тоолуурыг нээсэн үед л. Камерын дүрс явахгүй."],
       ["Хөтчийн мэдэгдлийн үйлчилгээ (Google, Apple, Mozilla)", "Мэдэгдлийг утсанд чинь хүргэнэ."],
       ...(process.env.NEXT_PUBLIC_SENTRY_DSN ? [["Sentry", "Аппын алдааг бүртгэнэ."] as [string, string]] : []),
     ],

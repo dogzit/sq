@@ -45,6 +45,7 @@ export default async function proxy(request: NextRequest) {
   // Skip known static directories
   if (
     pathname.startsWith("/icons") ||
+    pathname.startsWith("/models/") ||
     pathname.startsWith("/screenshots") ||
     pathname.startsWith("/_next")
   ) {

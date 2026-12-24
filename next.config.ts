@@ -14,8 +14,8 @@ const csp = Object.entries({
   // Photos, map tiles, logos of the banks
   "img-src": "'self' data: blob: https://res.cloudinary.com https://*.basemaps.cartocdn.com https://tile.openstreetmap.org https://qpay.mn https://*.qpay.mn",
   "media-src": "'self' blob: https://res.cloudinary.com",
-  // Uploads, live news, the model of the push-up counter (tfhub.dev sends on to the other two), error reports
-  "connect-src": `'self' https://api.cloudinary.com wss://*.pusher.com https://*.pusher.com https://tfhub.dev https://www.kaggle.com https://storage.googleapis.com https://*.sentry.io${isDev ? " ws:" : ""}`,
+  // Uploads, live news, error reports
+  "connect-src": `'self' https://api.cloudinary.com wss://*.pusher.com https://*.pusher.com https://*.sentry.io${isDev ? " ws:" : ""}`,
   "worker-src": "'self' blob:",
   "object-src": "'none'",
   "frame-src": "'none'",
@@ -49,6 +49,11 @@ const nextConfig: NextConfig = {
         { key: "Cache-Control", value: "no-cache" },
         { key: "Content-Type", value: "application/manifest+json; charset=utf-8" },
       ],
+    },
+    {
+      // Folders with a version in their name, see public/models
+      source: "/models/(.*)",
+      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
     },
     {
       source: "/(.*)",
