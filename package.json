@@ -73,7 +73,7 @@
     "eslint-config-next": "16.5.3",
     "jsdom": "^29.1.1",
     "prisma": "^7.10.1",
-    "sharp-cli": "^5.2.0",
+    "sharp-cli": "^6.1.2",
     "tailwindcss": "^4",
     "tsx": "^4.22.3",
     "typescript": "^5",
