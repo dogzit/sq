@@ -4,7 +4,7 @@ import { rateLimitByIp } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
-    const { success } = rateLimitByIp(request, "forgot-password", { maxRequests: 3, windowMs: 60_000 });
+    const { success } = await rateLimitByIp(request, "forgot-password", { maxRequests: 30, windowMs: 10 * 60_000 });
     if (!success) return NextResponse.json({ error: "Хэт олон оролдлого. Түр хүлээнэ үү." }, { status: 429 });
 
     const { email } = await request.json();

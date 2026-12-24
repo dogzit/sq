@@ -15,6 +15,7 @@ The public pages `/` and `/impact` explain the project in Mongolian and English.
 - **The feed ends.** It shows one week of friends and then stops.
 - **Honest numbers.** Weekly survey averages are published only when at least five people answered.
 - **Fair play.** XP and coins are never sold.
+- **Safe for teenagers.** Players are 13 or older. Under 18 a parent agrees by email first and can take it back. Everybody can report and block.
 
 ## Stack
 
@@ -31,6 +32,8 @@ npm run dev
 ```
 
 `.env.example` explains every variable and says which ones are optional.
+
+When a feature starts to store something new, or sends data to another company, update `src/lib/legal-text.ts` and raise `LEGAL_VERSION`. Everybody is then asked again.
 
 ## Test it
 
@@ -61,4 +64,7 @@ Add a migration under `prisma/migrations` and run `npx prisma migrate deploy`. D
 | `src/lib/boss.ts`, `submissions.ts`, `economy.ts` | game rules: every reward goes through these |
 | `src/lib/plus.ts`, `qpay.ts`, `plans.ts` | paid extras |
 | `src/lib/impact.ts`, `impact-export.ts` | public totals and the weekly CSV for admins |
+| `src/lib/legal.ts`, `legal-text.ts`, `consent.ts` | age rules, the terms and privacy texts, consent of a parent |
+| `src/lib/reports.ts`, `blocks.ts` | reporting and blocking |
+| `src/lib/rate-limit.ts`, `mail-budget.ts` | limits shared by all servers (in Postgres), and who may get an email |
 | `PRODUCT.md`, `DESIGN.md` | why it exists and how it looks |

@@ -7,7 +7,7 @@ import { loginSchema } from "@/lib/validations";
 
 export async function POST(request: Request) {
   try {
-    const { success } = rateLimitByIp(request, "login", { maxRequests: 5, windowMs: 60_000 });
+    const { success } = await rateLimitByIp(request, "login", { maxRequests: 150, windowMs: 10 * 60_000 });
     if (!success) return NextResponse.json({ error: "Хэт олон оролдлого. Түр хүлээнэ үү." }, { status: 429 });
 
     const body = await request.json();
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     const { email, password } = parsed.data;
 
     // Per account as well as per IP, so many IPs cannot guess one password
-    const perEmail = rateLimit(`login:${normalizeEmail(email)}`, { maxRequests: 20, windowMs: 15 * 60_000 });
+    const perEmail = await rateLimit(`login:${normalizeEmail(email)}`, { maxRequests: 20, windowMs: 15 * 60_000 });
     if (!perEmail.success) return NextResponse.json({ error: "Хэт олон оролдлого. Түр хүлээнэ үү." }, { status: 429 });
 
     const user = await findUserByEmail(email);

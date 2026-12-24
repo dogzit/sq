@@ -6,8 +6,8 @@ import {
   VOTE_WINDOW_MS,
   announceVerdict,
   applyVerdict,
+  deleteSubmission,
   lockSubmission,
-  revertReward,
 } from "@/lib/submissions";
 
 export async function GET(req: NextRequest) {
@@ -86,15 +86,7 @@ export async function DELETE(req: NextRequest) {
   const { id } = await req.json().catch(() => ({}));
   if (typeof id !== "string" || !id) return NextResponse.json({ error: "id шаардлагатай" }, { status: 400 });
 
-  // A deleted submission frees the quest for a new one, so its reward goes back too.
-  const deleted = await prisma.$transaction(async (tx) => {
-    const sub = await lockSubmission(tx, id);
-    if (!sub) return false;
-    if (sub.vetoStatus === "APPROVED") await revertReward(tx, sub);
-    await tx.albumPhoto.deleteMany({ where: { submissionId: id } });
-    await tx.questSubmission.delete({ where: { id } });
-    return true;
-  });
+  const deleted = await deleteSubmission(id);
   if (!deleted) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
   return NextResponse.json({ deleted: true });
 }

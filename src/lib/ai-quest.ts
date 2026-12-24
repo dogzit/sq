@@ -228,13 +228,13 @@ export function keepGood(raw: RawQuest[], ctx: Pick<DayContext, "harsh">, recent
  * Quests that suit today. Claude Haiku 5.5 writes them when ANTHROPIC_API_KEY is set, otherwise Gemini.
  * Missing or bad answers are filled from the hand-written pool, so this always returns `count` quests.
  */
-export async function generateQuests(count: number, brief: QuestBrief): Promise<AiQuest[]> {
+export async function generateQuests(count: number, brief: QuestBrief, { ai = true } = {}): Promise<AiQuest[]> {
   const ctx = brief.ctx ?? (await getDayContext());
   const recent = brief.recentTitles ?? [];
   const prompt = buildRequest(count, brief, ctx);
 
   let good: RawQuest[] = [];
-  const writers = [
+  const writers = !ai ? [] : [
     process.env.ANTHROPIC_API_KEY ? askClaude : null,
     process.env.GEMINI_API_KEY ? askGemini : null,
   ].filter((w) => w !== null);

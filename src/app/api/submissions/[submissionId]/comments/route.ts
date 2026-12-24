@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { blockedByMe } from "@/lib/blocks";
 import { canAccessQuest } from "@/lib/access";
 import { createNotification } from "@/lib/notifications";
 
@@ -24,7 +25,7 @@ export async function GET(
   }
 
   const comments = await prisma.submissionComment.findMany({
-    where: { submissionId },
+    where: { submissionId, userId: { notIn: await blockedByMe(user.id) } },
     orderBy: { createdAt: "asc" },
     include: {
       user: {
@@ -75,6 +76,7 @@ export async function POST(
       title: "💬 Шинэ сэтгэгдэл",
       body: `${user.displayName}: ${body.slice(0, 80)}`,
       metadata: { questId: submission.quest.id, submissionId },
+      fromUserId: user.id,
     }).catch(() => {});
   }
 

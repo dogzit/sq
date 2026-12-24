@@ -187,3 +187,15 @@ export function statusFromVotes(
   if (votes.approveCount + votes.rejectCount < threshold) return "PENDING";
   return votes.approveCount > votes.rejectCount ? "APPROVED" : "REJECTED";
 }
+
+/** An admin takes a photo down. It frees the quest for a new one, so its reward goes back too. */
+export async function deleteSubmission(id: string): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const sub = await lockSubmission(tx, id);
+    if (!sub) return false;
+    if (sub.vetoStatus === "APPROVED") await revertReward(tx, sub);
+    await tx.albumPhoto.deleteMany({ where: { submissionId: id } });
+    await tx.questSubmission.delete({ where: { id } });
+    return true;
+  });
+}

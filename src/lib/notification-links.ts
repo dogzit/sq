@@ -53,6 +53,13 @@ export function notificationHref(
       return "/quests/mine";
     case "QUEST_TEMPLATE_PENDING":
       return "/admin/quest-templates";
+    case "report_new":
+      return "/admin/reports";
+    case "guardian_granted":
+      return "/dashboard";
+    case "plus_start":
+    case "payment":
+      return "/plus";
     case "SAFE_MODE_DAILY_XP":
     case "SAFE_MODE_ACTIVATED":
       return "/safe-mode";

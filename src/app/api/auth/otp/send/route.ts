@@ -7,7 +7,7 @@ import { rateLimit, rateLimitByIp } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
-    const { success } = rateLimitByIp(request, "otp-send", { maxRequests: 3, windowMs: 60_000 });
+    const { success } = await rateLimitByIp(request, "otp-send", { maxRequests: 60, windowMs: 10 * 60_000 });
     if (!success) return NextResponse.json({ error: "Хэт олон оролдлого. Түр хүлээнэ үү." }, { status: 429 });
 
     const body = await request.json();
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     // Case 1: Pending signup — update the OTP code
     const pending = await prisma.pendingSignup.findUnique({ where: { email } });
     if (pending) {
-      const perEmail = rateLimit(`otp-send:${email}`, { maxRequests: 5, windowMs: 15 * 60_000 });
+      const perEmail = await rateLimit(`otp-send:${email}`, { maxRequests: 5, windowMs: 15 * 60_000 });
       if (!perEmail.success) return NextResponse.json({ error: "Хэт олон оролдлого. Түр хүлээнэ үү." }, { status: 429 });
 
       const code = generateOtp();

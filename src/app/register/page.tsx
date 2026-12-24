@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import AuthScreen, { Field } from "@/components/auth/AuthScreen";
+import ConsentFields, { EMPTY_CONSENT, type ConsentForm } from "@/components/auth/ConsentFields";
 
 export default function RegisterPage() {
   const router = useRouter();
   const [form, setForm] = useState({ email: "", username: "", displayName: "", password: "" });
+  const [consent, setConsent] = useState<ConsentForm>(EMPTY_CONSENT);
   const [loading, setLoading] = useState(false);
 
   function update(field: string, value: string) {
@@ -23,7 +25,7 @@ export default function RegisterPage() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, ...consent, guardianEmail: consent.guardianEmail || undefined }),
       });
 
       const data = await res.json();
@@ -64,6 +66,7 @@ export default function RegisterPage() {
         <Field label="Хэрэглэгчийн нэр" value={form.username} onChange={(e) => update("username", e.target.value)} required autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="temuulen_07" hint="Латин үсэг, тоо, доогуур зураас. Найзууд чинь үүгээр олно." />
         <Field label="Имэйл" type="email" value={form.email} onChange={(e) => update("email", e.target.value)} required autoComplete="email" placeholder="ner@email.com" />
         <Field label="Нууц үг" type="password" value={form.password} onChange={(e) => update("password", e.target.value)} required minLength={6} autoComplete="new-password" hint="Хамгийн багадаа 6 тэмдэгт" />
+        <ConsentFields value={consent} onChange={setConsent} />
         <button type="submit" disabled={loading} className="btn-game w-full !py-4 text-base">
           {loading ? "Үүсгэж байна..." : "Тоглож эхлэх"}
         </button>

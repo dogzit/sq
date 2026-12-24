@@ -282,6 +282,8 @@ export default function Landing({ lang, stats }: { lang: Lang; stats: { quests: 
         <footer className="mt-72 -mx-5 bg-[#0B0A16] flex flex-wrap items-center justify-center gap-x-5 text-[13px] font-medium text-white/85">
           <Link href="/help" className="flex h-11 items-center">{t.help}</Link>
           <Link href={lang === "en" ? "/impact?lang=en" : "/impact"} className="flex h-11 items-center">{t.impact}</Link>
+          <Link href="/terms" className="flex h-11 items-center">{t.terms}</Link>
+          <Link href="/privacy" className="flex h-11 items-center">{t.privacy}</Link>
           <a href="https://www.met.no/en" className="flex h-11 items-center" rel="noreferrer" target="_blank">{t.weather}</a>
         </footer>
       </CityScene>

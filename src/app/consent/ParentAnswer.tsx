@@ -1,0 +1,130 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Check, ShieldCheck, X } from "lucide-react";
+import { CONTACT_EMAIL, OPERATOR_NAME, RELATIONS } from "@/lib/legal";
+import { ApiError, fetchJson } from "@/lib/swr";
+
+interface Consent {
+  status: "PENDING" | "GRANTED" | "REFUSED";
+  child: { displayName: string; username: string; since: string };
+  decidedAt: string | null;
+}
+
+const FACTS = [
+  "Өдөр бүр жижиг даалгавар авч, найзуудтайгаа хийгээд зургаар баталдаг.",
+  "Бид нэр, имэйл, төрсөн өдөр, оруулсан зураг, багийн чатыг нь хадгална. Байршлыг зөвхөн өөрөө асаасан үед багийнхан нь харна.",
+  "Мэдээлэл гадаадын сервер дээр хадгалагдана. Зарахгүй, зар сурталчилгаанд ашиглахгүй.",
+  "Мөнгө шаардахгүй. Дарамталсан хүнийг мэдэгдэх, блоклох товчтой.",
+];
+
+const call = (body: object): Promise<Consent> =>
+  fetchJson("/api/consent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const reasonOf = (e: unknown) => (e instanceof ApiError ? e.message : "Сүлжээ алга. Дахин оролдоно уу");
+
+/** A parent or guardian answers for a child. The token comes after the # in the link. */
+export default function ParentAnswer() {
+  const [token, setToken] = useState("");
+  const [consent, setConsent] = useState<Consent | null>(null);
+  const [error, setError] = useState("");
+  const [name, setName] = useState("");
+  const [relation, setRelation] = useState("");
+  const [adult, setAdult] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+
+  useEffect(() => {
+    const t = window.location.hash.slice(1);
+    setToken(t);
+    if (!t) return setError("Холбоос дутуу байна. Захидал дээрх товчийг дахин дарна уу.");
+    call({ action: "view", token: t }).then(setConsent).catch((e) => setError(reasonOf(e)));
+  }, []);
+
+  async function answer(action: "grant" | "refuse") {
+    setBusy(true);
+    setProblem("");
+    try {
+      setConsent(await call(action === "grant" ? { action, token, name, relation, adult } : { action, token }));
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      setProblem(reasonOf(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main lang="mn" className="dark min-h-dvh bg-[#0B0A12] text-[#F1EFF9]">
+      <div className="mx-auto max-w-xl px-5 pb-16">
+        <header className="flex h-16 items-center font-display text-xl font-extrabold">SideQuest</header>
+        {error ? (
+          <p className="py-16 text-[17px] leading-relaxed" role="alert">{error}</p>
+        ) : !consent ? (
+          <p className="py-16 text-[#A09AB8]" role="status">Ачаалж байна...</p>
+        ) : consent.status === "GRANTED" ? (
+          <section className="pt-8">
+            <Check size={52} strokeWidth={3} className="text-[#C8FF3D]" aria-hidden="true" />
+            <h1 className="mt-4 font-display text-3xl font-extrabold leading-tight">Та зөвшөөрсөн байна</h1>
+            <p className="mt-3 text-[17px] leading-relaxed text-[#C9C4DC]">{consent.child.displayName} одоо SIDEQUEST ашиглаж болно. Бодлоо өөрчилбөл энэ хуудас руу дахин ороод зөвшөөрлөө буцаагаарай.</p>
+            {problem && <p className="mt-4 font-semibold text-[#FF9BC4]" role="alert">{problem}</p>}
+            <button onClick={() => answer("refuse")} disabled={busy} className="btn-game-outline mt-8 w-full">Зөвшөөрлөө буцаах</button>
+            <p className="mt-3 text-sm text-[#A09AB8]">Буцаахад хүүхдийн бүртгэл шууд хаагдана.</p>
+          </section>
+        ) : (
+          <>
+            <h1 className="pt-6 font-display text-[clamp(1.8rem,7vw,2.6rem)] font-black leading-[1.08] [text-wrap:balance]">
+              {consent.child.displayName} таны зөвшөөрлийг хүсэж байна
+            </h1>
+            <p className="mt-3 text-[17px] leading-relaxed text-[#C9C4DC]">
+              Хэрэглэгчийн нэр: <strong className="text-white">@{consent.child.username}</strong>. SIDEQUEST бол утсаа тавьж, найзуудтайгаа гадаа юм хийлгэх гэсэн апп{OPERATOR_NAME && `. Хариуцагч: ${OPERATOR_NAME}`}.
+            </p>
+            {consent.status === "REFUSED" && (
+              <p className="mt-5 rounded-2xl bg-[#1C1929] px-4 py-3.5 leading-relaxed">Та зөвшөөрөөгүй тул бүртгэл хаалттай байна. Бодлоо өөрчилсөн бол доор зөвшөөрч болно.</p>
+            )}
+            <ul className="mt-7 space-y-4">
+              {FACTS.map((f) => (
+                <li key={f} className="flex gap-3 leading-relaxed">
+                  <ShieldCheck size={22} className="mt-0.5 flex-shrink-0 text-[#C8FF3D]" aria-hidden="true" /> {f}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-6 leading-relaxed">
+              Дэлгэрэнгүй: <Link href="/privacy" target="_blank" className="font-semibold underline underline-offset-4">нууцлалын бодлого</Link>, <Link href="/terms" target="_blank" className="font-semibold underline underline-offset-4">үйлчилгээний нөхцөл</Link>.
+              {CONTACT_EMAIL && <> Асуулт: <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline underline-offset-4">{CONTACT_EMAIL}</a>.</>}
+            </p>
+
+            <form onSubmit={(e) => { e.preventDefault(); answer("grant"); }} className="mt-9 space-y-5 rounded-3xl bg-[#161422] p-5">
+              <label className="block text-sm font-semibold">
+                Таны нэр
+                <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={80} autoComplete="name" className="mt-1.5 h-13 w-full rounded-xl border border-[#3A3552] bg-[#0B0A12] px-4 text-base font-normal focus:border-[#C8FF3D] focus:outline-none focus:ring-2 focus:ring-[#C8FF3D]/40" />
+              </label>
+              <fieldset>
+                <legend className="mb-1.5 text-sm font-semibold">Та хүүхдийн хэн бэ?</legend>
+                <div className="flex flex-wrap gap-2">
+                  {RELATIONS.map((r) => (
+                    <label key={r} className="cursor-pointer">
+                      <input type="radio" name="relation" value={r} required checked={relation === r} onChange={() => setRelation(r)} className="peer sr-only" />
+                      <span className="flex h-12 items-center rounded-xl bg-[#2A263C] px-4 font-semibold peer-checked:bg-[#C8FF3D] peer-checked:text-[#141021] peer-focus-visible:ring-2 peer-focus-visible:ring-white">{r}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-snug">
+                <input type="checkbox" required checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-0.5 h-6 w-6 flex-shrink-0 accent-[#C8FF3D]" />
+                <span>Би 18 нас хүрсэн, энэ хүүхдийн хууль ёсны төлөөлөгч. Мэдээллийг нь нууцлалын бодлогод бичсэнээр хадгалж, ашиглахыг зөвшөөрч байна.</span>
+              </label>
+              {problem && <p className="font-semibold text-[#FF9BC4]" role="alert">{problem}</p>}
+              <button type="submit" disabled={busy} className="btn-game w-full !py-4 text-base">{busy ? "Түр хүлээнэ үү..." : "Зөвшөөрч байна"}</button>
+            </form>
+            {consent.status === "PENDING" && (
+              <button onClick={() => answer("refuse")} disabled={busy} className="mx-auto mt-4 flex min-h-12 items-center gap-2 px-4 font-semibold text-[#C9C4DC]">
+                <X size={19} aria-hidden="true" /> Зөвшөөрөхгүй
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

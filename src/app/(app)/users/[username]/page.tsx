@@ -7,6 +7,7 @@ import { PencilLine, Play, Tent } from "lucide-react";
 import MediaThumb from "@/components/MediaThumb";
 import TopBar from "@/components/TopBar";
 import PlayerCard from "@/components/PlayerCard";
+import SafetyMenu from "@/components/SafetyMenu";
 import UserAvatar from "@/components/UserAvatar";
 
 interface ProfileData {
@@ -31,6 +32,8 @@ interface ProfileData {
   isSelf: boolean;
   /** Not a friend or a lobby mate, so the photos are hidden */
   limited: boolean;
+  /** I have blocked this person */
+  blocked: boolean;
   friendship: { id: string; status: string; direction: "outgoing" | "incoming" } | null;
   friendCount: number;
   recentSubmissions: Array<{
@@ -114,6 +117,18 @@ export default function PublicProfilePage() {
     }
   }
 
+  async function unblock() {
+    if (!data) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/blocks", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: data.user.id }) });
+      if (!res.ok) return void toast.error("Алдаа гарлаа");
+      load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function unfriend() {
     if (!data?.friendship) return;
     if (data.friendship.status === "ACCEPTED" && !confirm("Найзаас хасах уу?")) return;
@@ -162,7 +177,9 @@ export default function PublicProfilePage() {
             <button onClick={() => router.push("/profile")} aria-label="Профайл засах" className="press flex h-11 w-11 items-center justify-center">
               <PencilLine size={20} aria-hidden="true" />
             </button>
-          ) : null
+          ) : (
+            <SafetyMenu kind="USER" person={user} onBlocked={load} />
+          )
         }
       />
       <PlayerCard user={user} avatar={<UserAvatar user={user} size={112} linkToProfile={false} />} />
@@ -174,7 +191,14 @@ export default function PublicProfilePage() {
           </p>
         )}
 
-        {!isSelf && (
+        {data.blocked && (
+          <div className="rounded-2xl bg-secondary p-4">
+            <p className="leading-relaxed">Чи энэ хүнийг блоклосон. Бие биенээ хайж олох, урих, газрын зураг дээр харах боломжгүй.</p>
+            <button onClick={unblock} disabled={busy} className="btn-game-outline mt-3 w-full">Блокоос гаргах</button>
+          </div>
+        )}
+
+        {!isSelf && !data.blocked && (
           <div className="flex gap-3">
             {friendship?.status === "ACCEPTED" ? (
               <>

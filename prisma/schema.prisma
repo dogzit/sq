@@ -41,6 +41,11 @@ model User {
   birthdayRewardYear     Int?
   /// Plus is active until this moment. Null = never bought.
   plusUntil              DateTime?
+  /// Version of the terms and privacy policy this user agreed to (LEGAL_VERSION). Null = never asked.
+  termsVersion           Int?
+  termsAcceptedAt        DateTime?
+  /// Set by an admin after a report. The account keeps its data but cannot use the app.
+  suspendedAt            DateTime?
   sentEffects            ActiveEffect[]      @relation("EffectCaster")
   receivedEffects        ActiveEffect[]      @relation("EffectTarget")
   albums                 Album[]
@@ -73,6 +78,11 @@ model User {
   bossClaims             BossClaim[]
   payments               Payment[]
   personalQuests         Quest[]             @relation("PersonalQuests")
+  guardianConsent        GuardianConsent?
+  sentReports            Report[]            @relation("ReportSender")
+  receivedReports        Report[]            @relation("ReportTarget")
+  blocks                 Block[]             @relation("Blocker")
+  blockedBy              Block[]             @relation("Blocked")
 
   @@index([xp(sort: Desc)])
   @@index([coins(sort: Desc)])
@@ -96,18 +106,115 @@ model Friendship {
 }
 
 model PendingSignup {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  username     String   @unique
-  displayName  String
-  passwordHash String
-  otpCode      String
+  id            String    @id @default(cuid())
+  email         String    @unique
+  username      String    @unique
+  displayName   String
+  passwordHash  String
+  otpCode       String
   /// Wrong code entries. The code is dead once this reaches the limit.
-  attempts     Int      @default(0)
-  expiresAt    DateTime
-  createdAt    DateTime @default(now())
+  attempts      Int       @default(0)
+  birthDate     DateTime?
+  /// Asked from people under 18 only
+  guardianEmail String?
+  termsVersion  Int?
+  expiresAt     DateTime
+  createdAt     DateTime  @default(now())
 
   @@index([email])
+}
+
+/// A parent's answer for a user under 18. The row is the proof that consent was asked and given.
+model GuardianConsent {
+  id           String        @id @default(cuid())
+  userId       String        @unique
+  email        String
+  /// SHA-256 of the token in the emailed link. The token itself is never stored.
+  tokenHash    String        @unique
+  status       ConsentStatus @default(PENDING)
+  /// Typed by the parent when they answer
+  guardianName String?
+  relation     String?
+  termsVersion Int?
+  sentAt       DateTime      @default(now())
+  decidedAt    DateTime?
+  createdAt    DateTime      @default(now())
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum ConsentStatus {
+  PENDING
+  GRANTED
+  /// The parent said no, or took an earlier yes back
+  REFUSED
+}
+
+/// Counter behind rateLimit(). One row per key, shared by every server instance.
+model RateLimit {
+  /// Keyed hash, so emails and IP addresses are not readable here
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+/// Something a player told the admins about another player.
+model Report {
+  id           String       @id @default(cuid())
+  kind         ReportKind
+  /// Id of the message, comment or photo. Null when the report is about the person.
+  subjectId    String?
+  reason       ReportReason
+  note         String?
+  /// What the reported thing said when it was reported, so deleting it hides nothing from the admins
+  snapshot     String?
+  status       ReportStatus @default(OPEN)
+  reporterId   String?
+  targetId     String
+  createdAt    DateTime     @default(now())
+  resolvedAt   DateTime?
+  resolvedById String?
+  reporter     User?        @relation("ReportSender", fields: [reporterId], references: [id], onDelete: SetNull)
+  target       User         @relation("ReportTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([targetId])
+}
+
+enum ReportKind {
+  USER
+  MESSAGE
+  COMMENT
+  SUBMISSION
+}
+
+enum ReportReason {
+  BULLYING
+  SEXUAL
+  DANGER
+  HATE
+  SPAM
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  ACTED
+  DISMISSED
+}
+
+/// Neither side can find, invite or challenge the other or see their place on the map.
+/// The blocker also stops seeing the messages, comments and photos of the blocked.
+model Block {
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
 }
 
 /// A user's browser/device Web Push subscription.

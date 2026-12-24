@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { loginSchema, registerSchema, otpVerifySchema, locationSchema, lobbyJoinSchema } from "@/lib/validations";
+import { loginSchema, guardianProblem, registerSchema, otpVerifySchema, locationSchema, lobbyJoinSchema } from "@/lib/validations";
 
 describe("loginSchema", () => {
   it("accepts valid input", () => {
@@ -18,9 +18,12 @@ describe("loginSchema", () => {
   });
 });
 
+const agreed = { agree: true, birthDate: "2000-01-01" };
+
 describe("registerSchema", () => {
   it("accepts valid input", () => {
     const result = registerSchema.safeParse({
+      ...agreed,
       email: "test@test.com",
       username: "test_user",
       displayName: "Test User",
@@ -29,8 +32,18 @@ describe("registerSchema", () => {
     expect(result.success).toBe(true);
   });
 
+  it("asks for a parent's address under 18, and not the same one", () => {
+    const child = new Date();
+    child.setUTCFullYear(child.getUTCFullYear() - 15);
+    expect(guardianProblem(child, "me@test.com", undefined)).toBeTruthy();
+    expect(guardianProblem(child, "Me@test.com", "me@test.com")).toBeTruthy();
+    expect(guardianProblem(child, "me@test.com", "mom@test.com")).toBeNull();
+    expect(guardianProblem(new Date("2000-01-01"), "me@test.com", undefined)).toBeNull();
+  });
+
   it("rejects short username", () => {
     const result = registerSchema.safeParse({
+      ...agreed,
       email: "test@test.com",
       username: "ab",
       displayName: "Test",
@@ -41,6 +54,7 @@ describe("registerSchema", () => {
 
   it("rejects username with special chars", () => {
     const result = registerSchema.safeParse({
+      ...agreed,
       email: "test@test.com",
       username: "test user!",
       displayName: "Test",
@@ -51,6 +65,7 @@ describe("registerSchema", () => {
 
   it("rejects short password", () => {
     const result = registerSchema.safeParse({
+      ...agreed,
       email: "test@test.com",
       username: "testuser",
       displayName: "Test",

@@ -1,36 +1,40 @@
-const rateMap = new Map<string, { count: number; resetAt: number }>();
+import { createHmac } from "node:crypto";
+import { prisma } from "@/lib/db";
+import { getJwtSecret } from "@/lib/jwt-secret";
 
-// Clean up expired entries every 5 minutes
-setInterval(() => {
-  const now = Date.now();
-  for (const [key, value] of rateMap) {
-    if (now > value.resetAt) rateMap.delete(key);
-  }
-}, 5 * 60 * 1000);
-
-export function rateLimit(
-  key: string,
-  { maxRequests = 5, windowMs = 60 * 1000 } = {}
-): { success: boolean; remaining: number } {
-  const now = Date.now();
-  const entry = rateMap.get(key);
-
-  if (!entry || now > entry.resetAt) {
-    rateMap.set(key, { count: 1, resetAt: now + windowMs });
-    return { success: true, remaining: maxRequests - 1 };
-  }
-
-  if (entry.count >= maxRequests) {
-    return { success: false, remaining: 0 };
-  }
-
-  entry.count++;
-  return { success: true, remaining: maxRequests - entry.count };
+interface Limit {
+  maxRequests?: number;
+  windowMs?: number;
 }
 
-export function rateLimitByIp(request: Request, endpoint: string, opts?: { maxRequests?: number; windowMs?: number }) {
+/** Emails and IP addresses are part of the keys, so only a keyed hash is stored. */
+const hash = (key: string) => createHmac("sha256", getJwtSecret()).update(key).digest("base64url");
+
+/**
+ * Count one request against a limit. The counter lives in Postgres, so every server instance
+ * shares it and a restart does not reset it. The window starts with the first request.
+ */
+export async function rateLimit(
+  key: string,
+  { maxRequests = 5, windowMs = 60 * 1000 }: Limit = {},
+): Promise<{ success: boolean; remaining: number }> {
+  const [{ count }] = await prisma.$queryRaw<[{ count: number }]>`
+    INSERT INTO "RateLimit" ("key", "count", "resetAt")
+    VALUES (${hash(key)}, 1, (now() AT TIME ZONE 'utc') + ${windowMs}::float8 * interval '1 millisecond')
+    ON CONFLICT ("key") DO UPDATE SET
+      "count" = CASE WHEN "RateLimit"."resetAt" <= now() AT TIME ZONE 'utc' THEN 1 ELSE "RateLimit"."count" + 1 END,
+      "resetAt" = CASE WHEN "RateLimit"."resetAt" <= now() AT TIME ZONE 'utc' THEN EXCLUDED."resetAt" ELSE "RateLimit"."resetAt" END
+    RETURNING "count"`;
+  return { success: count <= maxRequests, remaining: Math.max(0, maxRequests - count) };
+}
+
+/**
+ * A whole school can sit behind one IP address, so these limits only stop floods.
+ * Guessing is stopped by the limits per account and per code.
+ */
+export function rateLimitByIp(request: Request, endpoint: string, limit?: Limit) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
     || request.headers.get("x-real-ip")
     || "unknown";
-  return rateLimit(`${endpoint}:${ip}`, opts);
+  return rateLimit(`${endpoint}:${ip}`, limit);
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { blockedByMe } from "@/lib/blocks";
 import { canAccessQuest, isLobbyMember } from "@/lib/access";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { isOurCloudinaryUrl } from "@/lib/media-url";
@@ -128,8 +129,9 @@ export async function GET(request: Request) {
   // Auto-resolve expired PENDING submissions (3hr deadline passed)
   await resolveExpiredSubmissions(questId ? { questId } : { userId: user.id });
 
+  const hidden = { notIn: await blockedByMe(user.id) };
   const rows = await prisma.questSubmission.findMany({
-    where: questId ? { questId } : { userId: user.id },
+    where: questId ? { questId, userId: hidden } : { userId: user.id },
     include: {
       quest: true,
       user: { select: { id: true, username: true, displayName: true, avatarUrl: true, equippedFrameValue: true } },
@@ -152,6 +154,7 @@ export async function GET(request: Request) {
         orderBy: { createdAt: "desc" },
       },
       comments: {
+        where: { userId: hidden },
         orderBy: { createdAt: "asc" },
         include: {
           user: { select: { id: true, username: true, displayName: true, avatarUrl: true, equippedFrameValue: true } },

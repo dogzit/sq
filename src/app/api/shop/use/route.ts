@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { isBlocked } from "@/lib/blocks";
 import { areConnected } from "@/lib/access";
 import { createNotification } from "@/lib/notifications";
 import { shopUseSchema } from "@/lib/validations";
@@ -43,7 +44,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Өөртөө ашиглах боломжгүй" }, { status: 400 });
   }
 
-  if (targetUserId !== user.id && !(await areConnected(user.id, targetUserId))) {
+  // Lobby mates can block each other and still share the lobby
+  if (targetUserId !== user.id && (!(await areConnected(user.id, targetUserId)) || (await isBlocked(user.id, targetUserId)))) {
     return NextResponse.json({ error: "Зөвхөн найз эсвэл lobby-н гишүүн дээр ашиглана" }, { status: 403 });
   }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { blockedEitherWay } from "@/lib/blocks";
 import { locationSchema } from "@/lib/validations";
 import { pushTo, lobbyChannel } from "@/lib/pusher-server";
 import { pushToUsers } from "@/lib/realtime";
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
 
   const viewers = await prisma.lobbyMember.findMany({
     where: {
-      userId: { not: user.id },
+      userId: { notIn: [user.id, ...(await blockedEitherWay(user.id))] },
       lobby: { members: { some: { userId: user.id } } },
       user: { locations: { visibleUntil: { gt: now } } },
     },
@@ -65,7 +66,8 @@ export async function DELETE() {
   // Stop sharing — flip the flag and broadcast offline to every lobby.
   await prisma.userLocation.updateMany({
     where: { userId: user.id },
-    data: { sharing: false },
+    // The row also holds the fog timer, so it stays, but without the place
+    data: { sharing: false, latitude: 0, longitude: 0, accuracy: null },
   });
 
   const memberships = await prisma.lobbyMember.findMany({
@@ -111,7 +113,7 @@ export async function GET(request: Request) {
 
   // Get lobby members' locations (only those who are sharing AND also have fog cleared)
   const members = await prisma.lobbyMember.findMany({
-    where: { lobbyId },
+    where: { lobbyId, userId: { notIn: await blockedEitherWay(user.id) } },
     include: {
       user: {
         select: {

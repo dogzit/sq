@@ -17,6 +17,7 @@ import { fitWidth } from "@/lib/media-url";
 import { verifyTakenToday } from "@/lib/photo-date";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 import MediaThumb from "@/components/MediaThumb";
+import SafetyMenu from "@/components/SafetyMenu";
 import UserAvatar from "@/components/UserAvatar";
 import Link from "next/link";
 
@@ -811,6 +812,7 @@ export default function QuestDetailPage() {
                       <span className={`text-[13px] font-semibold ${sub.vetoStatus === "APPROVED" ? "text-neon-green" : sub.vetoStatus === "REJECTED" ? "text-neon-red" : "text-neon-gold"}`}>
                         {sub.vetoStatus === "APPROVED" ? "Батлагдсан" : sub.vetoStatus === "REJECTED" ? "Татгалзсан" : "Хүлээж буй"}
                       </span>
+                      {!isMine && <SafetyMenu kind="SUBMISSION" subjectId={sub.id} person={sub.user} onBlocked={loadSubmissions} className="-mr-2 h-11 w-9" />}
                     </div>
                     <div className="relative">
                     {sub.mediaType === "VIDEO" ? (
@@ -923,6 +925,7 @@ export default function QuestDetailPage() {
                                 </div>
                                 <div className="text-sm break-words whitespace-pre-wrap">{c.body}</div>
                               </div>
+                              {c.user.id !== currentUserId && <SafetyMenu kind="COMMENT" subjectId={c.id} person={c.user} onBlocked={loadSubmissions} className="-mr-2 -mt-2 h-11 w-9" />}
                             </div>
                           ))}
                         </div>

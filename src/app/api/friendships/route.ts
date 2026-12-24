@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { isBlocked } from "@/lib/blocks";
 import { createNotification } from "@/lib/notifications";
 
 // GET — list current user's friendships
@@ -51,6 +52,7 @@ export async function POST(request: Request) {
 
   const addressee = await prisma.user.findUnique({ where: { id: addresseeId } });
   if (!addressee) return NextResponse.json({ error: "Хэрэглэгч олдсонгүй" }, { status: 404 });
+  if (await isBlocked(user.id, addresseeId)) return NextResponse.json({ error: "Хүсэлт илгээх боломжгүй" }, { status: 403 });
 
   // Check existing in either direction
   const existing = await prisma.friendship.findFirst({

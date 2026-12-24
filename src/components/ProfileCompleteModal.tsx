@@ -40,7 +40,6 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
   const { user, isLoading, mutate } = useUser();
   const [step, setStep] = useState(0);
   const [bio, setBio] = useState("");
-  const [birthDate, setBirthDate] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -53,7 +52,6 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
       lastOpen.current = true;
       setStep(0);
       setBio(user.bio ?? "");
-      setBirthDate(user.birthDate ? new Date(user.birthDate).toISOString().split("T")[0] : "");
       setSelected(user.interests ?? []);
     } else if (!open) {
       lastOpen.current = false;
@@ -70,22 +68,9 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
     );
   }
 
-  function goNext() {
-    if (step === 1 && !birthDate) {
-      toast.error("Төрсөн өдрөө сонгоорой");
-      return;
-    }
-    setStep((s) => s + 1);
-  }
-
   async function handleSubmit() {
     if (selected.length < 2) {
       toast.error("Дор хаяж 2 зүйл сонгоорой");
-      return;
-    }
-    if (!birthDate) {
-      toast.error("Төрсөн өдрөө сонгоорой");
-      setStep(1);
       return;
     }
     setSaving(true);
@@ -93,7 +78,7 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
       const res = await fetch("/api/user/complete-profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ birthDate, interests: selected, bio }),
+        body: JSON.stringify({ interests: selected, bio }),
       });
       if (!res.ok) throw new Error();
       await mutate(undefined, { revalidate: true });
@@ -108,7 +93,6 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
 
   const STEPS = [
     { title: isEdit ? "Чи хэн бэ?" : `Сайн уу, ${user.displayName}!`, sub: "Багийнхан чинь чамайг эндээс таньна." },
-    { title: "Хэзээ төрсөн бэ?", sub: "Тэр өдөр 100 coin бэлэг ирнэ. Бусдад харагдахгүй." },
     { title: "Юунд дуртай вэ?", sub: "Хоёроос дээшийг сонго." },
   ];
   const FIELD = "w-full rounded-xl border border-border bg-secondary px-4 text-base outline-none placeholder:text-muted-foreground focus:border-volt";
@@ -122,8 +106,8 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
               <ArrowLeft size={22} aria-hidden="true" />
             </button>
           )}
-          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-valuemin={0} aria-valuemax={3} aria-valuenow={step + 1} aria-label="Алхам">
-            <div className="h-full origin-left rounded-full bg-volt transition-transform duration-500" style={{ transform: `scaleX(${(step + 1) / 3})` }} />
+          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-valuemin={0} aria-valuemax={2} aria-valuenow={step + 1} aria-label="Алхам">
+            <div className="h-full origin-left rounded-full bg-volt transition-transform duration-500" style={{ transform: `scaleX(${(step + 1) / 2})` }} />
           </div>
           {isEdit && (
             <button type="button" onClick={onClose} aria-label="Хаах" className="press -mr-3 flex h-11 w-11 flex-shrink-0 items-center justify-center">
@@ -137,13 +121,13 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
             <h2 className="font-display text-3xl font-black leading-[1.1] [overflow-wrap:anywhere]">{STEPS[step].title}</h2>
             <p className="mt-2 text-muted-foreground">{STEPS[step].sub}</p>
           </div>
-          {!isEdit && <Boss id={(["SCROLL", "PING", "LIKE"] as const)[step]} health={1 - step * 0.4} className="h-28 w-28 flex-shrink-0" />}
+          {!isEdit && <Boss id={(["SCROLL", "PING"] as const)[step]} health={1 - step * 0.6} className="h-28 w-28 flex-shrink-0" />}
         </div>
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (step < 2) goNext();
+            if (step === 0) setStep(1);
             else handleSubmit();
           }}
           className="mt-7 flex flex-1 flex-col"
@@ -177,20 +161,6 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
           )}
 
           {step === 1 && (
-            <label className="block animate-fade-in font-semibold">
-              Төрсөн өдөр
-              <input
-                type="date"
-                required
-                value={birthDate}
-                onChange={(e) => setBirthDate(e.target.value)}
-                max={new Date().toISOString().split("T")[0]}
-                className={`mt-2 h-14 font-normal dark:[color-scheme:dark] ${FIELD}`}
-              />
-            </label>
-          )}
-
-          {step === 2 && (
             <div className="flex animate-fade-in flex-wrap gap-2.5">
               {INTERESTS.map((label) => {
                 const active = selected.includes(label);
@@ -209,8 +179,8 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
             </div>
           )}
 
-          <button type="submit" disabled={saving || (step === 2 && selected.length < 2)} className="btn-game mt-auto w-full !py-4 text-base">
-            {step < 2 ? "Цааш" : saving ? "Хадгалж байна..." : selected.length < 2 ? `Дахиад ${2 - selected.length} сонго` : isEdit ? "Хадгалах" : "Тоглож эхлэх"}
+          <button type="submit" disabled={saving || (step === 1 && selected.length < 2)} className="btn-game mt-auto w-full !py-4 text-base">
+            {step === 0 ? "Цааш" : saving ? "Хадгалж байна..." : selected.length < 2 ? `Дахиад ${2 - selected.length} сонго` : isEdit ? "Хадгалах" : "Тоглож эхлэх"}
           </button>
         </form>
       </div>

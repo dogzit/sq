@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CornerUpLeft, MessageCircle, SendHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
+import SafetyMenu from "@/components/SafetyMenu";
 import UserAvatar from "@/components/UserAvatar";
-import { fetchJson, useUser } from "@/lib/swr";
+import { fetchJson, useBlocks, useUser } from "@/lib/swr";
 import { getPusherClient, lobbyChannelName } from "@/lib/pusher-client";
 
 interface ChatMessage {
@@ -47,7 +48,10 @@ const clock = (iso: string) => {
 
 export default function LobbyChat({ lobbyId }: { lobbyId: string }) {
   const { user } = useUser();
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const { blocked } = useBlocks();
+  const [all, setMessages] = useState<ChatMessage[]>([]);
+  // Live messages come to the whole group, so a blocked person is hidden here as well
+  const messages = useMemo(() => all.filter((m) => !blocked.some((b) => b.id === m.user.id)), [all, blocked]);
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -203,7 +207,7 @@ export default function LobbyChat({ lobbyId }: { lobbyId: string }) {
             return (
               <div key={m.id} className={`group flex items-end gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200 ${mine ? "flex-row-reverse" : ""} ${first ? "mt-4" : "mt-1"}`}>
                 {!mine && <div className="w-8 flex-shrink-0">{last && <UserAvatar user={m.user} size={32} />}</div>}
-                <div className={`flex max-w-[74%] flex-col ${mine ? "items-end" : "items-start"}`}>
+                <div className={`flex min-w-0 max-w-[74%] flex-col ${mine ? "items-end" : "items-start"}`}>
                   {first && !mine && <span className="mb-1 px-1 text-[13px] font-semibold text-muted-foreground">{m.user.displayName}</span>}
                   <div className={`max-w-full rounded-2xl px-3.5 py-2 text-[15px] leading-snug [overflow-wrap:anywhere] ${mine ? "bg-volt text-ink" : "bg-card"} ${last ? (mine ? "rounded-br-md" : "rounded-bl-md") : ""}`}>
                     {m.replyTo && (
@@ -223,6 +227,7 @@ export default function LobbyChat({ lobbyId }: { lobbyId: string }) {
                 >
                   <CornerUpLeft size={16} aria-hidden="true" />
                 </button>
+                {!mine && <SafetyMenu kind="MESSAGE" subjectId={m.id} person={m.user} className={`-ml-1 h-8 w-7 before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] ${last ? "mb-5" : ""}`} />}
               </div>
             );
           })

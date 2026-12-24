@@ -5,7 +5,10 @@ import { isAdmin } from "@/lib/admin";
 import { isCronRequest } from "@/lib/cron-auth";
 import { addReward } from "@/lib/economy";
 import { mongoliaDateKey, mongoliaStartOfDay } from "@/lib/mongolia-time";
+import { announcePaymentsStart, settleRecent } from "@/lib/plus";
 import { SAFE_MODE_DAILY_XP } from "@/lib/safe-mode";
+
+export const maxDuration = 300;
 
 // Vercel Cron-аас өдөр бүр (UTC+8 08:00) дуудна
 // Эсвэл админ ажиллуулна
@@ -26,8 +29,26 @@ export async function POST() {
   return processSafeMode();
 }
 
+/** Daily cleaning. A failure here must not stop the XP below. */
+async function housekeeping(now: Date) {
+  const jobs = await Promise.allSettled([
+    prisma.rateLimit.deleteMany({ where: { resetAt: { lt: now } } }),
+    // Sign-ups nobody finished: an email, a birth date and maybe a parent's address we have no use for
+    prisma.pendingSignup.deleteMany({ where: { expiresAt: { lt: new Date(now.getTime() - 24 * 60 * 60 * 1000) } } }),
+    // A phone that died never said goodbye: forget the place it sent last
+    prisma.userLocation.updateMany({
+      where: { sharing: true, updatedAt: { lt: new Date(now.getTime() - 24 * 60 * 60 * 1000) } },
+      data: { sharing: false, latitude: 0, longitude: 0, accuracy: null },
+    }),
+    announcePaymentsStart(now),
+    settleRecent(),
+  ]);
+  for (const j of jobs) if (j.status === "rejected") console.error("Housekeeping failed:", j.reason);
+}
+
 async function processSafeMode() {
   const now = new Date();
+  await housekeeping(now);
   // Same form as economy.updateStreak stores: the Mongolian day at 00:00Z
   const todayMidnight = new Date(`${mongoliaDateKey(now)}T00:00:00Z`);
 

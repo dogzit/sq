@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   const full = NextResponse.json({ error: plus ? "Өнөөдрийн хувийн quest-ээ авчихсан. Маргааш шинэ нь ирнэ" : "Энэ долоо хоногийн хувийн quest-ээ авчихсан" }, { status: 409 });
   if (!(await personalQuota(user.id, plus)).left) return full;
   // Each try costs an AI call
-  if (!rateLimit(`personal-quest:${user.id}`, { maxRequests: 3, windowMs: 60_000 }).success) {
+  if (!(await rateLimit(`personal-quest:${user.id}`, { maxRequests: 3, windowMs: 60_000 })).success) {
     return NextResponse.json({ error: "Түр хүлээгээд дахин оролдоно уу" }, { status: 429 });
   }
 

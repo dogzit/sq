@@ -1,11 +1,32 @@
 import { z } from "zod";
+import { ADULT_AGE, MIN_AGE } from "@/lib/legal";
+import { ageFromBirthDate } from "@/lib/mongolia-time";
 
 export const loginSchema = z.object({
   email: z.string().email("Имэйл буруу байна"),
   password: z.string().min(1, "Нууц үгээ бичнэ үү"),
 });
 
+const birthDate = z.coerce
+  .date({ error: "Төрсөн өдрөө сонгоно уу" })
+  .refine((d) => d.getUTCFullYear() >= 1900 && d < new Date(), "Төрсөн өдөр буруу байна")
+  .refine((d) => (ageFromBirthDate(d) ?? 0) >= MIN_AGE, `SIDEQUEST ${MIN_AGE} наснаас дээш хүнд зориулагдсан`);
+const agree = z.literal(true, { error: "Үйлчилгээний нөхцөл, нууцлалын бодлогыг зөвшөөрнө үү" });
+const guardianEmail = z.string().trim().toLowerCase().email("Эцэг эхийнхээ имэйлийг зөв бичнэ үү").optional();
+
+/** Under 18 a parent's address is needed, and it cannot be the child's own. */
+export function guardianProblem(birth: Date, own: string, guardian: string | undefined): string | null {
+  if ((ageFromBirthDate(birth) ?? 0) >= ADULT_AGE) return null;
+  if (!guardian) return "Эцэг эх эсвэл асран хамгаалагчийнхаа имэйлийг бичнэ үү";
+  return guardian === own.trim().toLowerCase() ? "Эцэг эхийн имэйл чинийхээс өөр байх ёстой" : null;
+}
+
+export const consentSchema = z.object({ agree, birthDate: birthDate.optional(), guardianEmail });
+
 export const registerSchema = z.object({
+  agree,
+  birthDate,
+  guardianEmail,
   email: z.string().email("Имэйл буруу байна"),
   username: z.string().min(3, "Хэрэглэгчийн нэр 3-аас олон тэмдэгттэй байна").max(20).regex(/^[a-zA-Z0-9_]+$/, "Зөвхөн латин үсэг, тоо, доогуур зураас"),
   displayName: z.string().min(1, "Нэрээ бичнэ үү").max(50),
@@ -59,13 +80,21 @@ export const profileUpdateSchema = z.object({
 });
 
 export const completeProfileSchema = z.object({
-  birthDate: z.coerce
-    .date({ error: "Төрсөн өдөр буруу байна" })
-    .refine((d) => d.getUTCFullYear() >= 1900 && d < new Date(), "Төрсөн өдөр буруу байна"),
   phone: z.string().trim().max(20, "Утасны дугаар хэт урт").nullish(),
   interests: z.array(z.string().trim().min(1).max(40)).max(20, "Сонирхол 20-оос ихгүй"),
   bio: z.string().trim().max(120, "Bio 120 тэмдэгтээс ихгүй").nullish(),
 });
+
+export const REPORT_REASONS = ["BULLYING", "SEXUAL", "DANGER", "HATE", "SPAM", "OTHER"] as const;
+export const reportSchema = z
+  .object({
+    kind: z.enum(["USER", "MESSAGE", "COMMENT", "SUBMISSION"]),
+    subjectId: z.string().min(1).max(60).optional(),
+    userId: z.string().min(1).max(60).optional(),
+    reason: z.enum(REPORT_REASONS, { error: "Шалтгаанаа сонгоно уу" }),
+    note: z.string().trim().max(500, "500 тэмдэгтээс ихгүй").optional(),
+  })
+  .refine((r) => (r.kind === "USER" ? r.userId : r.subjectId), "Буруу хүсэлт");
 
 export const albumCreateSchema = z.object({
   title: z.string().trim().min(1, "Гарчиг шаардлагатай").max(60, "Гарчиг 60 тэмдэгтээс ихгүй"),

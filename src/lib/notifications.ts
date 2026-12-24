@@ -3,7 +3,15 @@ import { pushToUser } from "@/lib/realtime";
 import { sendPushToUsers } from "@/lib/push";
 import { sendNotificationEmail } from "@/lib/email";
 import { keepAlive } from "@/lib/keep-alive";
+import { isBlockedBy } from "@/lib/blocks";
+import { noticeAddresses } from "@/lib/mail-budget";
 import { notificationHref } from "@/lib/notification-links";
+
+/**
+ * Only these also go out by email: someone is waiting for an answer, or money or access changed.
+ * Votes, chat, comments and medals stay in the app and in web push, or the mailbox limit is gone by noon.
+ */
+const EMAIL_TYPES = new Set(["friend_request", "lobby_invite", "payment", "guardian_granted"]);
 
 interface NotifPayload {
   id: string;
@@ -26,11 +34,8 @@ function emitNew(userIds: string[], notif: NotifPayload) {
  */
 async function fanout(
   notifs: { userId: string; type: string; title: string; body: string; metadata: unknown }[],
-  opts: { email?: boolean } = {},
 ) {
   if (notifs.length === 0) return;
-
-  const userIds = Array.from(new Set(notifs.map((n) => n.userId)));
 
   // Web push (in parallel for all subs)
   await Promise.all(
@@ -45,18 +50,13 @@ async function fanout(
     )
   );
 
-  if (opts.email === false) return;
-
-  // Email duplicates — only if user has verified email
-  const users = await prisma.user.findMany({
-    where: { id: { in: userIds }, emailVerified: true, email: { not: "" } },
-    select: { id: true, email: true },
-  });
-  const emailByUserId = Object.fromEntries(users.map((u) => [u.id, u.email]));
+  const byEmail = notifs.filter((n) => EMAIL_TYPES.has(n.type));
+  if (byEmail.length === 0) return;
+  const addresses = await noticeAddresses(Array.from(new Set(byEmail.map((n) => n.userId))));
 
   await Promise.all(
-    notifs.map((n) => {
-      const to = emailByUserId[n.userId];
+    byEmail.map((n) => {
+      const to = addresses.get(n.userId);
       if (!to) return Promise.resolve();
       return sendNotificationEmail({
         to,
@@ -74,7 +74,10 @@ async function createNotificationNow(params: {
   title: string;
   body: string;
   metadata?: Record<string, any>;
+  /** Who caused it. Nothing is sent when the receiver has blocked this person. */
+  fromUserId?: string;
 }) {
+  if (params.fromUserId && (await isBlockedBy(params.userId, params.fromUserId))) return null;
   const created = await prisma.notification.create({
     data: {
       userId: params.userId,
@@ -113,8 +116,6 @@ async function notifyLobbyMembersNow(params: {
   title: string;
   body: string;
   metadata?: Record<string, any>;
-  /** False when the caller sends its own email. */
-  email?: boolean;
 }) {
   const members = await prisma.lobbyMember.findMany({
     where: { lobbyId: params.lobbyId },
@@ -159,8 +160,7 @@ async function notifyLobbyMembersNow(params: {
       title: n.title,
       body: n.body,
       metadata: n.metadata,
-    })),
-    { email: params.email }
+    }))
   ));
 }
 

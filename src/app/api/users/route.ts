@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { blockedEitherWay } from "@/lib/blocks";
+import { VISIBLE } from "@/lib/legal";
 
 export async function GET(request: Request) {
   const me = await getCurrentUser();
@@ -12,7 +14,7 @@ export async function GET(request: Request) {
   const suggest = searchParams.get("suggest") === "true";
 
   // For suggestions: exclude users I already have any friendship with (any status)
-  let excludeIds: string[] = [me.id];
+  let excludeIds: string[] = [me.id, ...(await blockedEitherWay(me.id))];
   if (suggest) {
     const existingRels = await prisma.friendship.findMany({
       where: {
@@ -26,13 +28,14 @@ export async function GET(request: Request) {
       relatedIds.add(r.addresseeId);
     }
     relatedIds.delete(me.id);
-    excludeIds = [me.id, ...relatedIds];
+    excludeIds = [...excludeIds, ...relatedIds];
   }
 
   const users = await prisma.user.findMany({
     where: {
       id: { notIn: excludeIds },
       isProfileComplete: true,
+      ...VISIBLE,
       ...(q
         ? {
             OR: [

@@ -41,7 +41,7 @@ export default function PlusPage() {
   }, [mutate, refreshUser]);
 
   const lobby = info?.lobbies.find((l) => l.id === lobbyId) ?? info?.lobbies.find((l) => l.canManage) ?? info?.lobbies[0];
-  const canPay = !!info?.paymentsOn && !store;
+  const canPay = !!info?.canBuy && !store;
   const boss = bossOfWeek(mongoliaWeekKey());
   const look = lobby?.active && lobby.bossLook ? BOSS_LOOKS[lobby.bossLook] : null;
 
@@ -87,8 +87,8 @@ export default function PlusPage() {
           <>
             {!info.paymentsOn && (
               <p className="rounded-2xl bg-volt px-5 py-4 text-ink">
-                <strong className="font-display text-lg font-black">Одоогоор бүгдэд нээлттэй.</strong>
-                <span className="mt-1 block font-medium">Төлбөр эхлэх хүртэл доорх бүхнийг үнэгүй хэрэглэ. Эхлэхээр нь урьдчилж хэлнэ, өөрөө мөнгө татахгүй.</span>
+                <strong className="font-display text-lg font-black">{info.freeUntil ? `${till(info.freeUntil)} хүртэл бүгдэд үнэгүй.` : "Одоогоор бүгдэд нээлттэй."}</strong>
+                <span className="mt-1 block font-medium">{info.freeUntil ? "Түүнээс хойш хүсвэл л авна, өөрөө мөнгө татахгүй. Quest, босс, баг үнэгүй хэвээр." : "Төлбөр эхлэх хүртэл доорх бүхнийг үнэгүй хэрэглэ. Эхлэхээр нь урьдчилж хэлнэ, өөрөө мөнгө татахгүй."}</span>
               </p>
             )}
 

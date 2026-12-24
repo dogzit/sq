@@ -7,6 +7,7 @@ import { Medal, RotateCw, Users, Zap } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Boss from "@/components/boss/Boss";
 import PillarIcon from "@/components/PillarIcon";
+import SafetyMenu from "@/components/SafetyMenu";
 import UserAvatar from "@/components/UserAvatar";
 import { FadeIn } from "@/components/AnimatedList";
 import { fitWidth } from "@/lib/media-url";
@@ -94,7 +95,7 @@ export default function FeedPage() {
             <ul className="space-y-8">
               {events.map((e) => (
                 <li key={e.id}>
-                  <FadeIn>{e.kind === "submission" ? <Shot event={e} /> : <Badge event={e} />}</FadeIn>
+                  <FadeIn>{e.kind === "submission" ? <Shot event={e} onBlocked={() => mutate()} /> : <Badge event={e} />}</FadeIn>
                 </li>
               ))}
             </ul>
@@ -119,7 +120,7 @@ export default function FeedPage() {
   );
 }
 
-function Shot({ event: e }: { event: Extract<FeedEvent, { kind: "submission" }> }) {
+function Shot({ event: e, onBlocked }: { event: Extract<FeedEvent, { kind: "submission" }>; onBlocked: () => void }) {
   const pillar = pillarOf({ pillar: e.quest?.pillar });
   const title = e.quest && (
     <span className="flex items-start gap-2">
@@ -137,6 +138,7 @@ function Shot({ event: e }: { event: Extract<FeedEvent, { kind: "submission" }> 
         <span className="inline-flex items-center gap-1 font-display text-sm font-bold text-volt">
           <Zap size={15} fill="currentColor" aria-hidden="true" /> +{e.xpAwarded}
         </span>
+        <SafetyMenu kind="SUBMISSION" subjectId={e.id.replace(/^sub_/, "")} person={e.user} onBlocked={onBlocked} className="-ml-1 -mr-2 h-11 w-9" />
       </div>
       <div className="overflow-hidden rounded-2xl bg-black">
         {e.mediaType === "VIDEO" ? (

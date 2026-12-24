@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isLobbyMember } from "@/lib/access";
+import { VISIBLE } from "@/lib/legal";
 
 export async function GET(request: Request) {
   const user = await getCurrentUser();
@@ -42,6 +43,7 @@ export async function GET(request: Request) {
 
   // Global leaderboard
   const users = await prisma.user.findMany({
+    where: VISIBLE,
     select: {
       id: true, username: true, displayName: true,
       avatarUrl: true, xp: true, coins: true, level: true, streak: true,

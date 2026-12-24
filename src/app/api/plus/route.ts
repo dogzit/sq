@@ -2,13 +2,17 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { personalQuota } from "@/lib/personal-quest";
-import { isActive, paymentsOn } from "@/lib/plus";
+import { canBuy, isActive, paymentsFrom, paymentsOn, settleRecent } from "@/lib/plus";
+import { keepAlive } from "@/lib/keep-alive";
+import { qpayReady } from "@/lib/qpay";
 
 /** Everything the Plus and personal quest pages show. */
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
+  // Someone who paid and closed the page before QPay answered comes back here
+  keepAlive(settleRecent(user.id));
   const plus = isActive(user.plusUntil);
   const [quota, quest, lobbies] = await Promise.all([
     personalQuota(user.id, plus),
@@ -25,6 +29,8 @@ export async function GET() {
 
   return NextResponse.json({
     paymentsOn: paymentsOn(),
+    canBuy: canBuy(user),
+    freeUntil: qpayReady() && !paymentsOn() ? paymentsFrom() : null,
     plus: { active: plus, until: user.plusUntil },
     personal: { ...quota, quest },
     lobbies: lobbies.map(({ members, passUntil, ...l }) => ({

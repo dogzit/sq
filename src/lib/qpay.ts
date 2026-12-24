@@ -1,6 +1,7 @@
 /**
  * QPay Merchant V2 (https://developer.qpay.mn). Used only when the merchant keys are set.
  * Written from the public documentation; it has not run against a real merchant account yet.
+ * After adding the keys, buy something as an admin first (src/lib/plus.ts, canBuy).
  */
 const TIMEOUT_MS = 10_000;
 

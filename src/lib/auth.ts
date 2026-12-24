@@ -1,6 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { getJwtSecret } from "@/lib/jwt-secret";
+import { graceUntil, needOf } from "@/lib/legal";
 
 export interface JWTPayload {
   userId: string;
@@ -53,7 +54,11 @@ export async function startSession(user: { id: string; username: string; session
   });
 }
 
-export async function getCurrentUser() {
+/**
+ * The signed-in person, even when they may not use the app yet. Only for the pages that settle
+ * that: `need` says what is missing. Everything else uses getCurrentUser().
+ */
+export async function getSessionUser() {
   // Dynamic import to avoid bundling in middleware
   const { cookies } = await import("next/headers");
   const { prisma } = await import("./db");
@@ -89,11 +94,30 @@ export async function getCurrentUser() {
       plusUntil: true,
       equippedFrameValue: true,
       sessionVersion: true,
+      createdAt: true,
+      termsVersion: true,
+      suspendedAt: true,
+      guardianConsent: { select: { status: true, email: true, createdAt: true } },
     },
   });
   if (!user) return null;
 
-  const { sessionVersion, ...current } = user;
+  const { sessionVersion, createdAt, termsVersion, suspendedAt, guardianConsent, ...current } = user;
   if ((payload.sv ?? 0) !== sessionVersion) return null;
-  return current;
+
+  const state = { ...current, createdAt, termsVersion, suspendedAt, guardianConsent };
+  return {
+    ...current,
+    need: needOf(state),
+    guardian: guardianConsent && { status: guardianConsent.status, email: guardianConsent.email, graceUntil: graceUntil(state) },
+  };
+}
+
+/** The signed-in player. Null as well while terms or a parent's consent are missing, or when suspended. */
+export async function getCurrentUser() {
+  const session = await getSessionUser();
+  if (!session || session.need) return null;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- taken out so that no route sends them on
+  const { need, guardian, ...user } = session;
+  return user;
 }

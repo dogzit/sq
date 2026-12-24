@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 
@@ -31,7 +32,9 @@ export default function Sheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- focus moves only when the sheet opens or closes
   }, [open]);
 
-  return (
+  if (typeof document === "undefined") return null;
+  // In the body, because a parent with a blur or a transform (the top bar) would trap a fixed panel
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div className="fixed inset-0 z-[100]" initial="hidden" animate="show" exit="hidden">
@@ -56,6 +59,7 @@ export default function Sheet({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

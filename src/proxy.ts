@@ -11,6 +11,11 @@ const publicPaths = [
   "/forgot-password",
   "/help",
   "/impact",
+  "/terms",
+  "/privacy",
+  // Parents answer here without an account
+  "/consent",
+  "/api/consent",
   "/api/auth/login",
   "/api/auth/register",
   "/api/auth/otp",

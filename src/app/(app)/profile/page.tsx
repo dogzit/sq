@@ -11,6 +11,7 @@ import PlayerCard, { PillarMix } from "@/components/PlayerCard";
 import { SkeletonList } from "@/components/Skeleton";
 import { useUser, useSubmissions, useFriendships, useSuggestedUsers } from "@/lib/swr";
 import AvatarUpload from "@/components/AvatarUpload";
+import BlockedPeople from "@/components/BlockedPeople";
 import ProfileCompleteModal from "@/components/ProfileCompleteModal";
 import UserAvatar from "@/components/UserAvatar";
 import DeleteAccount from "@/components/DeleteAccount";
@@ -206,6 +207,11 @@ export default function ProfilePage() {
               </button>
             </li>
           </ul>
+          <BlockedPeople />
+          <p className="flex flex-wrap gap-x-5 text-sm text-muted-foreground">
+            <Link href="/terms" className="flex min-h-11 items-center underline underline-offset-4">Үйлчилгээний нөхцөл</Link>
+            <Link href="/privacy" className="flex min-h-11 items-center underline underline-offset-4">Нууцлал</Link>
+          </p>
           <DeleteAccount />
         </nav>
       </div>

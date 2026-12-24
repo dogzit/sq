@@ -7,13 +7,20 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PrismaClient, type User } from "@/generated/prisma/client";
+import { LEGAL_VERSION } from "@/lib/legal";
 
 const url = process.env.TEST_DATABASE_URL;
 
 const jar = vi.hoisted(() => new Map<string, string>());
 // While `gate` is set, cookies() reports each caller and holds it until the gate opens
 const hold = vi.hoisted(() => ({ gate: null as Promise<void> | null, arrived: () => {} }));
-const mail = vi.hoisted(() => ({ otp: new Map<string, string>(), emergency: [] as string[][] }));
+const mail = vi.hoisted(() => ({
+  otp: new Map<string, string>(),
+  emergency: [] as string[][],
+  notices: [] as { to: string; title: string }[],
+  guardian: new Map<string, string>(),
+  broken: false,
+}));
 
 vi.mock("next/headers", () => ({
   cookies: async () => {
@@ -31,8 +38,12 @@ vi.mock("next/headers", () => ({
 
 // Nothing in these tests may leave the machine
 vi.mock("@/lib/email", () => ({
-  sendOtpEmail: async (to: string, code: string) => void mail.otp.set(to, code),
-  sendNotificationEmail: async () => {},
+  sendOtpEmail: async (to: string, code: string) => {
+    if (mail.broken) throw new Error("mail is down");
+    mail.otp.set(to, code);
+  },
+  sendNotificationEmail: async (m: { to: string; title: string }) => void mail.notices.push(m),
+  sendGuardianEmail: async (m: { to: string; link: string }) => void mail.guardian.set(m.to, m.link.split("#")[1]),
   sendEmergencyQuestEmail: async (to: string[]) => void mail.emergency.push(to),
 }));
 
@@ -71,6 +82,9 @@ describe.skipIf(!url)("routes against Postgres", () => {
         displayName: name,
         passwordHash: "x",
         emailVerified: true,
+        birthDate: new Date("2000-01-01T00:00:00Z"),
+        termsVersion: LEGAL_VERSION,
+        termsAcceptedAt: new Date(),
         ...data,
       },
     });
@@ -154,6 +168,12 @@ describe.skipIf(!url)("routes against Postgres", () => {
   }
 
   const photo = "https://res.cloudinary.com/ours/image/upload/a.jpg";
+  /** Date of birth of someone who turned `age` last month or so. */
+  const birthday = (age: number) => {
+    const d = new Date(Date.now() - 40 * 24 * HOUR);
+    d.setUTCFullYear(d.getUTCFullYear() - age);
+    return d.toISOString().slice(0, 10);
+  };
 
   describe("accounts", () => {
     it("signs up with a code, and stops guessing after 5 tries", async () => {
@@ -166,6 +186,8 @@ describe.skipIf(!url)("routes against Postgres", () => {
         username: name,
         displayName: name,
         password: "secret123",
+        birthDate: "2000-05-01",
+        agree: true,
       });
       const a = `sign${Date.now().toString(36)}a`;
       const b = `sign${Date.now().toString(36)}b`;
@@ -174,6 +196,20 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect((await call(null, verify, { body: { email: `${a}@test.local`, code } })).status).toBe(200);
       expect((await getCurrentUser())?.username).toBe(a);
 
+      // No agreement, too young, or a child without a parent's address
+      const refused = async (more: object) => (await call(null, register, { body: { ...form(`${a}x`), ...more } })).status;
+      expect(await refused({ agree: false })).toBe(400);
+      expect(await refused({ birthDate: birthday(12) })).toBe(400);
+      expect(await refused({ birthDate: birthday(15) })).toBe(400);
+      expect(await refused({ birthDate: birthday(15), guardianEmail: `${a}X@test.local` })).toBe(400);
+
+      // Without the code nobody can go on, so a broken mail server is told
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      mail.broken = true;
+      expect(await refused({})).toBe(503);
+      mail.broken = false;
+      error.mockRestore();
+
       await call(null, register, { body: form(b) });
       const right = mail.otp.get(`${b}@test.local`)!;
       const wrong = right === "111111" ? "222222" : "111111";
@@ -181,6 +217,84 @@ describe.skipIf(!url)("routes against Postgres", () => {
         expect((await call(null, verify, { body: { email: `${b}@test.local`, code: wrong } })).status).toBe(401);
       }
       expect((await call(null, verify, { body: { email: `${b}@test.local`, code: right } })).status).toBe(429);
+    });
+
+    it("keeps a new player under 18 out until a parent agrees, and out again when they take it back", async () => {
+      const { POST: register } = await import("@/app/api/auth/register/route");
+      const { POST: verify } = await import("@/app/api/auth/otp/verify/route");
+      const { POST: answer } = await import("@/app/api/consent/route");
+      const { POST: again } = await import("@/app/api/auth/consent/route");
+      const { GET: me } = await import("@/app/api/auth/me/route");
+      const { GET: quests } = await import("@/app/api/quests/route");
+      const name = `kid${Date.now().toString(36)}`;
+      const email = `${name}@test.local`;
+      const parent = `parent-${name}@test.local`;
+      await call(null, register, { body: { email, username: name, displayName: name, password: "secret123", birthDate: birthday(15), guardianEmail: parent, agree: true } });
+      await call(null, verify, { body: { email, code: mail.otp.get(email) } });
+      const kid = await db.user.findUniqueOrThrow({ where: { email } });
+      await vi.waitFor(() => expect(mail.guardian.has(parent)).toBe(true));
+
+      const need = async () => (await call(kid, me)).data.user.need;
+      expect(await need()).toBe("guardian");
+      expect((await call(kid, quests)).status).toBe(401);
+
+      // A corrected address gets a new link, and the old link stops working
+      const old = mail.guardian.get(parent)!;
+      expect((await call(kid, again, { body: { agree: true, guardianEmail: parent } })).status).toBe(200);
+      const token = mail.guardian.get(parent)!;
+      const say = (body: object) => call(null, answer, { body: { token, ...body } });
+      expect((await call(null, answer, { body: { token: old, action: "view" } })).status).toBe(404);
+      expect((await say({ action: "view" })).data).toMatchObject({ status: "PENDING", child: { username: name } });
+      expect(await need()).toBe("guardian"); // opening the page agrees to nothing
+
+      const yes = { action: "grant", name: "Дорж", relation: "Аав", adult: true };
+      expect((await say({ ...yes, adult: false })).status).toBe(400);
+      expect((await say(yes)).data.status).toBe("GRANTED");
+      expect(await need()).toBeNull();
+      expect((await call(kid, quests)).status).toBe(200);
+      await db.user.update({ where: { id: kid.id }, data: { isProfileComplete: true } });
+      const { GET: search } = await import("@/app/api/users/route");
+      expect((await call(await makeUser(), search, { query: `?q=${name}` })).data.users).toHaveLength(1);
+      expect(await db.guardianConsent.findUnique({ where: { userId: kid.id } })).toMatchObject({ guardianName: "Дорж", termsVersion: LEGAL_VERSION });
+
+      expect((await say({ action: "refuse" })).data.status).toBe("REFUSED");
+      expect((await call(kid, quests)).status).toBe(401);
+      const { GET: profile } = await import("@/app/api/users/[username]/route");
+      expect((await call(await makeUser(), profile, { params: { username: name } })).status).toBe(404);
+      // After a no, another address does not help
+      expect((await call(kid, again, { body: { agree: true, guardianEmail: `other-${parent}` } })).status).toBe(409);
+      expect(mail.guardian.has(`other-${parent}`)).toBe(false);
+    });
+
+    it("asks older accounts for the terms, and gives children 14 days for the parent", async () => {
+      const { POST: consent } = await import("@/app/api/auth/consent/route");
+      const { GET: quests } = await import("@/app/api/quests/route");
+      const before = { termsVersion: null, birthDate: null, createdAt: new Date("2026-01-01T00:00:00Z") };
+      const [adult, kid] = [await makeUser(before), await makeUser(before)];
+      expect((await call(adult, quests)).status).toBe(401);
+      expect((await call(adult, consent, { body: { birthDate: "2000-01-01" } })).status).toBe(400);
+      expect((await call(adult, consent, { body: { agree: true, birthDate: "2000-01-01" } })).status).toBe(200);
+      expect((await call(adult, quests)).status).toBe(200);
+
+      const parent = `p-${kid.username}@test.local`;
+      expect((await call(kid, consent, { body: { agree: true, birthDate: birthday(16) } })).status).toBe(400);
+      expect((await call(kid, consent, { body: { agree: true, birthDate: birthday(16), guardianEmail: parent } })).status).toBe(200);
+      expect((await call(kid, quests)).status).toBe(200);
+      await db.guardianConsent.update({ where: { userId: kid.id }, data: { createdAt: fromNow(-15 * 24 * HOUR) } });
+      expect((await call(kid, quests)).status).toBe(401);
+      // The birth date is given once
+      await call(kid, consent, { body: { agree: true, birthDate: "1990-01-01", guardianEmail: parent } });
+      expect((await fresh(kid)).birthDate).toEqual(new Date(`${birthday(16)}T00:00:00Z`));
+    });
+
+    it("counts a limit once for every server, and starts again after the window", async () => {
+      const { rateLimit } = await import("@/lib/rate-limit");
+      const key = `t-${Date.now()}`;
+      const all = await Promise.all(Array.from({ length: 10 }, () => rateLimit(key, { maxRequests: 4, windowMs: 400 })));
+      expect(all.filter((r) => r.success)).toHaveLength(4);
+      expect(await db.rateLimit.count({ where: { key: { contains: key } } })).toBe(0); // only a hash is kept
+      await new Promise((r) => setTimeout(r, 450));
+      expect(await rateLimit(key, { maxRequests: 4, windowMs: 400 })).toEqual({ success: true, remaining: 3 });
     });
 
     it("logs other devices out after a password reset", async () => {
@@ -527,6 +641,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
       vi.stubEnv("QPAY_PASSWORD", "p");
       vi.stubEnv("QPAY_INVOICE_CODE", "CODE");
       vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://app.test");
+      vi.stubEnv("PAYMENTS_FROM", "2026-01-01");
       vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
         if (qpay.down) return Response.json({}, { status: 500 });
         if (url.endsWith("/v2/auth/token")) return Response.json({ access_token: "t", expires_in: 3600 });
@@ -540,7 +655,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
     };
     afterEach(() => {
       vi.unstubAllGlobals();
-      for (const key of ["QPAY_USERNAME", "QPAY_PASSWORD", "QPAY_INVOICE_CODE", "NEXT_PUBLIC_APP_URL"]) vi.stubEnv(key, "");
+      for (const key of ["QPAY_USERNAME", "QPAY_PASSWORD", "QPAY_INVOICE_CODE", "NEXT_PUBLIC_APP_URL", "PAYMENTS_FROM"]) vi.stubEnv(key, "");
       qpay.down = false;
     });
     const buy = async (user: User, body: object) => call(user, (await import("@/app/api/payments/route")).POST, { body });
@@ -620,6 +735,30 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect((await call(null, callback, { query: "?payment=nope" })).status).toBe(404);
     });
 
+    it("keeps the extras free until the chosen day, tells everybody once, and lets only admins try QPay", async () => {
+      turnOn();
+      const { GET: plus } = await import("@/app/api/plus/route");
+      const { announcePaymentsStart, settleRecent } = await import("@/lib/plus");
+      const [a, admin] = [await makeUser(), await makeUser({ isAdmin: true })];
+      vi.stubEnv("PAYMENTS_FROM", ""); // the keys alone change nothing
+      expect((await call(a, plus)).data).toMatchObject({ paymentsOn: false, freeUntil: null, plus: { active: true } });
+      expect(await announcePaymentsStart()).toBe(0);
+
+      const day = fromNow(10 * 24 * HOUR).toISOString().slice(0, 10);
+      vi.stubEnv("PAYMENTS_FROM", day);
+      expect((await call(a, plus)).data).toMatchObject({ paymentsOn: false, canBuy: false, freeUntil: new Date(`${day}T00:00:00+08:00`).toISOString() });
+      expect((await buy(a, { product: "PLUS_30" })).status).toBe(503);
+      expect(await announcePaymentsStart()).toBeGreaterThan(0);
+      expect(await announcePaymentsStart()).toBe(0);
+      expect(await db.notification.count({ where: { userId: a.id, type: "plus_start" } })).toBe(1);
+
+      // A payment whose callback got lost is found later
+      const { id } = (await buy(admin, { product: "PLUS_30" })).data.payment;
+      qpay.paid.set((await db.payment.findUniqueOrThrow({ where: { id } })).invoiceId!, 4900);
+      await settleRecent(admin.id);
+      expect(await db.payment.findUnique({ where: { id } })).toMatchObject({ status: "PAID" });
+    });
+
     it("needs a pass for the party choices once payments are on", async () => {
       turnOn();
       const { PUT } = await import("@/app/api/lobbies/[lobbyId]/party/route");
@@ -656,12 +795,86 @@ describe.skipIf(!url)("routes against Postgres", () => {
     });
   });
 
+  describe("reports and blocks", () => {
+    it("ends contact between two people when one blocks the other", async () => {
+      const { POST: block, DELETE: unblock } = await import("@/app/api/blocks/route");
+      const { POST: ask } = await import("@/app/api/friendships/route");
+      const { GET: search } = await import("@/app/api/users/route");
+      const { GET: profile } = await import("@/app/api/users/[username]/route");
+      const { GET: chat, POST: write } = await import("@/app/api/lobbies/[lobbyId]/messages/route");
+      const [a, b] = [await makeUser(), await makeUser()];
+      const lobby = await makeLobby([a, b]);
+      const params = { lobbyId: lobby.id };
+      await befriend(a, b);
+      await call(b, write, { params, body: { body: "муу үг" } });
+      expect((await call(a, block, { body: { userId: a.id } })).status).toBe(404);
+      expect((await call(a, block, { body: { userId: b.id } })).status).toBe(200);
+
+      expect(await db.friendship.count({ where: { requesterId: a.id } })).toBe(0);
+      expect((await call(b, ask, { body: { addresseeId: a.id } })).status).toBe(403);
+      expect((await call(b, search, { query: `?q=${a.username}` })).data.users).toEqual([]);
+      expect((await call(b, profile, { params: { username: a.username } })).status).toBe(404);
+      expect((await call(a, profile, { params: { username: b.username } })).data).toMatchObject({ blocked: true, limited: true });
+      expect((await call(a, chat, { params })).data.messages).toEqual([]);
+      expect((await call(b, chat, { params })).data.messages).toHaveLength(1);
+      await call(b, write, { params, body: { body: `@${a.username} хөөе` } });
+      expect(await db.notification.count({ where: { userId: a.id, type: { contains: "mention" } } })).toBe(0);
+
+      await call(a, unblock, { body: { userId: b.id } });
+      expect((await call(b, ask, { body: { addresseeId: a.id } })).status).toBeLessThan(300);
+    });
+
+    it("brings a report to the admins, who can remove the words and suspend the account", async () => {
+      const { POST: report } = await import("@/app/api/reports/route");
+      const { GET: list, PATCH: decide } = await import("@/app/api/admin/reports/route");
+      const { POST: write } = await import("@/app/api/lobbies/[lobbyId]/messages/route");
+      const { GET: quests } = await import("@/app/api/quests/route");
+      const [a, bully, stranger, admin] = [await makeUser(), await makeUser(), await makeUser(), await makeUser({ isAdmin: true })];
+      const params = { lobbyId: (await makeLobby([a, bully])).id };
+      const message = (await call(bully, write, { params, body: { body: "муу үг" } })).data.message;
+      const body = { kind: "MESSAGE", subjectId: message.id, reason: "BULLYING" };
+      expect((await call(stranger, report, { body })).status).toBe(404); // cannot see it, cannot report it
+      expect((await call(bully, report, { body })).status).toBe(400);
+      expect((await call(a, report, { body: { ...body, reason: "BORING" } })).status).toBe(400);
+      expect((await call(a, report, { body })).status).toBe(201);
+      expect((await call(a, report, { body })).status).toBe(200); // the same case, not a second one
+      expect(await db.report.findMany({ where: { targetId: bully.id } })).toMatchObject([{ snapshot: "муу үг", reporterId: a.id, status: "OPEN" }]);
+      expect(await db.notification.count({ where: { userId: bully.id } })).toBe(0);
+
+      expect((await call(a, list)).status).toBe(403);
+      const found = (await call(admin, list)).data.reports.find((r: { target: { id: string } }) => r.target.id === bully.id);
+      expect((await call(a, decide, { body: { id: found.id, action: "SUSPEND" } })).status).toBe(403);
+      expect((await call(admin, decide, { body: { id: found.id, action: "REMOVE" } })).status).toBe(200);
+      expect(await db.lobbyMessage.findUnique({ where: { id: message.id } })).toBeNull();
+      expect((await call(admin, decide, { body: { id: found.id, action: "SUSPEND" } })).status).toBe(200);
+      expect((await call(bully, quests)).status).toBe(401);
+      expect((await call(admin, decide, { body: { id: found.id, action: "RESTORE" } })).status).toBe(200);
+      expect((await call(bully, quests)).status).toBe(200);
+    });
+
+    it("emails only what needs an answer, and never the same person all day", async () => {
+      const { createNotification } = await import("@/lib/notifications");
+      const [a, withPush] = [await makeUser(), await makeUser()];
+      await db.pushSubscription.create({ data: { userId: withPush.id, endpoint: `https://push.test/${withPush.id}`, p256dh: "k", auth: "k" } });
+      const tell = (userId: string, type: string) => createNotification({ userId, type, title: type, body: "b" });
+      const got = (u: User) => mail.notices.filter((m) => m.to === u.email);
+      await tell(a.id, "comment");
+      await tell(withPush.id, "lobby_invite");
+      for (let i = 0; i < 5; i++) await tell(a.id, "lobby_invite");
+      await vi.waitFor(() => expect(got(a)).toHaveLength(3));
+      await new Promise((r) => setTimeout(r, 200));
+      expect(got(a).map((m) => m.title)).toEqual(["lobby_invite", "lobby_invite", "lobby_invite"]);
+      expect(got(withPush)).toEqual([]);
+      expect(await db.notification.count({ where: { userId: a.id } })).toBe(6);
+    });
+  });
+
   describe("survey and own account", () => {
     it("shows photos, age and interests to friends and lobby mates only", async () => {
       const { GET } = await import("@/app/api/users/[username]/route");
       const { POST: submit } = await import("@/app/api/submissions/route");
       const [a, friend, mate, stranger] = [
-        await makeUser({ birthDate: new Date("2009-05-01"), interests: ["Спорт"], bio: "hi", isProfileComplete: true }),
+        await makeUser({ birthDate: new Date("2004-05-01"), interests: ["Спорт"], bio: "hi", isProfileComplete: true }),
         await makeUser(),
         await makeUser(),
         await makeUser(),
@@ -733,9 +946,9 @@ describe.skipIf(!url)("routes against Postgres", () => {
     it("keeps the old phone number when the form does not send one", async () => {
       const { POST } = await import("@/app/api/user/complete-profile/route");
       const a = await makeUser({ phone: "99112233" });
-      const done = await call(a, POST, { body: { birthDate: "2009-05-01", interests: ["Спорт"], bio: "" } });
+      const done = await call(a, POST, { body: { birthDate: "1990-05-01", interests: ["Спорт"], bio: "" } });
       expect(done.status).toBe(200);
-      expect(await fresh(a)).toMatchObject({ phone: "99112233", isProfileComplete: true });
+      expect(await fresh(a)).toMatchObject({ phone: "99112233", isProfileComplete: true, birthDate: a.birthDate });
     });
 
     it("deletes my own account with the password only", async () => {

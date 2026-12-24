@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { askGuardian } from "@/lib/consent";
+import { keepAlive } from "@/lib/keep-alive";
 import { startSession } from "@/lib/auth";
 import { OTP_MAX_ATTEMPTS, consumeUserOtp, findUserByEmail, normalizeEmail } from "@/lib/otp";
 import { rateLimitByIp } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
-    const { success } = rateLimitByIp(request, "otp-verify", { maxRequests: 5, windowMs: 60_000 });
+    const { success } = await rateLimitByIp(request, "otp-verify", { maxRequests: 150, windowMs: 10 * 60_000 });
     if (!success) return NextResponse.json({ error: "Хэт олон оролдлого. Түр хүлээнэ үү." }, { status: 429 });
 
     const body = await request.json();
@@ -54,12 +56,16 @@ export async function POST(request: Request) {
             displayName: pending.displayName,
             passwordHash: pending.passwordHash,
             emailVerified: true,
+            birthDate: pending.birthDate,
+            termsVersion: pending.termsVersion,
+            termsAcceptedAt: pending.termsVersion ? pending.createdAt : null,
           },
         });
         await tx.pendingSignup.delete({ where: { id: pending.id } });
         return newUser;
       });
 
+      if (pending.guardianEmail) keepAlive(askGuardian(user, pending.guardianEmail));
       await startSession(user);
 
       return NextResponse.json({

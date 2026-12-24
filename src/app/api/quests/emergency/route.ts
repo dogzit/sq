@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { sendEmergencyQuestEmail } from "@/lib/email";
+import { noticeAddresses } from "@/lib/mail-budget";
 import { keepAlive } from "@/lib/keep-alive";
 import { mongoliaStartOfDay } from "@/lib/mongolia-time";
 import { notifyLobbyMembers } from "@/lib/notifications";
@@ -17,7 +18,7 @@ const emergencyQuests = [
 ] as const;
 
 const DURATION_MIN = 15;
-/** Every emergency quest emails the whole lobby, so keep them rare. */
+/** Every emergency quest calls the whole lobby, so keep them rare. */
 const MAX_PER_DAY = 3;
 
 export async function POST(request: Request) {
@@ -75,12 +76,12 @@ export async function POST(request: Request) {
       name: true,
       members: {
         where: { userId: { not: user.id } },
-        select: { user: { select: { email: true, emailVerified: true } } },
+        select: { userId: true },
       },
     },
   });
 
-  // In-app and web push for everyone; `email: false` because they get the special email below
+  // In-app and web push for everyone. Members without push also get the special email below
   notifyLobbyMembers({
     lobbyId,
     excludeUserId: user.id,
@@ -88,20 +89,15 @@ export async function POST(request: Request) {
     title: `⚡ EMERGENCY: ${template.title}`,
     body: `${DURATION_MIN} минутын дотор! ${template.description}`,
     metadata: { questId: quest.id, lobbyId },
-    email: false,
   }).catch(() => {});
 
   if (lobbyWithMembers) {
-    const emails = lobbyWithMembers.members.filter((m) => m.user.emailVerified).map((m) => m.user.email);
-    keepAlive(
-      sendEmergencyQuestEmail(
-        emails,
-        `⚡ ${template.title}`,
-        template.description,
-        lobbyWithMembers.name,
-        DURATION_MIN
-      )
-    );
+    const email = async () => {
+      const addresses = await noticeAddresses(lobbyWithMembers.members.map((m) => m.userId));
+      if (addresses.size === 0) return;
+      await sendEmergencyQuestEmail([...addresses.values()], `⚡ ${template.title}`, template.description, lobbyWithMembers.name, DURATION_MIN);
+    };
+    keepAlive(email());
   }
 
   return NextResponse.json({ quest }, { status: 201 });

@@ -54,6 +54,12 @@ export function useQuests(lobbyId?: string) {
   };
 }
 
+/** People this user has blocked. */
+export function useBlocks() {
+  const { data, mutate } = useSWR("/api/blocks", fetcher, defaultConfig);
+  return { blocked: (data?.users ?? []) as { id: string; username: string; displayName: string }[], mutate };
+}
+
 export function useLobbies() {
   const { data, error, isLoading, mutate } = useSWR("/api/lobbies", fetcher, defaultConfig);
   return {
@@ -225,6 +231,8 @@ export function useWeather() {
 
 export interface PlusInfo {
   paymentsOn: boolean;
+  canBuy: boolean;
+  freeUntil: string | null;
   plus: { active: boolean; until: string | null };
   personal: { left: boolean; nextAt: string; quest: any | null };
   lobbies: { id: string; name: string; canManage: boolean; active: boolean; until: string | null; questTheme: string | null; bossLook: string | null }[];

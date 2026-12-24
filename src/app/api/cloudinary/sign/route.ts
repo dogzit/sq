@@ -7,7 +7,7 @@ export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
-  const { success } = rateLimit(`cloudinary-sign:${user.id}`, { maxRequests: 60, windowMs: 10 * 60_000 });
+  const { success } = await rateLimit(`cloudinary-sign:${user.id}`, { maxRequests: 60, windowMs: 10 * 60_000 });
   if (!success) return NextResponse.json({ error: "Хэт олон оролдлого. Түр хүлээнэ үү." }, { status: 429 });
 
   const { resourceType = "auto", shrink = false } = await request.json().catch(() => ({}));

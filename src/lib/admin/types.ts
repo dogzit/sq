@@ -18,6 +18,7 @@ export type AdminStats = {
   submissionCount: number;
   shopItemCount: number;
   pendingTriviaCount: number;
+  openReportCount: number;
   pendingSubmissionCount: number;
   pendingQuestTemplateCount: number;
   activeQuestCount: number;

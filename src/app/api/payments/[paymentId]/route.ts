@@ -12,7 +12,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pay
   const { paymentId } = await params;
   const mine = await prisma.payment.findFirst({ where: { id: paymentId, userId: user.id }, select: { status: true } });
   if (!mine) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
-  if (mine.status !== "PENDING" || !rateLimit(`pay-check:${user.id}`, { maxRequests: 20, windowMs: 60_000 }).success) {
+  if (mine.status !== "PENDING" || !(await rateLimit(`pay-check:${user.id}`, { maxRequests: 10, windowMs: 60_000 })).success) {
     return NextResponse.json({ status: mine.status });
   }
   try {

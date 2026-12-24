@@ -66,6 +66,22 @@ export async function sendNotificationEmail(params: {
   });
 }
 
+/** Asks a parent to answer for a child under 18. The link opens a page; nothing is agreed by opening it. */
+export async function sendGuardianEmail(p: { to: string; childName: string; username: string; link: string }) {
+  const who = `${p.childName} (@${p.username})`;
+  return getTransporter().sendMail({
+    from: FROM,
+    to: p.to,
+    subject: `${p.childName} таны зөвшөөрлийг хүсэж байна`,
+    text: `Сайн байна уу.\n\n${who} SIDEQUEST гэдэг аппад бүртгүүлж, таныг эцэг эх, асран хамгаалагчаа гэж бичлээ. 18 нас хүрээгүй хүн таны зөвшөөрөлтэйгөөр л хэрэглэнэ.\n\nЯмар мэдээлэл хадгалдгийг уншаад, зөвшөөрөх эсэхээ эндээс хариулна уу:\n${p.link}\n\nТа энэ хүүхдийг танихгүй бол захидлыг тоохгүй орхино уу.`,
+    html: layout(`
+      <h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;">${escape(p.childName)} таны зөвшөөрлийг хүсэж байна</h1>
+      <p style="margin:0;color:#D6D2E6;font-size:16px;line-height:1.55;">Сайн байна уу. ${escape(who)} SIDEQUEST гэдэг аппад бүртгүүлж, таныг эцэг эх, асран хамгаалагчаа гэж бичлээ. SIDEQUEST найзуудтайгаа бодит амьдрал дээр хийх жижиг даалгавар өгдөг. 18 нас хүрээгүй хүн таны зөвшөөрөлтэйгөөр л хэрэглэнэ.</p>
+      ${button(p.link, "Уншаад хариулах")}
+      <p style="margin:20px 0 0;color:#B9B4CC;font-size:14px;line-height:1.5;">Энэ захидлыг хадгалаарай. Зөвшөөрлөө хүссэн үедээ эндээс буцааж болно. Та энэ хүүхдийг танихгүй бол захидлыг тоохгүй орхино уу.</p>`),
+  });
+}
+
 function escape(s: string): string {
   return s
     .replace(/&/g, "&amp;")

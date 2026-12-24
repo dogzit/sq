@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { areConnected } from "@/lib/access";
 import { getCurrentUser } from "@/lib/auth";
+import { isBlockedBy } from "@/lib/blocks";
+import { VISIBLE } from "@/lib/legal";
 import { ageFromBirthDate } from "@/lib/mongolia-time";
 import { isCamping } from "@/lib/safe-mode";
 
@@ -11,8 +13,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
 
   const { username } = await params;
 
-  const found = await prisma.user.findUnique({
-    where: { username },
+  const found = await prisma.user.findFirst({
+    where: { username, ...(me.isAdmin ? {} : VISIBLE) },
     select: {
       id: true,
       username: true,
@@ -38,11 +40,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
       },
     },
   });
-  if (!found) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
+  if (!found || (!me.isAdmin && (await isBlockedBy(found.id, me.id)))) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
+  const blocked = await isBlockedBy(me.id, found.id);
 
   // Anybody can sign up, and most players are minors. A stranger sees the name and the level only.
   // Friends and lobby mates also see photos, interests and the age, never the birth date itself.
-  const close = me.id === found.id || me.isAdmin || (await areConnected(me.id, found.id));
+  const close = me.id === found.id || me.isAdmin || (!blocked && (await areConnected(me.id, found.id)));
   const { birthDate, isSafeMode, safeModeExpires, ...profile } = found;
   const user = {
     ...profile,
@@ -104,6 +107,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
     user,
     isSelf: me.id === user.id,
     limited: !close,
+    blocked,
     friendship,
     friendCount,
     recentSubmissions,

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { blockedByMe } from "@/lib/blocks";
 import { pushTo, lobbyChannel } from "@/lib/pusher-server";
 import { createNotification } from "@/lib/notifications";
 
@@ -33,6 +34,7 @@ export async function GET(
   const messages = await prisma.lobbyMessage.findMany({
     where: {
       lobbyId,
+      userId: { notIn: await blockedByMe(user.id) },
       ...(before ? { createdAt: { lt: new Date(before) } } : {}),
     },
     orderBy: { createdAt: "desc" },
@@ -112,6 +114,7 @@ export async function POST(
       title: "💬 Хариулт ирлээ",
       body: `${user.displayName}: ${body.slice(0, 80)}`,
       metadata: { lobbyId, messageId: created.id },
+      fromUserId: user.id,
     }).catch(() => {});
   }
 
@@ -139,6 +142,7 @@ export async function POST(
         title: "📣 Та-г нэрлэлээ",
         body: `${user.displayName}: ${body.slice(0, 80)}`,
         metadata: { lobbyId, messageId: created.id },
+        fromUserId: user.id,
       }).catch(() => {});
     }
   }

@@ -4,7 +4,7 @@ import { isLobbyMember } from "@/lib/access";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { PLANS, isProduct } from "@/lib/plans";
-import { paymentsOn } from "@/lib/plus";
+import { canBuy } from "@/lib/plus";
 import { createInvoice } from "@/lib/qpay";
 import { rateLimit } from "@/lib/rate-limit";
 
@@ -14,8 +14,8 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
   const site = appBaseUrl();
-  if (!paymentsOn() || !site) return NextResponse.json({ error: "Төлбөр хараахан нээгдээгүй байна" }, { status: 503 });
-  if (!rateLimit(`pay:${user.id}`, { maxRequests: 6, windowMs: 10 * 60_000 }).success) {
+  if (!canBuy(user) || !site) return NextResponse.json({ error: "Төлбөр хараахан нээгдээгүй байна" }, { status: 503 });
+  if (!(await rateLimit(`pay:${user.id}`, { maxRequests: 6, windowMs: 10 * 60_000 })).success) {
     return NextResponse.json({ error: "Хэт олон оролдлого. Түр хүлээнэ үү." }, { status: 429 });
   }
 

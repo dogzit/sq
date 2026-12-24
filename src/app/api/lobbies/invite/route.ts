@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { isBlocked } from "@/lib/blocks";
 import { joinLobby } from "@/lib/lobbies";
 import { createNotification } from "@/lib/notifications";
 import { z } from "zod";
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
   if (!target) return NextResponse.json({ error: "Хэрэглэгч олдсонгүй" }, { status: 404 });
 
   if (target.id === user.id) return NextResponse.json({ error: "Өөрийгөө урих боломжгүй" }, { status: 400 });
+  if (await isBlocked(user.id, target.id)) return NextResponse.json({ error: "Энэ хүнийг урих боломжгүй" }, { status: 403 });
 
   // Check if already member
   const existingMember = await prisma.lobbyMember.findUnique({

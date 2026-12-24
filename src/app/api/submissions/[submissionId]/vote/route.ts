@@ -130,6 +130,7 @@ export async function POST(
       voterUsername: user.username,
       verdict,
     },
+    fromUserId: user.id,
   }).catch(() => {});
 
   keepAlive(checkAchievements(user.id, { votesCast: 1 }));

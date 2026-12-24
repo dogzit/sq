@@ -12,12 +12,12 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
   }
-  const { birthDate, phone, interests, bio } = parsed.data;
+  const { phone, interests, bio } = parsed.data;
 
   const updated = await prisma.user.update({
     where: { id: user.id },
     data: {
-      birthDate,
+      // The birth date is given once, with the terms. Changing it later would get around the parent.
       // The form no longer asks for a phone number. Keep an old one unless it is sent.
       ...(phone !== undefined && { phone: phone || null }),
       interests,
