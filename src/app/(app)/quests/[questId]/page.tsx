@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import TopBar from "@/components/TopBar";
 import { motion } from "framer-motion";
-import { Camera, Check, Clock, Coins, Dices, Heart, Hourglass, ImagePlus, Pencil, Sparkles, Timer, Trash2, TreePine, Users, Globe, X, Zap } from "lucide-react";
+import { Camera, Check, Clock, Coins, Dices, Globe, Heart, Hourglass, ImagePlus, PartyPopper, Pencil, Sparkles, Timer, Trash2, Users, X, Zap } from "lucide-react";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
 import { askConfirm } from "@/components/Confirm";
 import DiceSheet from "@/components/DiceSheet";
@@ -556,7 +556,7 @@ export default function QuestDetailPage() {
                 {quest.pairId ? "Та хоёрын болзоо. Зургийг өөр хэн ч харахгүй" : quest.forUserId ? "Зөвхөн чамд. XP байхгүй, дурсамж үлдэнэ" : quest.inClass ? "Ангийн quest" : quest.lobbyId ? "Багийн quest" : "Нийтийн quest"}
               </span>
               {quest.bonusClass && <span>{CLASS_INFO[quest.bonusClass].emoji} {CLASS_INFO[quest.bonusClass].mn} бол XP +25%</span>}
-              {quest.eventId && <Link href="/event" className="-my-2 inline-flex min-h-9 items-center gap-1 underline underline-offset-4"><TreePine size={15} aria-hidden="true" /> {eventById(quest.eventId)?.name ?? "Event"}</Link>}
+              {quest.eventId && <Link href="/event" className="-my-2 inline-flex min-h-9 items-center gap-1 underline underline-offset-4"><PartyPopper size={15} aria-hidden="true" /> {eventById(quest.eventId)?.name ?? "Event"}</Link>}
             </p>
           </div>
         </AnimatedItem>

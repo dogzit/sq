@@ -84,7 +84,7 @@ const claim = async (slot: string, now: Date) =>
 
 /** An event begins a few times a year, so this one also goes to people who have been away. */
 async function announceEvent(event: GameEvent, now: Date, told: Set<string>): Promise<number> {
-  const title = `🎄 ${event.name} эхэллээ`;
+  const title = `${event.look.emoji} ${event.name} эхэллээ`;
   const body = `${event.boss.name} хотод орж ирлээ. ${event.line}.`;
   const everybody = await prisma.user.findMany({ where: { suspendedAt: null }, select: { id: true } });
   await prisma.notification.createMany({ data: everybody.map((u) => ({ userId: u.id, type: "event_start", title, body, metadata: { eventId: event.id } })) });
@@ -111,7 +111,7 @@ async function lastCall(event: GameEvent, users: Listener[]): Promise<string[]> 
     if (!next) return;
     await sendPushToUsers(ids, {
       ...REMINDER,
-      title: `🎄 Дахиад ${next.need - count} quest хийвэл чинийх`,
+      title: `${event.look.emoji} Дахиад ${next.need - count} quest хийвэл чинийх`,
       body: `«${event.name}» шөнө дунд дуусна. Шагнал нь дахиж гарахгүй.`,
       url: "/event",
     });

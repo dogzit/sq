@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { Check, ChevronRight, Clock, Hourglass, Lock, RotateCcw, Timer } from "lucide-react";
 import Boss from "@/components/boss/Boss";
 import CityScene from "@/components/boss/CityScene";
-import Garland from "@/components/event/Garland";
+import EventRow from "@/components/event/EventRow";
 import PillarIcon from "@/components/PillarIcon";
 import PrizeTile from "@/components/PrizeTile";
 import { splitLeadingEmoji } from "@/components/QuestCard";
@@ -84,7 +84,7 @@ export default function EventPage() {
         <div className="mx-auto max-w-md">
           <div className="text-center">
             <h1 className="font-display text-[2.35rem] font-black leading-none [text-shadow:0_3px_14px_rgba(0,0,0,.55)]">{event.name}</h1>
-            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-black/50 px-3.5 py-1.5 text-sm font-bold text-[#FFD564]">
+            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-black/50 px-3.5 py-1.5 text-sm font-bold" style={{ color: event.look.accent }}>
               <Clock size={15} aria-hidden="true" /> {eventWhen(event)}
             </p>
           </div>
@@ -111,9 +111,9 @@ export default function EventPage() {
 
       <div className="mx-auto max-w-2xl space-y-9 px-4 py-7">
         <section>
-          <h2 className="font-display text-xl font-bold leading-tight">Гирляндаа асаа</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Quest батлагдах бүрд нэг гэрэл асна</p>
-          <Garland lit={done} count={event.quests.length} gifts={event.rewards.map((r) => r.need)} className="mt-4" />
+          <h2 className="font-display text-xl font-bold leading-tight">{event.look.rowTitle}</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">{event.look.rowLine}</p>
+          <EventRow event={event} lit={done} className="mx-auto mt-4 block max-w-md" />
           <ul className="mt-3 grid grid-cols-2 gap-3">
             {event.rewards.map((r) => (
               <PrizeTile key={r.value} value={r.value} how={`${r.need} quest хийсэн хүнд`} purchaseId={progress?.owned[r.value]} onChange={mutate} />

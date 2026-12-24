@@ -34,12 +34,15 @@ export interface DateIdea {
   long?: true;
   /** Months (1-12) in which it makes sense */
   months?: number[];
+  /** Only on these days of every year, first and last as "MM-DD". Such a card lies on top. */
+  days?: [string, string];
   /** Only where its places are */
   capital?: true;
 }
 
 const WINTER = [11, 12, 1, 2, 3];
 const SUMMER = [5, 6, 7, 8, 9];
+const VALENTINE: [string, string] = ["02-08", "02-14"];
 
 export const DATE_IDEAS: DateIdea[] = [
   { id: "cocoa-walk", title: "☕ Халуун шоколадтай алхалт", description: "Халуун уух юм аваад хоёулаа нэг тойрог алх. Аяган дээрээ бие биеийнхээ нэрийг бичээд зургийг нь ав.", pillar: "EXPLORE", minutes: 30, places: ["square", "store"] },
@@ -81,6 +84,9 @@ export const DATE_IDEAS: DateIdea[] = [
   { id: "cloud-zoo", title: "☁️ Үүлний амьтад", description: "Зүлгэн дээр хэвтээд үүлнээс таван амьтан ол. Нэгийг нь заагаад зураг ав.", pillar: "CONNECT", minutes: 20, months: SUMMER, places: ["garden", "amusement"] },
   { id: "memory-jar", title: "🫙 Дурсамжийн сав", description: "Хоосон саванд хамтдаа хийсэн гурван зүйлээ цаасан дээр бичээд хий. Сар бүр нэмнэ.", pillar: "CREATE", minutes: 20 },
   { id: "sled", title: "🛷 Чарганы уралдаан", description: "Чарга, эсвэл картон хайрцагтай намхан толгой дээр гурван удаа гулга. Замаас хол.", pillar: "MOVE", minutes: 40, months: [12, 1, 2], long: true },
+  { id: "two-letters", title: "💌 Хоёр захидал, нэг цаг", description: "Нэгэн зэрэг бие биедээ захидал бич. Зэрэг солилцоод чимээгүй унш. Дараа нь дугтуйных нь зургийг ав, дотрыг нь биш.", pillar: "CREATE", minutes: 30, days: VALENTINE },
+  { id: "first-place", title: "🗺️ Анх танилцсан газар", description: "Анх танилцсан газартаа өдрөөр очоод тэр үеийнхээ байрлалаар зураг ав. Хол бол тэр мөчийг хамтдаа зур.", pillar: "EXPLORE", minutes: 40, long: true, days: VALENTINE },
+  { id: "five-reasons", title: "❤️ Таван шалтгаан", description: "Нэгнийхээ таалагддаг таван зүйлийг цаасан зүрхэн дээр бичээд өг. Нэг нь заавал инээдтэй байна.", pillar: "KIND", minutes: 20, days: VALENTINE },
   { id: "teach-me", title: "🧠 Надад нэгийг заа", description: "Тус бүр чаддаг нэг зүйлээ нөгөөдөө арван минутад заа: зангилаа, аккорд, хөзрийн мэх.", pillar: "EXPLORE", minutes: 25 },
 ];
 
@@ -97,17 +103,19 @@ const hash = (text: string) => {
 /** What the cards depend on. It is the same for both people of a pair. */
 export interface PairDay {
   month: number;
+  /** "MM-DD", for the cards of a special week */
+  day?: string;
   harsh: boolean;
   /** Both live in Ulaanbaatar, where the places are */
   capital?: boolean;
 }
 
 /** The cards still to swipe, in the same order for both people, so that likes can meet. */
-export function deckFor(pairId: string, seen: string[], { month, harsh, capital = true }: PairDay): DateIdea[] {
+export function deckFor(pairId: string, seen: string[], { month, day = "", harsh, capital = true }: PairDay): DateIdea[] {
   const gone = new Set(seen);
   return DATE_IDEAS
-    .filter((i) => !gone.has(i.id) && (!i.months || i.months.includes(month)) && !(i.long && harsh) && (capital || !i.capital))
-    .sort((a, b) => hash(pairId + a.id) - hash(pairId + b.id));
+    .filter((i) => !gone.has(i.id) && (!i.months || i.months.includes(month)) && (!i.days || (day >= i.days[0] && day <= i.days[1])) && !(i.long && harsh) && (capital || !i.capital))
+    .sort((a, b) => Number(!!b.days) - Number(!!a.days) || hash(pairId + a.id) - hash(pairId + b.id));
 }
 
 export const QUESTIONS = [

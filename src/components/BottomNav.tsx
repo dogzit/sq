@@ -5,8 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import {
-  Brain, Camera, Dumbbell, Gamepad2, Heart, Home, Images, LifeBuoy, Map as MapIcon, Medal, Plus,
-  Search, Shield, ShoppingBag, Tent, TreePine, Trophy, User, Users, UsersRound, Zap, type LucideIcon,
+  Brain, Camera, Dumbbell, Gamepad2, Heart, Home, Images, LifeBuoy, Map as MapIcon, Medal, PartyPopper, Plus,
+  Search, Shield, ShoppingBag, Tent, Trophy, User, Users, UsersRound, Zap, type LucideIcon,
 } from "lucide-react";
 import PillarIcon from "@/components/PillarIcon";
 import { splitLeadingEmoji } from "@/components/QuestCard";
@@ -45,7 +45,7 @@ function ActionSheet({ onClose, isAdmin }: { onClose: () => void; isAdmin: boole
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const open = quests.filter((q: any) => !q.submissions?.length).slice(0, 4);
   const places = [
-    ...(shownEvent() ? [{ href: "/event", label: "Event", icon: TreePine }] : []),
+    ...(shownEvent() ? [{ href: "/event", label: "Event", icon: PartyPopper }] : []),
     ...PLACES,
     ...(isAdmin ? [{ href: "/admin", label: "Админ", icon: Shield }] : []),
   ];

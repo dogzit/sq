@@ -1138,6 +1138,153 @@ const FRAMES: Record<string, { back?: (id: string) => ReactNode; front: (id: str
       </>
     ),
   },
+  // Only for people who finished three quests of the week before Tsagaan Sar
+  "tsagaansar-2027": {
+    front: (id) => (
+      <>
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#8FD0FF" />
+            <stop offset=".5" stopColor="#2E8BFF" />
+            <stop offset="1" stopColor="#1450B8" />
+          </linearGradient>
+        </defs>
+        {/* A blue silk scarf laid in waves, with a golden pattern on it */}
+        <path d={`M${range(145).map((i) => at(51.6 + 1.7 * Math.sin((i * Math.PI) / 6), i * 2.5)).join(" L")}Z M${range(73).map((i) => at(41.6, i * 5)).join(" L")}Z`} fill={`url(#${id})`} fillRule="evenodd" {...ink} strokeWidth="2.200" />
+        {/* Light on the crest of every wave */}
+        <g fill="none" stroke="#CFEAFF" strokeWidth="1.400" strokeLinecap="round" opacity=".9">
+          {range(12).map((i) => <path key={i} d={ringArc(50.700, i * 30 + 3.500, i * 30 + 11.500)} />)}
+        </g>
+        <circle r="45.200" fill="none" stroke="#0E3A86" strokeWidth="5" />
+        <g fill="none" stroke="#FFD564" strokeWidth="1.150" strokeLinecap="square" strokeLinejoin="miter">
+          {range(40).map((i) => <path key={i} transform={place(45.200, i * 9, i * 9)} d="M-2.700 1.500 V-1.500 H1.500 V.700 H-.500 V-.100" />)}
+        </g>
+        <circle r="42.300" fill="none" stroke="#FFD564" strokeWidth="1" />
+        {/* Five layers of boov on a silver plate, and sweets on top */}
+        <g transform="translate(0 -43)">
+          <ellipse cy=".500" rx="22" ry="3.400" fill="#E8EEF9" {...ink} />
+          <path d="M-17 .400 C-10 2.400 10 2.400 17 .400" fill="none" stroke="#AEBBD3" strokeWidth="1.100" strokeLinecap="round" />
+          {range(5).map((i) => {
+            const w = 17 - i * 1.900;
+            const y = -2.200 - i * 4.300;
+            return (
+              <g key={i}>
+                <rect x={n2(-w)} y={n2(y - 2.500)} width={n2(w * 2)} height="4.900" rx="2.400" fill={i % 2 ? "#F0B45C" : "#E39A3B"} {...ink} strokeWidth="1.300" />
+                <path d={`M${n2(-w + 3)} ${n2(y - 1.100)} H${n2(w - 4)}`} stroke="#FFE2AE" strokeWidth=".900" strokeLinecap="round" />
+                {range(4 - (i > 2 ? 1 : 0)).map((k) => <circle key={k} cx={n2((k - (i > 2 ? 1 : 1.500)) * (w / 2.300))} cy={n2(y + .500)} r=".900" fill="#8F4A12" />)}
+              </g>
+            );
+          })}
+          <g className="frame-shimmer">
+            <path d="M-6.500 -21.600 L-4.800 -25.600 L-1 -24.400 L-1.600 -21.400Z" fill="#fff" {...ink} strokeWidth="1.100" />
+            <path d="M1.400 -21.400 L2.400 -25.400 L6.400 -24.600 L6.400 -21.400Z" fill="#FFF3DC" {...ink} strokeWidth="1.100" />
+            <path d="M-3.600 -27.800 L-6 -30 V-25.600Z M3.200 -27.800 L5.600 -30 V-25.600Z" fill="#FF8AC4" {...ink} strokeWidth="1" />
+            <circle cx="-.200" cy="-27.800" r="3.300" fill="#FF3D8B" {...ink} strokeWidth="1.200" />
+          </g>
+        </g>
+        {/* 2027 is the year of the sheep */}
+        <g transform="translate(-41 40)">
+          <g className="frame-sway">
+            <path d="M-8 13 V20 M-2 15 V21 M6 15 V21 M11 13 V19" fill="none" stroke={INK} strokeWidth="4.600" strokeLinecap="round" />
+            <path d="M-8 13 V19 M-2 15 V20 M6 15 V20 M11 13 V18" fill="none" stroke="#5B4636" strokeWidth="2" strokeLinecap="round" />
+            <path d="M-12 14 C-17 12 -17 5 -13 3 C-14 -2 -8 -5 -5 -3 C-3 -7 4 -7 6 -3 C10 -5 15 -1 14 3 C18 5 17 12 13 13 C12 17 6 18 4 15 C1 18 -4 18 -6 15 C-8 17 -11 16 -12 14Z" fill="#FFFDF6" {...ink} />
+            <path d="M3 6 C6 4 9 6 8 9 M-3 9 C-1 7 2 8 1 11" fill="none" stroke="#D9CDBB" strokeWidth="1.200" strokeLinecap="round" />
+            <path d="M-13 -9 C-19 -11 -21 -6 -18 -4 C-15 -3 -13 -4 -12 -6Z M-1 -9 C5 -11 7 -6 4 -4 C1 -3 -1 -4 -2 -6Z" fill="#F2C9A8" {...ink} strokeWidth="1.500" />
+            <path d="M-13 -9 C-13 -1 -11 4 -7 4 C-3 4 -1 -1 -1 -9 C-1 -14 -13 -14 -13 -9Z" fill="#FFE3CC" {...ink} />
+            <path d="M-14 -10 C-17 -13 -14 -17 -11 -16 C-10 -20 -4 -20 -3 -16 C0 -17 3 -13 0 -10 C-3 -8 -5 -11 -7 -9 C-9 -11 -11 -8 -14 -10Z" fill="#FFFDF6" {...ink} />
+            <path d="M-11.400 -4.600 Q-10.200 -6.400 -9 -4.600 M-5 -4.600 Q-3.800 -6.400 -2.600 -4.600 M-8.200 -.600 L-7 .400 L-5.800 -.600" fill="none" stroke={INK} strokeWidth="1.300" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="-11.200" cy="-2" r="1.200" fill="#FF9DB5" /><circle cx="-2.800" cy="-2" r="1.200" fill="#FF9DB5" />
+            <path d="M-13 3 C-9 6 -5 6 -1 3 L0 6 C-2 8 -4 8.500 -5 8.500 L-6 15 L-9 13.600 L-11 15.400 L-9.500 8 C-11 7.500 -13 6.500 -13.500 5.500Z" fill="#2E8BFF" {...ink} strokeWidth="1.400" />
+          </g>
+        </g>
+        {/* Buuz, straight from the steamer */}
+        <g transform="translate(42 45)">
+          <g className="frame-bob" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" opacity=".85">
+            <path d="M-6 -17 C-9 -20 -4 -22 -7 -26 M1 -20 C-2 -23 3 -25 0 -29 M8 -17 C5 -20 10 -22 7 -26" />
+          </g>
+          {[[-8, 1, 1], [8, 1, 1], [0, -5, 1.060]].map(([x, y, s]) => (
+            <g key={x} transform={`translate(${x} ${y}) scale(${s})`}>
+              <path d="M-9 5 C-10 -2 -5 -6 -1.600 -7 C-1.200 -9 1.200 -9 1.600 -7 C5 -6 10 -2 9 5 C5 8 -5 8 -9 5Z" fill="#FFF4E0" {...ink} strokeWidth="1.500" />
+              <path d="M0 -6.500 V-2 M-3 -5 C-4 -2.500 -5 -1 -6 .500 M3 -5 C4 -2.500 5 -1 6 .500" fill="none" stroke="#D3A877" strokeWidth="1.200" strokeLinecap="round" />
+            </g>
+          ))}
+          <path d="M-19 5 H19 C18 11 12 14 0 14 C-12 14 -18 11 -19 5Z" fill="#E3213F" {...ink} />
+          <path d="M-15 8.600 H15" stroke="#FFD564" strokeWidth="1.400" strokeLinecap="round" strokeDasharray="2.600 2.600" />
+        </g>
+        <Spark r={64} deg={-34} size={5} />
+        <Spark r={64} deg={34} size={4} fill="#FFF3B8" i={1} />
+        <Spark r={65} deg={96} size={4} i={2} />
+      </>
+    ),
+  },
+  // Only for people who finished three quests of the week of the heart: a letter somebody wrote by hand
+  "heart-2027": {
+    front: (id) => (
+      <>
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#FF8FB8" />
+            <stop offset="1" stopColor="#E8245F" />
+          </linearGradient>
+        </defs>
+        {/* The striped edge of an airmail envelope */}
+        <circle r="46.800" fill="none" stroke={INK} strokeWidth="11" />
+        <circle r="46.800" fill="none" stroke="#FFF8EC" strokeWidth="8" />
+        {range(30).map((i) => {
+          const a = i * 12;
+          return <path key={i} d={`M${at(50.700, a + 2.600)} L${at(50.700, a + 9)} L${at(42.900, a + 6)} L${at(42.900, a - 1.200)}Z`} fill={i % 2 ? "#2E6FE0" : "#F0385F"} />;
+        })}
+        <path d={ringArc(49.600, -78, -28)} fill="none" stroke="#fff" strokeWidth="1.400" strokeLinecap="round" opacity=".8" />
+        {/* An open letter with what was inside */}
+        <g transform="translate(0 -52)">
+          <path d="M-17 -5 L0 -17 L17 -5 V11 H-17Z" fill="#E9CFA6" {...ink} />
+          <g className="frame-bob">
+            <path d="M-12 -9 H12 V8 H-12Z" fill="#fff" {...ink} strokeWidth="1.500" />
+            <path d="M-8.500 -5.400 H-5 M5 -5.400 H8.500" stroke="#B9B2CC" strokeWidth="1.300" strokeLinecap="round" />
+            <path transform="translate(0 -5) scale(.62)" d="M0 14 C-22 -2 -16 -17 -6 -15 C-2 -14 0 -10 0 -8 C0 -10 2 -14 6 -15 C16 -17 22 -2 0 14Z" fill={`url(#${id})`} {...ink} strokeWidth="2.600" />
+            <path d="M-6 -10 C-7 -8.500 -6.800 -7 -6.200 -6" fill="none" stroke="#fff" strokeWidth="1.300" strokeLinecap="round" />
+          </g>
+          <path d="M-17 -5 L-1.500 5 Q0 6 1.500 5 L17 -5 V11 H-17Z" fill="#FFF1D9" {...ink} />
+          <path d="M-16.200 10.400 L-4 2.800 M16.200 10.400 L4 2.800" fill="none" stroke="#D9B98A" strokeWidth="1.300" strokeLinecap="round" />
+        </g>
+        {/* The pigeon of the post office */}
+        <g transform="translate(-41 40)">
+          <g className="frame-bob">
+            <path d="M-13 9 L-24 13 L-20 16 L-24 20 L-9 17Z" fill="#7F8FC4" {...ink} />
+            <path d="M-3 18 V22 M3 18 V22" stroke="#FF8A2B" strokeWidth="2.200" strokeLinecap="round" />
+            <path d="M9 -8 C15 0 13 14 3 18 C-6 21 -16 17 -16 8 C-16 2 -10 1 -7 -3 C-5 -14 5 -15 9 -8Z" fill="#C9D4F2" {...ink} />
+            <path d="M-8 -.500 C-3 3 5 2.600 10.200 -1.600 C10 -4.500 9.500 -6.500 8.600 -8.200 C5 -5.500 -2 -5 -5.800 -7 C-6.500 -4.500 -7 -2 -8 -.500Z" fill="#6FCFB0" />
+            <path d="M-14 6 C-9 3 0 6 2 13 C-4 17 -13 15 -14 6Z" fill="#9FB0DE" {...ink} strokeWidth="1.500" />
+            <path d="M-9 9 C-6 9 -4 10 -2 12" fill="none" stroke="#5F70A8" strokeWidth="1.200" strokeLinecap="round" />
+            <circle cx="3" cy="-8" r="2" fill="#fff" stroke={INK} strokeWidth="1" /><circle cx="3.500" cy="-8" r=".900" fill={INK} />
+            <path d="M-6 -11 C-4 -17 6 -18 9 -11 L14 -10.400 C12 -8.400 -3 -8.600 -6 -11Z" fill="#2E6FE0" {...ink} strokeWidth="1.500" />
+            <path d="M8.600 -7.600 L16 -5 L9.400 -3.600Z" fill="#FF8A2B" {...ink} strokeWidth="1.300" />
+            <g transform="translate(17 1) rotate(9)">
+              <path d="M-7 -5 H8 V5.500 H-7Z" fill="#fff" {...ink} strokeWidth="1.500" />
+              <path d="M-7 -5 L.500 1.400 L8 -5" fill="none" {...ink} strokeWidth="1.200" />
+              <circle cx=".500" cy="1.200" r="1.900" fill="#F0385F" stroke={INK} strokeWidth=".800" />
+            </g>
+          </g>
+        </g>
+        {/* A rose that was not bought */}
+        <g transform="translate(43 42)">
+          <g className="frame-sway">
+            <path d="M0 4 C1 11 -1 16 -6 21" fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" />
+            <path d="M0 4 C1 11 -1 16 -6 21" fill="none" stroke="#2FA56C" strokeWidth="2.400" strokeLinecap="round" />
+            <path d="M0 12 C4 6 12 7 14 11 C10 16 4 16 0 12Z M-2 15 C-9 9 -15 12 -16 16 C-11 20 -5 19 -2 15Z" fill="#3CC47F" {...ink} strokeWidth="1.500" />
+            <path d="M-12 -7 C-13 -15 -5 -18 0 -15 C5 -18 13 -15 12 -7 C13 2 6 8 0 8 C-6 8 -13 2 -12 -7Z" fill="#E8245F" {...ink} />
+            <path d="M-12 -7 C-7 -9 -4 -4 0 -1 C4 -4 7 -9 12 -7 C12 0 6 7 0 8 C-6 7 -12 0 -12 -7Z" fill="#FF5C8D" {...ink} strokeWidth="1.300" />
+            <path d="M-6 -8 C-6 -13 6 -13 6 -8 C6 -4 1 -3 0 -6 C0 -8 3 -8 3 -7" fill="none" stroke="#7A0F35" strokeWidth="1.400" strokeLinecap="round" />
+          </g>
+        </g>
+        {[[62, -38, 0.3], [64, 40, 0.24], [63, 92, 0.26]].map(([r, deg, s], i) => (
+          <g key={deg} transform={`${place(r, deg)} scale(${s})`}>
+            <path className="frame-twinkle" style={{ animationDelay: `${-i * 0.8}s` }} d="M0 14 C-22 -2 -16 -17 -6 -15 C-2 -14 0 -10 0 -8 C0 -10 2 -14 6 -15 C16 -17 22 -2 0 14Z" fill="#FF7AA8" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+          </g>
+        ))}
+      </>
+    ),
+  },
   "hero-helm": {
     back: () => (
       <>

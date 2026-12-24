@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { keepGood } from "@/lib/ai-quest";
+import { bossOfWeek } from "@/lib/bosses";
 import { withoutDoubles } from "@/lib/event-quests";
 import { eventBounds, eventWhen, EVENTS, isFestive, liveEvent, newYearNight, shownEvent } from "@/lib/events";
 import { mongoliaDateKey, mongoliaWeekKey, weekBounds } from "@/lib/mongolia-time";
@@ -38,6 +39,18 @@ describe("events", () => {
     expect(at("2027-01-04T00:00:00")).toEqual([null, null]);
     // Holidays: everybody has time for it
     expect(isFreeDay(ub("2026-12-28T10:00:00"))).toBe(true);
+  });
+
+  it("has one week for Tsagaan Sar and one for the heart, right after each other", () => {
+    const at = (time: string) => [shownEvent(ub(time))?.id ?? null, liveEvent(ub(time))?.id ?? null];
+    expect(at("2027-01-26T23:59:00")).toEqual([null, null]);
+    expect(at("2027-01-27T00:00:00")).toEqual(["tsagaansar-2027", null]);
+    expect(at("2027-02-07T23:59:00")).toEqual(["tsagaansar-2027", "tsagaansar-2027"]);
+    expect(at("2027-02-08T00:00:00")).toEqual(["heart-2027", "heart-2027"]);
+    expect(at("2027-02-15T00:00:00")).toEqual([null, null]);
+    expect(["2027-01-25", "2027-02-01", "2027-02-08", "2027-02-15"].map((w) => !!bossOfWeek(w).special)).toEqual([false, true, true, false]);
+    // Each event has a boss, a look and rewards of its own
+    for (const of of [EVENTS.map((e) => e.boss.id), EVENTS.map((e) => e.look.row), EVENTS.map((e) => e.look.edge), EVENTS.flatMap((e) => e.rewards.map((r) => r.value))]) expect(new Set(of).size).toBe(of.length);
   });
 
   it("says how long it takes and how long it lasts", () => {

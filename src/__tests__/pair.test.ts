@@ -49,6 +49,16 @@ describe("the ideas", () => {
     expect(harsh.some((i) => i.long || i.id === winter[0])).toBe(false);
   });
 
+  it("lie on top of the others in the week of Valentine, and are gone after it", () => {
+    const on = (day: string) => deckFor("p1", [], { month: 2, day, harsh: false });
+    const special = DATE_IDEAS.filter((i) => i.days);
+    for (const day of ["02-08", "02-14"]) {
+      expect(new Set(on(day).slice(0, special.length))).toEqual(new Set(special));
+      expect(on(day)).toHaveLength(on("02-15").length + special.length);
+    }
+    for (const day of ["02-07", "02-15"]) expect(on(day).some((i) => i.days)).toBe(false);
+  });
+
   it("asks every question once before one comes back", () => {
     const days = QUESTIONS.map((_, i) => new Date(Date.UTC(2026, 11, 24 + i)).toISOString().slice(0, 10));
     expect(new Set(days.map((d) => questionFor("p1", d))).size).toBe(QUESTIONS.length);

@@ -1,7 +1,7 @@
 import { EVENTS } from "@/lib/events";
 
 /** The weekly bosses. Each one is a habit that keeps people on the phone. Safe for client and server. */
-export type BossId = "SCROLL" | "PING" | "AUTOPLAY" | "LIKE" | "NEWYEAR";
+export type BossId = "SCROLL" | "PING" | "AUTOPLAY" | "LIKE" | "NEWYEAR" | "GUEST" | "CUPID";
 
 export interface BossInfo {
   id: BossId;
