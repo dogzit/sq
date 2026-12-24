@@ -155,8 +155,8 @@ export default function LobbyDetailPage() {
 
   async function removeMember({ user: { id, username, displayName } }: LobbyDetail["members"][number]) {
     setPicked(null);
-    const text = `${inClass ? "Энэ анги" : "Энэ баг"} дахь XP нь устана. Хуучин кодоороо дахин орж чадахгүй. Буцааж урих бол @${username} гэж бичээрэй.`;
-    if (!(await askConfirm({ title: `${displayName}-г ${inClass ? "ангиас" : "багаас"} хасах уу?`, text, yes: "Хасах", danger: true }))) return;
+    const text = `${displayName} ${inClass ? "энэ анги" : "энэ баг"} дахь XP-гээ алдана. Хуучин кодоороо дахин орж чадахгүй. Буцааж урих бол @${username} гэж бичээрэй.`;
+    if (!(await askConfirm({ title: inClass ? "Ангиас хасах уу?" : "Багаас хасах уу?", text, yes: "Хасах", danger: true }))) return;
     setBusy(true);
     if (await send(`/api/lobbies/${lobbyId}/members/${id}`, "DELETE")) {
       toast.success("Хаслаа");

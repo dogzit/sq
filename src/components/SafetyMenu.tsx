@@ -70,7 +70,7 @@ export default function SafetyMenu({ kind, subjectId, person, onBlocked, onRemov
       <button onClick={() => setView("menu")} aria-label={`${person.displayName}: мэдэгдэх, блоклох`} className={`press relative flex flex-shrink-0 items-center justify-center text-muted-foreground hover:text-foreground ${className}`}>
         <MoreHorizontal size={19} aria-hidden="true" />
       </button>
-      <Sheet open={view !== null} onClose={() => setView(null)} title={view === "report" ? "Юу болсон бэ?" : view === "block" ? `${person.displayName}-г блоклох уу?` : person.displayName}>
+      <Sheet open={view !== null} onClose={() => setView(null)} title={view === "report" ? "Юу болсон бэ?" : view === "block" ? "Блоклох уу?" : person.displayName}>
         {view === "menu" && (
           <ul>
             {onRemove && (
@@ -121,7 +121,7 @@ export default function SafetyMenu({ kind, subjectId, person, onBlocked, onRemov
 
         {view === "block" && (
           <>
-            <p className="leading-relaxed text-muted-foreground">Чат, сэтгэгдэл, зураг нь чамд харагдахгүй. Та хоёр найз биш болж, бие биеэ хайж олох, урих, газрын зураг дээр харах боломжгүй болно. Түүнд мэдэгдэхгүй. Профайлаасаа буцааж болно.</p>
+            <p className="leading-relaxed text-muted-foreground"><b className="text-foreground">{person.displayName}</b> юу бичиж, ямар зураг оруулсан нь чамд харагдахгүй. Та хоёр найз биш болж, бие биеэ хайж олох, урих, газрын зураг дээр харах боломжгүй болно. Түүнд мэдэгдэхгүй. Профайлаасаа буцааж болно.</p>
             <div className="mt-5 flex gap-3">
               <button onClick={() => setView(null)} className="btn-game-outline flex-1">Болих</button>
               <button onClick={() => run(block, "Блоклолоо")} disabled={busy} className="btn-game btn-pink flex-1">Блоклох</button>

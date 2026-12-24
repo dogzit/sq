@@ -379,7 +379,7 @@ function RPSBoard({ state, myId, oppName, busy, onMove }: { state: RPSState; myI
   const hasMoved = myMove && myMove !== "HIDDEN";
   return (
     <>
-      <Turn>{hasMoved ? `${oppName}-г хүлээж байна` : "Сонго!"}</Turn>
+      <Turn>{hasMoved ? `${oppName} сонгож байна` : "Сонго!"}</Turn>
       <div className="grid grid-cols-3 gap-2.5">
         {(Object.keys(HANDS) as RPSMove[]).map((m) => {
           const { icon: Icon, mn } = HANDS[m];

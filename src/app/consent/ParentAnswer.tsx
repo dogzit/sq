@@ -101,7 +101,7 @@ export default function ParentAnswer() {
           <section className="pt-8" role="status">
             <Check size={52} strokeWidth={3} className="text-[#C8FF3D]" aria-hidden="true" />
             <h1 className="mt-4 font-display text-3xl font-extrabold leading-tight">Бүгдийг устгалаа</h1>
-            <p className="mt-3 text-[17px] leading-relaxed text-[#C9C4DC]">{consent?.child.displayName}-н бүртгэл, зураг, бичсэн зүйл манай апп дээр үлдээгүй. Өгөгдлийн сангийн нөөц хуулбарт түр үлдэж болно.</p>
+            <p className="mt-3 text-[17px] leading-relaxed text-[#C9C4DC]">{consent?.child.displayName} нэртэй бүртгэл, зураг, бичсэн зүйл манай апп дээр үлдээгүй. Өгөгдлийн сангийн нөөц хуулбарт түр үлдэж болно.</p>
           </section>
         ) : error ? (
           <p className="py-16 text-[17px] leading-relaxed" role="alert">{error}</p>
@@ -182,7 +182,7 @@ export default function ParentAnswer() {
         )}
       </div>
       <Sheet open={asking} onClose={() => setAsking(false)} title="Бүрмөсөн устгах уу?">
-        <p className="leading-relaxed text-muted-foreground">{consent?.child.displayName}-н бүртгэл, оруулсан зураг, бичлэг, чат, оноо бүгд устна. Буцааж сэргээх боломжгүй.</p>
+        <p className="leading-relaxed text-muted-foreground">{consent?.child.displayName} нэртэй бүртгэл, оруулсан зураг, бичлэг, чат, оноо бүгд устна. Буцааж сэргээх боломжгүй.</p>
         <div className="mt-5 flex gap-3">
           <button onClick={() => setAsking(false)} className="btn-game-outline flex-1">Болих</button>
           <button onClick={erase} disabled={busy} className="btn-game btn-pink flex-1">{busy ? "Устгаж байна..." : "Тийм, устга"}</button>

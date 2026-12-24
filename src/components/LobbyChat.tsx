@@ -243,7 +243,7 @@ export default function LobbyChat({ lobbyId, canManage = false }: { lobbyId: str
                 <button
                   onClick={() => startReply(m)}
                   className={`relative flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-opacity before:absolute before:-inset-1.5 before:content-[''] focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 ${last ? "mb-5" : ""}`}
-                  aria-label={`${m.user.displayName}-д хариулах`}
+                  aria-label={`Хариулах: ${m.user.displayName}`}
                 >
                   <CornerUpLeft size={16} aria-hidden="true" />
                 </button>

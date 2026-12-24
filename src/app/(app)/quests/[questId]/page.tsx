@@ -430,8 +430,8 @@ export default function QuestDetailPage() {
 
   /** A teacher takes down the photo of a student. */
   async function removePhoto(sub: Submission) {
-    const text = "Зураг бүрмөсөн устаж, авсан XP, coin нь буцна. Сурагчид мэдэгдэл очно.";
-    if (!(await askConfirm({ title: `${sub.user.displayName}-ийн зургийг устгах уу?`, text, yes: "Устгах", danger: true }))) return;
+    const text = `Илгээсэн: ${sub.user.displayName}. Зураг бүрмөсөн устаж, авсан XP, coin нь буцна. Сурагчид мэдэгдэл очно.`;
+    if (!(await askConfirm({ title: "Энэ зургийг устгах уу?", text, yes: "Устгах", danger: true }))) return;
     try {
       await fetchJson(`/api/submissions/${sub.id}`, { method: "DELETE" });
       toast.success("Устгалаа");

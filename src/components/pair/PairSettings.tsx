@@ -42,7 +42,7 @@ export default function PairSettings({ open, onClose, pair, refresh }: { open: b
     <Sheet open={open} onClose={() => { setEnding(false); onClose(); }} title={ending ? "Хосоо зогсоох уу?" : "Та хоёрын тохиргоо"}>
       {ending ? (
         <>
-          <p className="leading-relaxed text-muted-foreground">{partner.displayName}-д мэдэгдэл очихгүй, гэхдээ түүний хуудас ч хаагдана. Амьтан, хариултуудыг чинь 30 хоног хадгална. Тэр хугацаанд дахин хос болбол бүгд буцаж ирнэ, үгүй бол бүрмөсөн устана.</p>
+          <p className="leading-relaxed text-muted-foreground">{partner.displayName} мэдэгдэл авахгүй, гэхдээ түүний хуудас ч хаагдана. Амьтан, хариултуудыг чинь 30 хоног хадгална. Тэр хугацаанд дахин хос болбол бүгд буцаж ирнэ, үгүй бол бүрмөсөн устана.</p>
           <p className="mt-3 leading-relaxed text-muted-foreground">Чиний илгээсэн зураг чиний түүхэнд үлдэнэ. Та хоёр найз хэвээр байна.</p>
           <div className="mt-5 flex gap-3">
             <button onClick={() => setEnding(false)} className="btn-game-outline flex-1">Буцах</button>

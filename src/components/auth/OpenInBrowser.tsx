@@ -13,7 +13,7 @@ export default function OpenInBrowser() {
   const look = "mt-3 inline-flex min-h-11 items-center gap-2 font-bold text-[#C8FF3D]";
   return (
     <div className="mb-5 rounded-2xl bg-[#221F33] px-4 pb-1 pt-4 text-[15px] leading-snug">
-      <p>Чи өөр апп дотор нээсэн байна. {browser === "in-app-ios" ? "Safari" : "Chrome"}-аар нээвэл нэвтрэлт чинь хадгалагдаж, мэдэгдэл ирнэ.</p>
+      <p>Чи өөр апп дотор нээсэн байна. {browser === "in-app-ios" ? "Safari-аар" : "Chrome-оор"} нээвэл нэвтрэлт чинь хадгалагдаж, мэдэгдэл ирнэ.</p>
       {browser === "in-app-android" ? (
         <a href={chromeLink(window.location.href)} className={look}><ExternalLink size={18} aria-hidden="true" /> Chrome-оор нээх</a>
       ) : (

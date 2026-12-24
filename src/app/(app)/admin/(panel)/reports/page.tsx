@@ -61,7 +61,7 @@ export default function AdminReportsPage() {
   useEffect(() => { load(); }, [load]);
 
   async function act(report: Report, action: Action) {
-    if (action === "SUSPEND" && !(await askConfirm({ title: `${report.target.displayName}-н бүртгэлийг хаах уу?`, text: "Дараа нь буцааж нээж болно.", yes: "Хаах", danger: true }))) return;
+    if (action === "SUSPEND" && !(await askConfirm({ title: `${report.target.displayName} нэртэй бүртгэлийг хаах уу?`, text: "Дараа нь буцааж нээж болно.", yes: "Хаах", danger: true }))) return;
     if (action === "REMOVE" && !(await askConfirm({ title: "Бүрмөсөн устгах уу?", yes: "Устгах", danger: true }))) return;
     setBusy(report.id);
     try {

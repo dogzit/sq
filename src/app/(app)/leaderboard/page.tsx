@@ -129,8 +129,8 @@ function Leaderboard() {
 
           {above && (
             <p className="mt-4 rounded-xl bg-volt/12 px-4 py-3 text-[15px]">
-              <span className="font-bold">{above.displayName}</span>-г гүйцэхэд{" "}
-              <span className="font-display font-bold text-volt tnum">{xpOf(above) - xpOf(list[mine]) + 1} XP</span> дутуу байна.
+              Чиний өмнө <span className="font-bold">{above.displayName}</span> байна. Гүйцэхэд{" "}
+              <span className="font-display font-bold text-volt tnum">{xpOf(above) - xpOf(list[mine]) + 1} XP</span> дутуу.
             </p>
           )}
 

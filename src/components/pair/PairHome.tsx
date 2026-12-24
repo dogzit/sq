@@ -72,7 +72,7 @@ export default function PairHome({ pair, refresh }: { pair: PairView; refresh: (
               buzz([12, 30, 12]);
               setHops((n) => n + 1);
             }}
-            aria-label={`${petName}-г илэх`}
+            aria-label={`Илэх: ${petName}`}
             className="flex-shrink-0"
           >
             <motion.span key={hops} className="block" animate={hops ? { y: [0, -26, 0, -10, 0], rotate: [0, -5, 4, 0, 0] } : {}} transition={{ duration: 0.65 }}>

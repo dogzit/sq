@@ -67,7 +67,7 @@ export default function PushUpsPage() {
             <Lock size={48} strokeWidth={1.7} className="mx-auto text-neon-gold" aria-hidden="true" />
             <h2 className="mt-4 font-display text-3xl font-black leading-tight">Булчин чинь амарч байна</h2>
             <p className="mt-3 text-[17px] leading-relaxed text-muted-foreground">
-              {status!.daysLeft} хоногийн дараа буюу {fmt(status!.nextUnlockAt)}-д дахин нээгдэнэ.
+              {status!.daysLeft} хоногийн дараа дахин нээгдэнэ: {fmt(status!.nextUnlockAt)}
             </p>
             <p className="mt-6 font-display text-xl font-bold">Нийт <span className="text-volt tnum">{status!.pushupTotalReps}</span> удаа суниалаа</p>
           </div>

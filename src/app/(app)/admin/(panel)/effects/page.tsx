@@ -68,7 +68,7 @@ export default function AdminEffectsPage() {
           <Row
             key={e.id}
             lead={isBuff ? <Sparkles size={22} className="text-volt" aria-hidden="true" /> : <Skull size={22} className="text-neon-pink" aria-hidden="true" />}
-            title={`${e.caster.displayName}, ${e.target.displayName}-д`}
+            title={`${e.caster.displayName} → ${e.target.displayName}`}
             detail={`${isBuff ? "Ивээл" : "Хараал"}, XP ×${e.multiplier}`}
             meta={<span>{timeLeft(e.expiresAt)} үлдсэн</span>}
           >

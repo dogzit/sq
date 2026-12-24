@@ -14,7 +14,7 @@ function news({ milestone, date, today, pet, partner, liked, canStart }: PairVie
   if (today.theyAnswered && !today.mine) return `${partner.displayName} асуултад хариулсан`;
   if (!today.mine) return today.question;
   if (!date && liked.length > 0 && canStart) return "Санаа чинь нийлсэн. Товлох уу?";
-  return pet.fed.partner ? "Өнөөдөр хоёулаа ирсэн" : `${partner.displayName}-г хүлээж байна`;
+  return pet.fed.partner ? "Өнөөдөр хоёулаа ирсэн" : `Одоо ${partner.displayName} ирэх ээлж`;
 }
 
 /** The way from the first page to the pair: only for people who have one, or who were asked. */

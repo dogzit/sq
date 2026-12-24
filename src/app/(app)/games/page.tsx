@@ -268,7 +268,7 @@ export default function GamesHubPage() {
           )}
 
           <button onClick={sendChallenge} disabled={!selectedFriend || busy || coins < stake} className="btn-game mt-3 w-full !py-4 text-base">
-            {coins < stake ? "Coin хүрэхгүй байна" : selectedFriend ? `${selectedFriend.displayName}-г дуудах` : "Эхлээд найзаа сонго"}
+            {coins < stake ? "Coin хүрэхгүй байна" : selectedFriend ? `${selectedFriend.displayName}, тоглоё!` : "Эхлээд найзаа сонго"}
           </button>
         </section>
 

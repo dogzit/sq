@@ -134,7 +134,7 @@ export default function PairDates({ pair, refresh }: { pair: PairView; refresh: 
 
       {top ? (
         <div className="mt-4">
-          <p className="mb-3 text-sm text-muted-foreground">Таалагдвал баруун тийш шудар. {partner.displayName}-д бас таалагдвал энд гарч ирнэ.</p>
+          <p className="mb-3 text-sm text-muted-foreground">Таалагдвал баруун тийш шудар. {partner.displayName} бас тэгвэл энд гарч ирнэ.</p>
           <div className="relative h-[19rem]">
             {next.slice(0, 2).reverse().map((i, k, all) => {
               const depth = all.length - k;

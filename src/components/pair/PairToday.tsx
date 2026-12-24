@@ -122,8 +122,8 @@ export default function PairToday({ pair, refresh }: { pair: PairView; refresh: 
             onChange={(e) => setNote(e.target.value)}
             maxLength={120}
             required
-            aria-label={`${partner.displayName}-д зурвас`}
-            placeholder={today.note.mine ? `Чи: ${today.note.mine}` : `${partner.displayName}-д өнөөдрийн зурвас`}
+            aria-label={`Зурвас: ${partner.displayName}`}
+            placeholder={today.note.mine ? `Чи: ${today.note.mine}` : "Өнөөдрийн зурвасаа бич"}
             className="h-13 min-w-0 flex-1 rounded-2xl border border-border bg-secondary px-4 text-base placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-neon-pink"
           />
           <button disabled={busy || !note.trim()} aria-label="Илгээх" className="press flex h-13 w-13 flex-shrink-0 items-center justify-center rounded-2xl bg-neon-pink text-[#22000E] disabled:opacity-40"><Send size={21} aria-hidden="true" /></button>
