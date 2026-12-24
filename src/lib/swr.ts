@@ -210,14 +210,14 @@ export function useSuggestedUsers() {
 }
 
 export function useLocations(lobbyId: string) {
-  const live = useIsLive();
   const { data, error, isLoading, mutate } = useSWR(
     lobbyId ? `/api/location?lobbyId=${lobbyId}` : null,
     fetcher,
     {
       ...defaultConfig,
       // Pusher pushes live updates; SWR is just the warm-start snapshot + safety net.
-      refreshInterval: live ? 180_000 : 60_000,
+      // Always every minute: a person who stopped sharing must disappear soon.
+      refreshInterval: 60_000,
       dedupingInterval: 5000,
     }
   );
