@@ -22,7 +22,8 @@ export interface DoneQuest {
   at: Date;
   pillar: Pillar | null;
   minutes: number;
-  inTeam: boolean;
+  /** The team it was done in, null for a public quest */
+  team: string | null;
   approveCount: number;
 }
 
@@ -31,7 +32,7 @@ export async function doneQuests(): Promise<DoneQuest[]> {
   const [current, past] = await Promise.all([
     prisma.questSubmission.findMany({
       where: { vetoStatus: "APPROVED" },
-      select: { userId: true, createdAt: true, approveCount: true, quest: { select: { pillar: true, minutes: true, lobbyId: true } } },
+      select: { userId: true, createdAt: true, approveCount: true, quest: { select: { pillar: true, minutes: true, lobby: { select: { name: true } } } } },
     }),
     prisma.pastQuest.findMany({
       where: { status: "APPROVED" },
@@ -39,8 +40,8 @@ export async function doneQuests(): Promise<DoneQuest[]> {
     }),
   ]);
   return [
-    ...past.map(({ doneAt, teamName, ...p }) => ({ ...p, at: doneAt, inTeam: teamName !== null })),
-    ...current.map(({ createdAt, quest, ...s }) => ({ ...s, at: createdAt, pillar: quest.pillar, minutes: quest.minutes, inTeam: quest.lobbyId !== null })),
+    ...past.map(({ doneAt, teamName, ...p }) => ({ ...p, at: doneAt, team: teamName })),
+    ...current.map(({ createdAt, quest, ...s }) => ({ ...s, at: createdAt, pillar: quest.pillar, minutes: quest.minutes, team: quest.lobby?.name ?? null })),
   ].sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
@@ -49,10 +50,9 @@ export async function doneQuests(): Promise<DoneQuest[]> {
  * and `hours` is an estimate: the planned minutes of each approved quest added up.
  */
 export async function getImpact(now = new Date()) {
-  const [approved, people, groups, votes, pastVotes, pulses] = await Promise.all([
+  const [approved, people, votes, pastVotes, pulses] = await Promise.all([
     doneQuests(),
     prisma.user.count({ where: { emailVerified: true } }),
-    prisma.lobby.count({ where: { isActive: true, members: { some: {} } } }),
     prisma.vetoVote.count(),
     prisma.pastQuest.aggregate({ _sum: { approveCount: true, rejectCount: true } }),
     prisma.pulseCheck.groupBy({
@@ -71,7 +71,7 @@ export async function getImpact(now = new Date()) {
     minutes += s.minutes;
     if (s.pillar) pillars[s.pillar]++;
     // A lobby quest nobody voted on is approved when the time runs out. That is not a vote.
-    if (s.inTeam && s.approveCount > 0) friendVerified++;
+    if (s.team && s.approveCount > 0) friendVerified++;
     const week = mongoliaWeekKey(s.at);
     if (weekly.has(week)) weekly.set(week, weekly.get(week)! + 1);
   }
@@ -82,7 +82,8 @@ export async function getImpact(now = new Date()) {
     hours: Math.round(minutes / 60),
     doers: new Set(approved.map((s) => s.userId)).size,
     people,
-    groups,
+    // A team that starts again in a new season under the same name is one team
+    groups: new Set(approved.flatMap((s) => s.team ?? [])).size,
     votes: votes + (pastVotes._sum.approveCount ?? 0) + (pastVotes._sum.rejectCount ?? 0),
     pillars,
     weekly: [...weekly].map(([week, count]) => ({ week, count })),

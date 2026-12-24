@@ -166,14 +166,14 @@ describe("impact export", () => {
     approveCount: 1,
     pillar: "KIND" as const,
     minutes: 30,
-    inTeam: true,
+    team: "10Б" as string | null,
     ...over,
   });
   const pulse = (week: string, n: number) => ({ week, _avg: { connected: 3.26, outsideDays: 4 }, _count: { _all: n } });
 
   it("counts per week, and hides survey averages of small groups", () => {
     const rows = weeklyRows(
-      [sub("a", "2026-12-21T01:00:00Z"), sub("a", "2026-12-22T01:00:00Z", { inTeam: false }), sub("b", "2026-12-15T01:00:00Z")],
+      [sub("a", "2026-12-21T01:00:00Z"), sub("a", "2026-12-22T01:00:00Z", { team: null }), sub("b", "2026-12-15T01:00:00Z")],
       [pulse("2026-12-21", MIN_GROUP), pulse("2026-12-14", MIN_GROUP - 1)],
     );
     expect(rows).toMatchObject([

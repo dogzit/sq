@@ -43,7 +43,10 @@ export async function startNewSeason(db: PrismaClient): Promise<SeasonReport> {
         INSERT INTO "PastQuest" ("id", "season", "userId", "title", "pillar", "minutes", "teamName", "caption", "status",
                                  "mediaType", "mediaUrl", "extraMediaUrls", "approveCount", "rejectCount", "xpAwarded", "doneAt")
         SELECT s."id", ${season}, s."userId", q."title", q."pillar", q."minutes", l."name", s."caption", s."vetoStatus",
-               s."mediaType", s."mediaUrl", s."extraMediaUrls", s."approveCount", s."rejectCount", s."xpAwarded", s."createdAt"
+               s."mediaType", s."mediaUrl", s."extraMediaUrls",
+               (SELECT COUNT(*)::int FROM "VetoVote" v WHERE v."submissionId" = s."id" AND v."verdict" = 'APPROVE'),
+               (SELECT COUNT(*)::int FROM "VetoVote" v WHERE v."submissionId" = s."id" AND v."verdict" = 'REJECT'),
+               s."xpAwarded", s."createdAt"
         FROM "QuestSubmission" s
         JOIN "Quest" q ON q."id" = s."questId"
         LEFT JOIN "Lobby" l ON l."id" = q."lobbyId"`;

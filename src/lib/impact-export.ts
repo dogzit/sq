@@ -13,7 +13,7 @@ export function weeklyRows(done: DoneQuest[], pulses: Pulse[]) {
     w.quests++;
     w.people.add(s.userId);
     w.minutes += s.minutes;
-    if (s.inTeam && s.approveCount > 0) w.friendApproved++;
+    if (s.team && s.approveCount > 0) w.friendApproved++;
     if (s.pillar) w.pillars[s.pillar] = (w.pillars[s.pillar] ?? 0) + 1;
     weeks.set(key, w);
   }

@@ -756,9 +756,8 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect([await db.lobby.count(), await db.quest.count(), await db.questSubmission.count(), await db.userShopItem.count()]).toEqual([0, 0, 0, 0]);
       expect(await db.friendship.count({ where: { requesterId: a.id } })).toBe(1);
 
-      // The public numbers do not fall because the game started again. Only the groups are new.
-      const after = await getImpact();
-      expect({ ...after, groups: 0 }).toEqual({ ...before, groups: 0 });
+      // The public numbers do not fall because the game started again
+      expect(await getImpact()).toEqual(before);
 
       const mine = (await call(a, history)).data;
       expect(mine.seasons).toMatchObject([{ season: plan.season, xp: 900, coins: 77, level: 4, streak: 6, quests: 1 }]);

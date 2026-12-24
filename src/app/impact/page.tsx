@@ -49,7 +49,7 @@ const TEXT = {
     lines: (d: { quests: number; friendVerified: number; hours: number; doers: number; groups: number; votes: number }) => [
       ["Quests completed", d.quests, `${d.friendVerified} of them approved by a vote of friends`],
       ["Hours away from the feed", d.hours, "Estimate: the planned minutes of each quest, added up"],
-      ["People who took part", d.doers, `in ${d.groups} groups`],
+      ["People who took part", d.doers, `in ${d.groups} ${d.groups === 1 ? "group" : "groups"}`],
       ["Votes friends gave each other", d.votes, "Each one is a person looking at a friend's photo and deciding"],
     ],
     weekly: "Week by week",
