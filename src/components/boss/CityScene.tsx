@@ -8,7 +8,14 @@ import type { Sky } from "@/lib/weather";
 
 type Phase = "dawn" | "day" | "dusk" | "night";
 
-const PALETTE: Record<Phase, { sky: string[]; far: string; mid: string; near: string; window: string }> = {
+interface CityColors {
+  far: string;
+  mid: string;
+  near: string;
+  window: string;
+}
+
+const PALETTE: Record<Phase, { sky: string[] } & CityColors> = {
   dawn: { sky: ["#2A1E5C", "#8C3F86", "#FF9A7A"], far: "#5B3B7D", mid: "#35255A", near: "#17122B", window: "#FFD98A" },
   day: { sky: ["#1C4FB8", "#4C93DE", "#BFE3F2"], far: "#6C93C4", mid: "#3A5C95", near: "#17233F", window: "#D7F0FF" },
   dusk: { sky: ["#1B1450", "#7B2A7C", "#FF7B4F"], far: "#5C2C6E", mid: "#321B52", near: "#150F28", window: "#FFC46B" },
@@ -65,6 +72,55 @@ const NewYearTree = () => (
   </g>
 );
 
+/** Mountains, towers, the sail-shaped hotel and gers. Also stands on the cards that people share. */
+export function Skyline({ colors: c, glow = 0.9, festive = false, peaks = true, className }: { colors: CityColors; glow?: number; festive?: boolean; peaks?: boolean; className?: string }) {
+  const id = useId().replace(/:/g, "");
+  return (
+    <svg viewBox="-600 0 1600 420" preserveAspectRatio="xMidYMax slice" className={className} aria-hidden="true">
+      <defs>
+        <g id={`city-${id}`}>
+          {/* Mountains */}
+          <path d="M0 288 L44 262 L86 284 L140 226 L186 262 L232 236 L290 274 L334 244 L400 288 V420 H0 Z" fill={c.far} />
+          {peaks && <path d="M120 246 L140 226 L160 242 L148 248 L138 240 Z M222 243 L232 236 L246 246 L234 250 Z" fill="#fff" opacity="0.55" />}
+          <path d="M0 328 Q70 300 150 322 T300 316 T400 328 V420 H0 Z" fill={c.mid} />
+          {/* Towers */}
+          <g fill={c.near}>
+            {TOWERS.map(([x, h, w], i) => (
+              <rect key={i} x={x} y={380 - h} width={w} height={h + 40} rx="2" />
+            ))}
+            {/* The sail-shaped tower */}
+            <path d="M146 384 V292 Q182 300 192 384 Z" />
+            <path d="M146 292 V280" stroke={c.near} strokeWidth="2.5" />
+            {/* Gers */}
+            <path d="M196 388 Q198 372 214 370 Q230 372 232 388 Z" />
+            <path d="M20 392 Q22 377 37 375 Q52 377 54 392 Z" />
+            <rect x="0" y="384" width="400" height="40" />
+          </g>
+          <g fill={c.window} opacity={glow}>
+            {TOWERS.flatMap(([x, h, w], i) =>
+              Array.from({ length: Math.floor(h / 13) * 3 }, (_, k) => {
+                if (spot(i * 31 + k, 9) < 0.5) return null;
+                const col = k % 3;
+                const row = Math.floor(k / 3);
+                return <rect key={`${i}-${k}`} x={x + 4 + col * ((w - 8) / 3)} y={386 - h + row * 13} width="3" height="4.5" rx="0.6" />;
+              }),
+            )}
+            <circle cx="214" cy="382" r="2.4" />
+            <circle cx="37" cy="386" r="2.2" />
+          </g>
+        </g>
+      </defs>
+      {/* Every other copy is mirrored, so the hills meet */}
+      <use href={`#city-${id}`} />
+      <use href={`#city-${id}`} transform="translate(800 0) scale(-1 1)" />
+      <use href={`#city-${id}`} transform="scale(-1 1)" />
+      <use href={`#city-${id}`} transform="translate(800 0)" />
+      <use href={`#city-${id}`} transform="translate(-800 0)" />
+      {festive && <NewYearTree />}
+    </svg>
+  );
+}
+
 /** Ulaanbaatar behind the boss: Bogd Khan mountain, towers, the sail-shaped hotel and gers. */
 export default function CityScene({
   sky,
@@ -81,7 +137,6 @@ export default function CityScene({
   const festive = useSyncExternalStore(everyMinute, () => isFestive(), () => false);
   const ref = useRef<HTMLDivElement>(null);
   const visible = useInView(ref);
-  const id = useId().replace(/:/g, "");
   const c = PALETTE[phase];
   const dark = phase === "night" || phase === "dusk";
   // Where the weather is not known, it snows over New Year
@@ -131,48 +186,7 @@ export default function CityScene({
             </g>
           ))}
       </svg>
-      <svg viewBox="-600 0 1600 420" preserveAspectRatio="xMidYMax slice" className="absolute inset-x-0 bottom-0 -z-10 h-[420px] w-full" aria-hidden="true">
-        <defs>
-          <g id={`city-${id}`}>
-            {/* Mountains */}
-            <path d="M0 288 L44 262 L86 284 L140 226 L186 262 L232 236 L290 274 L334 244 L400 288 V420 H0 Z" fill={c.far} />
-            <path d="M120 246 L140 226 L160 242 L148 248 L138 240 Z M222 243 L232 236 L246 246 L234 250 Z" fill="#fff" opacity="0.55" />
-            <path d="M0 328 Q70 300 150 322 T300 316 T400 328 V420 H0 Z" fill={c.mid} />
-            {/* Towers */}
-            <g fill={c.near}>
-              {TOWERS.map(([x, h, w], i) => (
-                <rect key={i} x={x} y={380 - h} width={w} height={h + 40} rx="2" />
-              ))}
-              {/* The sail-shaped tower */}
-              <path d="M146 384 V292 Q182 300 192 384 Z" />
-              <path d="M146 292 V280" stroke={c.near} strokeWidth="2.5" />
-              {/* Gers */}
-              <path d="M196 388 Q198 372 214 370 Q230 372 232 388 Z" />
-              <path d="M20 392 Q22 377 37 375 Q52 377 54 392 Z" />
-              <rect x="0" y="384" width="400" height="40" />
-            </g>
-            <g fill={c.window} opacity={phase === "day" ? 0.35 : 0.9}>
-              {TOWERS.flatMap(([x, h, w], i) =>
-                Array.from({ length: Math.floor(h / 13) * 3 }, (_, k) => {
-                  if (spot(i * 31 + k, 9) < 0.5) return null;
-                  const col = k % 3;
-                  const row = Math.floor(k / 3);
-                  return <rect key={`${i}-${k}`} x={x + 4 + col * ((w - 8) / 3)} y={386 - h + row * 13} width="3" height="4.5" rx="0.6" />;
-                }),
-              )}
-              <circle cx="214" cy="382" r="2.4" />
-              <circle cx="37" cy="386" r="2.2" />
-            </g>
-          </g>
-        </defs>
-        {/* Every other copy is mirrored, so the hills meet */}
-        <use href={`#city-${id}`} />
-        <use href={`#city-${id}`} transform="translate(800 0) scale(-1 1)" />
-        <use href={`#city-${id}`} transform="scale(-1 1)" />
-        <use href={`#city-${id}`} transform="translate(800 0)" />
-        <use href={`#city-${id}`} transform="translate(-800 0)" />
-        {festive && <NewYearTree />}
-      </svg>
+      <Skyline colors={c} glow={phase === "day" ? 0.35 : 0.9} festive={festive} className="absolute inset-x-0 bottom-0 -z-10 h-[420px] w-full" />
 
       {falling && (
         <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">

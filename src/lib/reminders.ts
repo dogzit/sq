@@ -8,6 +8,7 @@ import { PUBLIC } from "@/lib/quests";
 import { rateLimit } from "@/lib/rate-limit";
 import { isFreeDay } from "@/lib/school-days";
 import { isActive } from "@/lib/plus";
+import { timeWords } from "@/lib/time-words";
 
 // Two reminders a day at most: one quest in the morning, and in the evening a streak that ends tonight.
 // On the first day of an event its news takes the place of the quest.
@@ -19,6 +20,8 @@ const LISTEN_DAYS = 14;
 /** Teams looked up at the same time */
 const WORKERS = 8;
 const MILESTONES = [7, 14, 21, 28];
+/** A week with this many quests of the team is worth looking back at */
+const WEEK_TO_SHOW = 3;
 
 /** A phone that was off all day must not show the reminder of yesterday. */
 const REMINDER = { type: "reminder", tag: "reminder", ttlSeconds: 3 * 60 * 60 };
@@ -159,7 +162,7 @@ export async function remindMorning(now = new Date()): Promise<number> {
   return sent;
 }
 
-/** A streak that ends at midnight. On Sunday also a boss that is nearly down. */
+/** A streak that ends at midnight. On Sunday also a boss that is nearly down, or else the card of the week. */
 export async function remindEvening(now = new Date()): Promise<number> {
   if (!(await claim("evening", now))) return 0;
   const today = mongoliaDateKey(now);
@@ -188,13 +191,23 @@ export async function remindEvening(now = new Date()): Promise<number> {
   if (new Date(`${today}T00:00:00Z`).getUTCDay() !== 0) return sent;
   await eachOf(byTeam(rest.filter((u) => u.lobbyId && !told.includes(u.id))), async ([lobbyId, ids]) => {
     const battle = await getBoss(lobbyId!, "", now);
-    if (!battle || battle.defeated || battle.hp > battle.maxHp * 0.4) return;
-    await sendPushToUsers(ids, {
-      ...REMINDER,
-      title: `${battle.boss.name} бараг уналаа`,
-      body: `${battle.lobby.name}: шөнө дунд хүртэл ${battle.hp} амь үлдлээ.`,
-      url: `/lobbies/${lobbyId}`,
-    });
+    if (!battle) return;
+    if (!battle.defeated && battle.hp <= battle.maxHp * 0.4) {
+      await sendPushToUsers(ids, {
+        ...REMINDER,
+        title: `${battle.boss.name} бараг уналаа`,
+        body: `${battle.lobby.name}: шөнө дунд хүртэл ${battle.hp} амь үлдлээ.`,
+        url: `/lobbies/${lobbyId}`,
+      });
+    } else if (battle.hits >= WEEK_TO_SHOW) {
+      const { value, unit } = timeWords(battle.minutes);
+      await sendPushToUsers(ids, {
+        ...REMINDER,
+        title: `${battle.lobby.name}: ${value} ${unit} утасгүй`,
+        body: `Энэ долоо хоногт ${battle.hits} quest хийлээ. Story-д тавих карт чинь бэлэн.`,
+        url: `/recap?team=${lobbyId}`,
+      });
+    } else return;
     sent += ids.length;
   });
   return sent;

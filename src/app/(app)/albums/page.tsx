@@ -1,15 +1,19 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { Images, Play, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Images, Play, Plus, Trash2 } from "lucide-react";
 import MediaThumb from "@/components/MediaThumb";
+import RecapBanner from "@/components/recap/RecapBanner";
 import TopBar from "@/components/TopBar";
 import { SkeletonList } from "@/components/Skeleton";
 import Sheet from "@/components/Sheet";
 import { splitLeadingEmoji } from "@/components/QuestCard";
+import { mongoliaMonthKey } from "@/lib/mongolia-time";
 import { ApiError, fetchJson, useSubmissions } from "@/lib/swr";
+import { monthName } from "@/lib/time-words";
 
 type MediaType = "IMAGE" | "VIDEO";
 
@@ -129,6 +133,12 @@ export default function AlbumsPage() {
       />
 
       <div className="mx-auto max-w-xl px-4 py-5">
+        <RecapBanner always />
+        <Link href="/recap?tab=month" className="game-card mb-8 mt-3 flex min-h-14 items-center gap-3 px-4 py-3">
+          <Images size={24} className="flex-shrink-0 text-neon-pink" aria-hidden="true" />
+          <span className="flex-1 text-[15px] font-bold">{monthName(mongoliaMonthKey())}ын зургийн хана</span>
+          <ChevronRight size={20} className="text-muted-foreground" aria-hidden="true" />
+        </Link>
         {isLoading ? (
           <SkeletonList count={3} />
         ) : error ? (

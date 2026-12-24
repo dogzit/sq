@@ -6,7 +6,7 @@ import TopBar from "@/components/TopBar";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Brain, ChevronRight, Copy, Crown, LogOut, PenLine, QrCode, Share2, Siren, Sparkles, X } from "lucide-react";
+import { Brain, ChevronRight, Copy, Crown, Images, LogOut, PenLine, QrCode, Share2, Siren, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import BossStage from "@/components/boss/BossStage";
 import { askConfirm } from "@/components/Confirm";
@@ -16,7 +16,8 @@ import LobbyChat from "@/components/LobbyChat";
 import TitleTag from "@/components/TitleTag";
 import UserAvatar from "@/components/UserAvatar";
 import { CLASS_INFO, CLASS_KEYS, type CharacterClassKey } from "@/lib/character-class";
-import { ApiError, fetchJson, useLobbies, useUser } from "@/lib/swr";
+import { ApiError, fetchJson, useBoss, useLobbies, useUser } from "@/lib/swr";
+import { timeWords } from "@/lib/time-words";
 
 type Role = "OWNER" | "ADMIN" | "MEMBER";
 
@@ -68,6 +69,7 @@ export default function LobbyDetailPage() {
   const [showInvite, setShowInvite] = useState(false);
 
   const lobbyId = params.lobbyId as string;
+  const { battle } = useBoss(lobbyId);
 
   const load = useCallback(async () => {
     try {
@@ -178,6 +180,7 @@ export default function LobbyDetailPage() {
     );
   }
 
+  const time = timeWords(battle?.minutes ?? 0);
   const me = lobby.members.find((m) => m.user.id === user?.id);
   const canManage = me?.role === "OWNER" || me?.role === "ADMIN";
   const canKick = (m: LobbyDetail["members"][number]) =>
@@ -223,6 +226,16 @@ export default function LobbyDetailPage() {
           </div>
 
           <InviteSheet open={showInvite} onClose={() => setShowInvite(false)} team={lobby} canManage={canManage} onChange={load} />
+
+          {battle && battle.hits > 0 && (
+            <Link href={`/recap?team=${lobbyId}`} className="press mt-2.5 flex min-h-[3.25rem] items-center gap-3 rounded-2xl bg-secondary px-4 py-2">
+              <Images size={21} className="flex-shrink-0 text-neon-pink" aria-hidden="true" />
+              <span className="min-w-0 flex-1 text-sm font-semibold leading-snug">
+                {time.value} {time.unit} утасгүй, {battle.hits} quest
+              </span>
+              <span className="inline-flex items-center gap-0.5 text-sm font-bold text-volt">Story карт <ChevronRight size={17} aria-hidden="true" /></span>
+            </Link>
+          )}
         </AnimatedItem>
 
         {/* Tabs */}

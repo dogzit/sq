@@ -1116,6 +1116,69 @@ describe.skipIf(!url)("routes against Postgres", () => {
     });
   });
 
+  describe("weekly cards and the photo wall", () => {
+    const done = async (u: User, lobbyId: string | null, quest: object = {}, data: object = {}) => {
+      const q = await makeQuest(lobbyId, quest);
+      return db.questSubmission.create({ data: { questId: q.id, userId: u.id, mediaUrl: shot(), mediaType: "IMAGE", vetoStatus: "APPROVED", ...data } });
+    };
+
+    it("adds up the weeks of a team and of a person, and names nobody", async () => {
+      const { GET: recap } = await import("@/app/api/recap/route");
+      const { mongoliaWeekKey, weekBounds } = await import("@/lib/mongolia-time");
+      const [a, b] = [await makeUser(), await makeUser()];
+      const team = await makeLobby([a, b]);
+      const week = mongoliaWeekKey();
+      const before = new Date(weekBounds(week).start.getTime() - 48 * HOUR);
+
+      await done(a, team.id, { pillar: "KIND", minutes: 40, xpReward: 100 });
+      await done(b, team.id, { pillar: "KIND", minutes: 50, xpReward: 100 });
+      await done(a, null, { pillar: "MOVE", minutes: 10, forUserId: a.id });
+      await done(a, team.id, { minutes: 500 }, { vetoStatus: "PENDING" });
+      await done(b, team.id, { minutes: 30, xpReward: 2000 }, { createdAt: before });
+      await done(b, team.id, {}, { createdAt: new Date(before.getTime() - 60 * 24 * HOUR) }); // too long ago
+
+      const { data } = await call(a, recap);
+      const boss = { id: expect.any(String), name: expect.any(String), says: expect.any(String) };
+      expect(data.teams).toEqual([
+        {
+          id: team.id,
+          name: "Lobby",
+          weeks: [
+            { week, quests: 2, minutes: 90, people: 2, pillars: { KIND: 2 }, boss: { ...boss, beaten: false } },
+            { week: mongoliaWeekKey(before), quests: 1, minutes: 30, people: 1, pillars: {}, boss: { ...boss, beaten: true } },
+          ],
+        },
+      ]);
+      expect(data.me).toEqual([{ week, quests: 2, minutes: 50, people: 1, pillars: { KIND: 1, MOVE: 1 }, boss: { ...boss, beaten: false } }]);
+      for (const secret of [a.username, b.username, team.code, "cloudinary"]) expect(JSON.stringify(data)).not.toContain(secret);
+      expect((await call(await makeUser(), recap)).data).toEqual({ me: [], teams: [] });
+    });
+
+    it("shows the photos of the team to the team only, and never those of a bad day or of a date", async () => {
+      const { GET: photos } = await import("@/app/api/recap/photos/route");
+      const [a, friend, blocked, banned, left] = [await makeUser(), await makeUser(), await makeUser(), await makeUser(), await makeUser()];
+      const team = await makeLobby([a, friend, blocked, banned, left]);
+      const [mine, theirs] = [await done(a, team.id, { title: "🥟 Бууз" }), await done(friend, team.id)];
+      for (const u of [blocked, banned, left]) await done(u, team.id);
+      await db.block.create({ data: { blockerId: blocked.id, blockedId: a.id } });
+      await db.user.update({ where: { id: banned.id }, data: { suspendedAt: new Date() } });
+      await db.lobbyMember.deleteMany({ where: { userId: left.id } });
+      const open = await done(a, null);
+      await done(a, null, { forUserId: a.id });
+      await done(a, null, { pairId: "somebody" });
+
+      const wall = async (query: string) => {
+        const { status, data } = await call(a, photos, { query });
+        return { status, ids: data.photos?.map((p: { id: string; mine: boolean }) => [p.id, p.mine]) };
+      };
+      expect((await wall(`?team=${team.id}`)).ids).toEqual([[mine.id, true], [theirs.id, false]]);
+      expect((await wall("")).ids).toEqual([[mine.id, true], [open.id, true]]);
+      expect((await wall("?month=2025-01")).ids).toEqual([]);
+      expect((await wall("?month=2025-13")).status).toBe(400);
+      expect((await call(left, photos, { query: `?team=${team.id}` })).status).toBe(403);
+    });
+  });
+
   describe("a new season", () => {
     it("starts from zero without teams, and keeps what people did", async () => {
       const { previewSeason, startNewSeason } = await import("@/lib/season");
@@ -1496,6 +1559,15 @@ describe.skipIf(!url)("routes against Postgres", () => {
       await db.questSubmission.create({ data: { questId: big.id, userId: b.id, mediaUrl: shot(), mediaType: "IMAGE", vetoStatus: "APPROVED", createdAt: saturday("12:00") } });
       await remindEvening(sunday);
       expect(to(a)).toEqual([expect.objectContaining({ body: "Lobby: шөнө дунд хүртэл 500 амь үлдлээ.", url: `/lobbies/${team.id}` })]);
+
+      // A week later the boss is far from beaten, but the team has something to look back at
+      phones.got = [];
+      for (const day of ["08", "10", "13"]) {
+        const q = await makeQuest(team.id, { minutes: 40 });
+        await db.questSubmission.create({ data: { questId: q.id, userId: b.id, mediaUrl: shot(), mediaType: "IMAGE", vetoStatus: "APPROVED", createdAt: new Date(`2027-02-${day}T12:00:00+08:00`) } });
+      }
+      await remindEvening(new Date("2027-02-14T20:10:00+08:00"));
+      expect(to(a)).toEqual([expect.objectContaining({ title: "Lobby: 2 цаг утасгүй", url: `/recap?team=${team.id}` })]);
       vi.stubEnv("VAPID_PUBLIC_KEY", "");
       vi.stubEnv("VAPID_PRIVATE_KEY", "");
     });

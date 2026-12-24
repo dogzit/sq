@@ -16,6 +16,7 @@ import PulseCard from "@/components/PulseCard";
 import PushPermissionPrompt from "@/components/PushPermissionPrompt";
 import QuestCard, { questRank, sortQuestsByDoneLast } from "@/components/QuestCard";
 import QuestDeck from "@/components/QuestDeck";
+import RecapBanner from "@/components/recap/RecapBanner";
 import UserAvatar from "@/components/UserAvatar";
 import { buzz } from "@/lib/haptics";
 import { fetchJson, useCheckIn, useLobbies, useQuests, useUser } from "@/lib/swr";
@@ -215,6 +216,7 @@ export default function DashboardPage() {
         {user ? <PlayerBar user={user} /> : <div className="skeleton-shimmer h-[3.1rem] rounded-2xl" />}
 
         <EventCard />
+        <RecapBanner />
         <PairCard />
 
         {votes > 0 && (

@@ -50,6 +50,21 @@ export function mongoliaWeekKey(date: Date = new Date()): string {
   return new Date(day - sinceMonday * DAY_MS).toISOString().slice(0, 10);
 }
 
+/** Calendar month in Mongolia as "YYYY-MM". */
+export const mongoliaMonthKey = (date: Date = new Date()): string => mongoliaDateKey(date).slice(0, 7);
+
+/** The month `by` months later (or earlier, when negative). */
+export function shiftMonth(monthKey: string, by: number): string {
+  const [y, m] = monthKey.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7);
+}
+
+/** First moment of the month, and of the month after it. */
+export function monthBounds(monthKey: string): { start: Date; end: Date } {
+  const at = (key: string) => new Date(Date.parse(`${key}-01T00:00:00Z`) - OFFSET_MS);
+  return { start: at(monthKey), end: at(shiftMonth(monthKey, 1)) };
+}
+
 /** First moment of the week, and of the week after it. */
 export function weekBounds(weekKey: string): { start: Date; end: Date } {
   const start = Date.parse(`${weekKey}T00:00:00Z`) - OFFSET_MS;

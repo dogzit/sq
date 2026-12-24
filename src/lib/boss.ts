@@ -15,7 +15,7 @@ export function bossMaxHp(members: number): number {
 }
 
 /** Only people who were there when the week began make the boss stronger. A new friend never heals it. */
-const strength = (members: { joinedAt: Date }[], start: Date) => bossMaxHp(members.filter((m) => m.joinedAt < start).length);
+export const strength = (members: { joinedAt: Date }[], start: Date) => bossMaxHp(members.filter((m) => m.joinedAt < start).length);
 
 /**
  * The lobby's boss this week. Damage is the base XP of lobby quests that friends approved,
@@ -45,7 +45,7 @@ export async function getBoss(lobbyId: string, userId: string, now = new Date())
     }),
     prisma.questSubmission.findMany({
       where: { vetoStatus: "APPROVED", createdAt: { gte: start, lt: end }, quest: { lobbyId } },
-      select: { userId: true, quest: { select: { xpReward: true } } },
+      select: { userId: true, quest: { select: { xpReward: true, minutes: true } } },
     }),
     prisma.bossClaim.findUnique({
       where: { userId_lobbyId_week: { userId, lobbyId, week } },
@@ -70,6 +70,8 @@ export async function getBoss(lobbyId: string, userId: string, now = new Date())
     maxHp,
     hp: Math.max(0, maxHp - damage),
     hits: hits.length,
+    /** Planned minutes of those quests added up */
+    minutes: hits.reduce((sum, h) => sum + h.quest.minutes, 0),
     defeated,
     myDamage: byUser.get(userId) ?? 0,
     claimed: !!claim,

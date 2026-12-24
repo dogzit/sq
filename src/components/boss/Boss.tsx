@@ -90,19 +90,22 @@ export default function Boss({
   health = 1,
   className = "",
   title,
+  still = false,
 }: {
   id: BossId;
   mood?: BossMood;
   health?: number;
   className?: string;
   title?: string;
+  /** Nothing moves, for a picture that is taken of it */
+  still?: boolean;
 }) {
   const uid = useId().replace(/:/g, "");
   const skin = SKIN[id];
   const ref = useRef<SVGSVGElement>(null);
   const visible = useInView(ref);
   const reduced = useReducedMotion();
-  const live = visible && !reduced && mood !== "defeated";
+  const live = visible && !reduced && !still && mood !== "defeated";
   const [look, setLook] = useState({ x: 0, y: 4 });
   const [blink, setBlink] = useState(false);
   const beaten = mood === "defeated";
@@ -172,7 +175,7 @@ export default function Boss({
 
       {/* The hat needs room above the head */}
       <g transform={newYear ? "translate(12 50) scale(0.86)" : undefined}>
-      <motion.g animate={body} style={{ originX: 0.5, originY: 0.5 }}>
+      <motion.g initial={still ? false : undefined} animate={body} style={{ originX: 0.5, originY: 0.5 }}>
         {/* Cable legs with plugs */}
         {CABLES.map((c, i) => (
           <motion.g

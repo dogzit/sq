@@ -4,6 +4,7 @@ import type { BossState } from "@/lib/boss";
 import { everyMinute } from "@/lib/clock";
 import { eventById, liveEvent, shownEvent } from "@/lib/events";
 import type { PairState, SingleState } from "@/lib/pair";
+import type { MonthPhotos, Recap } from "@/lib/recap";
 import { isLive, onLiveChange } from "@/lib/pusher-client";
 import type { DayWeather } from "@/lib/weather";
 
@@ -66,6 +67,19 @@ export function useQuests(lobbyId?: string) {
 type Json<T> = T extends Date ? string : T extends (infer U)[] ? Json<U>[] : T extends object ? { [K in keyof T]: Json<T[K]> } : T;
 export type PairView = Json<PairState>;
 export type SingleView = Json<SingleState>;
+
+/** The weeks of this person and of their teams, for the cards. Nobody needs them twice in one visit. */
+export function useRecap(on = true) {
+  const { data, error, isLoading, mutate } = useSWR<Recap>(on ? "/api/recap" : null, fetcher, { ...defaultConfig, dedupingInterval: 60_000 });
+  return { recap: data, isLoading, isError: error, mutate };
+}
+
+export type MonthView = Json<MonthPhotos>;
+/** The photos of one month, of a team or (without one) of this person */
+export function useMonthPhotos(team: string | null, month: string) {
+  const { data, error, isLoading, mutate } = useSWR<MonthView>(`/api/recap/photos?month=${month}${team ? `&team=${team}` : ""}`, fetcher, { ...defaultConfig, dedupingInterval: 60_000 });
+  return { wall: data, isLoading, isError: error, mutate };
+}
 
 /** The pair of this user, or what they need to become one. */
 export function usePair() {
