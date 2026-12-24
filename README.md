@@ -50,6 +50,8 @@ DATABASE_URL=$TEST_DATABASE_URL npx prisma migrate deploy
 npm test
 ```
 
+GitHub runs the linter, the type check, the tests and the build for every push (`.github/workflows/ci.yml`). The branch `main` is protected: push to another branch first, wait for the green check, then push the same commit to `main`. Vercel builds the live site from `main`.
+
 ## Database changes
 
 Add a migration under `prisma/migrations` and run `npx prisma migrate deploy`. Do not use `prisma db push` on the live database: it leaves no history, and the next migration then fails.

@@ -6,10 +6,11 @@ import { MIN_GROUP, weeksToShow } from "@/lib/impact";
 import { toCsv, weeklyRows } from "@/lib/impact-export";
 import { mongoliaWeekKey, weekBounds } from "@/lib/mongolia-time";
 import { quotaWindow } from "@/lib/personal-quest";
+import { PILLARS } from "@/lib/pillars";
 import { BOSS_LOOKS, dressBoss, FREE_MINUTES, isAccent, isBossLook, isMood, isProduct, isQuestTheme, MOODS, type Mood } from "@/lib/plans";
 import { coversAmount, tokenExpiry } from "@/lib/qpay";
 import { isHarsh } from "@/lib/quest-context";
-import { pickFromPool } from "@/lib/quest-pool";
+import { pickFromPool, QUEST_POOL } from "@/lib/quest-pool";
 import { mediaOf } from "@/lib/user-media";
 import { readForecast } from "@/lib/weather";
 
@@ -91,7 +92,7 @@ describe("quests that suit the day", () => {
     for (const mood of Object.keys(MOODS) as Mood[]) {
       for (const maxMinutes of FREE_MINUTES) {
         for (let i = 0; i < 20; i++) {
-          const [q] = pickFromPool(1, { harsh: true, winter: true, solo: true, maxMinutes, pillars: [...MOODS[mood].pillars] });
+          const [q] = pickFromPool(1, { harsh: true, season: "өвөл", solo: true, maxMinutes, pillars: [...MOODS[mood].pillars] });
           expect(q.minutes).toBeLessThanOrEqual(maxMinutes);
           expect(q.difficulty).not.toBe("LEGENDARY");
         }
@@ -101,10 +102,21 @@ describe("quests that suit the day", () => {
 
   it("mixes pillars and leaves snow out of the summer", () => {
     for (let i = 0; i < 20; i++) {
-      const five = pickFromPool(5, { winter: false });
+      const five = pickFromPool(5, { season: "зун" });
       expect(new Set(five.map((q) => q.pillar)).size).toBe(5);
-      expect(five.some((q) => /цас|өвл/i.test(q.title))).toBe(false);
+      expect(five.some((q) => q.season === "өвөл")).toBe(false);
     }
+  });
+
+  it("keeps every hand-written quest short, safe and possible", () => {
+    expect(QUEST_POOL.filter((q) => !q.season && /(^|[^\p{L}])(цас|мөс|өвл|чарга)/iu.test(q.title)).map((q) => q.title)).toEqual(["🧊 Мөсөн тэсвэр"]);
+    const plain = (t: string) => t.replace(/[^\p{L}\p{N} ]/gu, "").trim().toLowerCase();
+    expect(new Set(QUEST_POOL.map((q) => plain(q.title))).size).toBe(QUEST_POOL.length);
+    expect(QUEST_POOL.filter((q) => q.title.length > 32 || q.description.length > 180 || q.minutes < 5 || q.minutes > 180)).toEqual([]);
+    expect(QUEST_POOL.filter((q) => !/зур[аг]|бичлэг/i.test(q.description)).map((q) => q.title)).toEqual([]); // says what to show
+    expect(QUEST_POOL.filter((q) => q.difficulty === "LEGENDARY" && q.minutes < 60)).toEqual([]);
+    expect(QUEST_POOL.filter((q) => !q.team && /(^|\s)баг(аараа| нийл| бүрэн|ийн)/i.test(q.description) && q.difficulty !== "LEGENDARY").map((q) => q.title)).toEqual([]);
+    for (const p of PILLARS) expect(QUEST_POOL.filter((q) => q.pillar === p).length).toBeGreaterThan(25);
   });
 
   it("reads today's daytime weather only", () => {

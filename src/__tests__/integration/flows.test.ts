@@ -828,6 +828,25 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect(await db.gameMatch.findUnique({ where: { id: third.matchId } })).toMatchObject({ status: "COMPLETED", winnerId: a.id });
     });
 
+    it("keeps the stake small, and plays pure luck for nothing", async () => {
+      const { POST: challenge } = await import("@/app/api/games/challenges/route");
+      const { PATCH: answer } = await import("@/app/api/games/challenges/[matchId]/route");
+      const { POST: move } = await import("@/app/api/games/[matchId]/move/route");
+      const [a, b] = [await makeUser({ coins: 1000 }), await makeUser({ coins: 0 })];
+      await befriend(a, b);
+      const ask = (gameType: string, betAmount: number) => call(a, challenge, { body: { opponentId: b.id, gameType, betAmount } });
+      expect((await ask("TTT", 51)).status).toBe(400);
+      expect((await ask("RPS", 4)).status).toBe(400);
+      expect((await ask("TTT", 50)).data.error).toMatch(/Өрсөлдөгчид coin/); // allowed, but the friend has none
+
+      const flip = await ask("COIN_FLIP", 500);
+      expect(flip.data.match.betAmount).toBe(0);
+      const params = { matchId: flip.data.match.id as string };
+      expect((await call(b, answer, { body: { action: "ACCEPT" }, params })).status).toBe(200);
+      expect((await call(a, move, { body: { move: "HEADS" }, params })).data).toMatchObject({ done: true, result: { payout: 0 } });
+      expect([(await fresh(a)).coins, (await fresh(b)).coins]).toEqual([1000, 0]);
+    });
+
     it("pays a trivia answer once and gives the author a coin", async () => {
       const { POST } = await import("@/app/api/trivia/[id]/answer/route");
       const [author, player] = [await makeUser(), await makeUser()];

@@ -9,6 +9,7 @@ import { ChevronRight, Coins } from "lucide-react";
 import { SkeletonList } from "@/components/Skeleton";
 import { GAMES, GameIcon, type GameType } from "@/components/games/GameIcon";
 import UserAvatar from "@/components/UserAvatar";
+import { MAX_BET, MIN_BET } from "@/lib/games-engine";
 import { fetchJson, useUser } from "@/lib/swr";
 
 interface Friend {
@@ -94,7 +95,7 @@ export default function GamesHubPage() {
         body: JSON.stringify({
           opponentId: selectedFriend.id,
           gameType,
-          betAmount: bet,
+          betAmount: stake,
         }),
       });
       const d = await res.json();
@@ -152,7 +153,8 @@ export default function GamesHubPage() {
   const recentMatches = matches.filter((m) => m.status === "COMPLETED").slice(0, 5);
 
   const coins = user?.coins ?? 0;
-  const maxBet = Math.max(5, Math.min(5000, coins));
+  const maxBet = Math.min(MAX_BET[gameType], Math.max(MIN_BET, coins));
+  const stake = Math.min(bet, maxBet);
 
   return (
     <>
@@ -251,18 +253,22 @@ export default function GamesHubPage() {
             </ul>
           )}
 
-          <label className="mt-5 block">
-            <span className="flex items-baseline justify-between">
-              <span className="font-bold">Дэнчин</span>
-              <span className="inline-flex items-center gap-1.5 font-display text-2xl font-bold text-neon-gold tnum">
-                <Coins size={21} aria-hidden="true" /> {bet}
+          {maxBet > 0 ? (
+            <label className="mt-5 block">
+              <span className="flex items-baseline justify-between">
+                <span className="font-bold">Дэнчин</span>
+                <span className="inline-flex items-center gap-1.5 font-display text-2xl font-bold text-neon-gold tnum">
+                  <Coins size={21} aria-hidden="true" /> {stake}
+                </span>
               </span>
-            </span>
-            <input type="range" min={5} max={maxBet} step={5} value={Math.min(bet, maxBet)} onChange={(e) => setBet(Number(e.target.value))} className="mt-2 h-11 w-full" />
-          </label>
+              <input type="range" min={MIN_BET} max={maxBet} step={5} value={stake} onChange={(e) => setBet(Number(e.target.value))} className="mt-2 h-11 w-full" />
+            </label>
+          ) : (
+            <p className="mt-5 text-muted-foreground">Зоос бол зөвхөн аз. Тийм болохоор дэнчингүй тоглоно.</p>
+          )}
 
-          <button onClick={sendChallenge} disabled={!selectedFriend || busy || coins < bet} className="btn-game mt-3 w-full !py-4 text-base">
-            {coins < bet ? "Coin хүрэхгүй байна" : selectedFriend ? `${selectedFriend.displayName}-г дуудах` : "Эхлээд найзаа сонго"}
+          <button onClick={sendChallenge} disabled={!selectedFriend || busy || coins < stake} className="btn-game mt-3 w-full !py-4 text-base">
+            {coins < stake ? "Coin хүрэхгүй байна" : selectedFriend ? `${selectedFriend.displayName}-г дуудах` : "Эхлээд найзаа сонго"}
           </button>
         </section>
 
@@ -281,7 +287,7 @@ function Stake({ match }: { match: Challenge }) {
   return (
     <span className="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
       <GameIcon type={match.gameType} size={15} /> <span className="truncate">{GAMES[match.gameType].mn}</span>
-      <Coins size={14} className="ml-1 text-neon-gold" aria-hidden="true" /> <span className="tnum">{match.betAmount}</span>
+      {match.betAmount > 0 && <><Coins size={14} className="ml-1 text-neon-gold" aria-hidden="true" /> <span className="tnum">{match.betAmount}</span></>}
     </span>
   );
 }
@@ -291,8 +297,8 @@ function MatchRow({ match, myId }: { match: Match; myId?: string }) {
   const result = match.isDraw
     ? { text: "Тэнцсэн", cls: "text-muted-foreground" }
     : match.winnerId === myId
-      ? { text: `+${match.betAmount}`, cls: "text-neon-green" }
-      : { text: `-${match.betAmount}`, cls: "text-neon-red" };
+      ? { text: match.betAmount ? `+${match.betAmount}` : "Яллаа", cls: "text-neon-green" }
+      : { text: match.betAmount ? `-${match.betAmount}` : "Ялагдлаа", cls: "text-neon-red" };
 
   return (
     <li className="border-b border-border last:border-0">

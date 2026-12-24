@@ -97,10 +97,20 @@ export default function RealtimeProvider() {
     };
     const onCoins = () => mutate("/api/auth/me");
 
+    // The connection was gone for a while, for example in a pocket: get what came in between
+    let wasLive = client.connection.state === "connected";
+    const onState = ({ current }: { current: string }) => {
+      if (current !== "connected") return;
+      if (wasLive) mutate("/api/notifications");
+      wasLive = true;
+    };
+
     channel.bind("notification:new", onNotif);
     channel.bind("coins:changed", onCoins);
+    client.connection.bind("state_change", onState);
 
     return () => {
+      client.connection.unbind("state_change", onState);
       channel.unbind("notification:new", onNotif);
       channel.unbind("coins:changed", onCoins);
       client.unsubscribe(userChannelName(user.id));

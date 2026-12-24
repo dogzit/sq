@@ -1,6 +1,8 @@
+import { useSyncExternalStore } from "react";
 import useSWR, { type SWRConfiguration } from "swr";
 import type { BossState } from "@/lib/boss";
 import type { PairState, SingleState } from "@/lib/pair";
+import { isLive, onLiveChange } from "@/lib/pusher-client";
 import type { DayWeather } from "@/lib/weather";
 
 /** BossState after JSON: dates are strings. */
@@ -21,6 +23,9 @@ export async function fetchJson(url: string, init?: RequestInit) {
 }
 
 const fetcher = (url: string) => fetchJson(url);
+
+/** Every question to the server wakes the database, so nothing is asked again while live news arrive. */
+const useIsLive = () => useSyncExternalStore(onLiveChange, isLive, () => false);
 
 const defaultConfig: SWRConfiguration = {
   revalidateOnFocus: false,     // don't refetch when tab gains focus
@@ -153,9 +158,10 @@ export function useCheckIn() {
 }
 
 export function useNotifications() {
+  const live = useIsLive();
   const { data, error, isLoading, mutate } = useSWR("/api/notifications", fetcher, {
     ...defaultConfig,
-    refreshInterval: 30000,
+    refreshInterval: live ? 0 : 30000,
     dedupingInterval: 10000,
   });
   return {
@@ -204,13 +210,14 @@ export function useSuggestedUsers() {
 }
 
 export function useLocations(lobbyId: string) {
+  const live = useIsLive();
   const { data, error, isLoading, mutate } = useSWR(
     lobbyId ? `/api/location?lobbyId=${lobbyId}` : null,
     fetcher,
     {
       ...defaultConfig,
       // Pusher pushes live updates; SWR is just the warm-start snapshot + safety net.
-      refreshInterval: 60000,
+      refreshInterval: live ? 180_000 : 60_000,
       dedupingInterval: 5000,
     }
   );

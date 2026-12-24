@@ -1,6 +1,33 @@
 import type { NextConfig } from "next";
 
+const isDev = process.env.NODE_ENV === "development";
+
+/**
+ * Where a page may load things from. A new outside service has to be added here, or the browser blocks it.
+ * Next.js and the theme script need inline scripts. The push-up counter compiles WebAssembly. Only development needs eval.
+ */
+const csp = Object.entries({
+  "default-src": "'self'",
+  "script-src": `'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src": "'self' 'unsafe-inline'",
+  "font-src": "'self'",
+  // Photos, map tiles, logos of the banks
+  "img-src": "'self' data: blob: https://res.cloudinary.com https://*.basemaps.cartocdn.com https://tile.openstreetmap.org https://qpay.mn https://*.qpay.mn",
+  "media-src": "'self' blob: https://res.cloudinary.com",
+  // Uploads, live news, the model of the push-up counter (tfhub.dev sends on to the other two), error reports
+  "connect-src": `'self' https://api.cloudinary.com wss://*.pusher.com https://*.pusher.com https://tfhub.dev https://www.kaggle.com https://storage.googleapis.com https://*.sentry.io${isDev ? " ws:" : ""}`,
+  "worker-src": "'self' blob:",
+  "object-src": "'none'",
+  "frame-src": "'none'",
+  "frame-ancestors": "'none'",
+  "base-uri": "'self'",
+  "form-action": "'self'",
+})
+  .map(([name, value]) => `${name} ${value}`)
+  .join("; ");
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   reactStrictMode: true,
   turbopack: {
     resolveAlias: {
@@ -28,7 +55,9 @@ const nextConfig: NextConfig = {
       headers: [
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "X-Frame-Options", value: "DENY" },
-        { key: "X-XSS-Protection", value: "1; mode=block" },
+        { key: "Content-Security-Policy", value: csp },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=(), payment=(), usb=(), browsing-topics=()" },
       ],
     },
   ],

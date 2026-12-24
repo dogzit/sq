@@ -77,7 +77,7 @@ bonusClass: TANK нь биеийн хүч, гадаа. MAGE нь мэдлэг, �
 Хэзээ ч бүү зохио: архи, тамхи, мансууруулах бодис, зам дээрх эсвэл өндөр, мөсөн дээрх аюултай үйлдэл, галтай тоглох, хүйтэн, халуунд хэн удаан тэсэхийг шалгах, гадаа хувцсаа тайлах, амьсгаагаа түгжих, хоолоо хасах, биеэ шүүмжлэх, танихгүй хүнтэй ганцаараа уулзах, хүний зөвшөөрөлгүй зураг авах, хаяг, утасны дугаар ил гаргах, хэн нэгнийг доромжлох.
 
 Жишээ өнгө аяс (бүү давт):
-${QUEST_POOL.filter((_, i) => i % 7 === 2).map((q) => `- ${q.title}: ${q.description}`).join("\n")}`;
+${PILLARS.flatMap((p) => QUEST_POOL.filter((q) => q.pillar === p).slice(2, 4)).map((q) => `- ${q.title}: ${q.description}`).join("\n")}`;
 
 function buildRequest(count: number, brief: QuestBrief, ctx: DayContext): string {
   const personal = brief.members <= 1;
@@ -150,7 +150,7 @@ const GEMINI_SCHEMA: Schema = {
 };
 
 /** Gemini answers 503 when it is busy, so the lighter model is asked next. */
-const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-3.5-flash-lite"];
 
 async function askGemini(prompt: string): Promise<RawQuest[]> {
   const client = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
@@ -261,7 +261,7 @@ export async function generateQuests(count: number, brief: QuestBrief, { ai = tr
     good = good.concat(
       pickFromPool(missing, {
         harsh: ctx.harsh,
-        winter: ctx.season === "өвөл",
+        season: ctx.season,
         avoid: [...recent, ...good.map((q) => q.title)],
         pillars: brief.mood ? [...MOODS[brief.mood].pillars] : open.length >= missing ? open : undefined,
         solo: brief.members <= 1,

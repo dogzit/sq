@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { areFriends, MIN_BET, MAX_BET, GAME_LABELS, GameTypeStr } from "@/lib/games";
+import { areFriends, GAME_LABELS, GameTypeStr } from "@/lib/games";
+import { MAX_BET, MIN_BET } from "@/lib/games-engine";
 import { createNotification } from "@/lib/notifications";
 
 // POST /api/games/challenges — create a new challenge against a friend
@@ -14,7 +15,6 @@ export async function POST(req: Request) {
 
   const opponentId = typeof body.opponentId === "string" ? body.opponentId : null;
   const gameType = body.gameType as GameTypeStr | undefined;
-  const betAmount = Number(body.betAmount);
 
   if (!opponentId || opponentId === user.id) {
     return NextResponse.json({ error: "Өрсөлдөгч сонгоно уу" }, { status: 400 });
@@ -22,9 +22,11 @@ export async function POST(req: Request) {
   if (!gameType || !["RPS", "TTT", "COIN_FLIP"].includes(gameType)) {
     return NextResponse.json({ error: "Тоглоом сонгоно уу" }, { status: 400 });
   }
-  if (!Number.isInteger(betAmount) || betAmount < MIN_BET || betAmount > MAX_BET) {
+  const max = MAX_BET[gameType];
+  const betAmount = max ? Number(body.betAmount) : 0;
+  if (max && (!Number.isInteger(betAmount) || betAmount < MIN_BET || betAmount > max)) {
     return NextResponse.json(
-      { error: `Бооцоо ${MIN_BET}-${MAX_BET} coin байна` },
+      { error: `Дэнчин ${MIN_BET}-${max} coin байна` },
       { status: 400 }
     );
   }
@@ -80,7 +82,7 @@ export async function POST(req: Request) {
     userId: opponentId,
     type: "game_challenge",
     title: "🎮 Тоглох уу?",
-    body: `${user.displayName} чамайг ${GAME_LABELS[gameType]} тоглоомд дуудлаа. Бооцоо ${betAmount} coin`,
+    body: `${user.displayName} чамайг ${GAME_LABELS[gameType]} тоглоомд дуудлаа.${betAmount ? ` Дэнчин ${betAmount} coin` : " Дэнчингүй, зүгээр л азаа үз"}`,
     metadata: { matchId: match.id, gameType, betAmount, fromUserId: user.id },
   }).catch(() => {});
 

@@ -14,9 +14,6 @@ export const GAME_LABELS: Record<GameTypeStr, string> = {
   COIN_FLIP: "Зоос шидэх",
 };
 
-export const MIN_BET = 5;
-export const MAX_BET = 5000;
-
 /** A match ends this long after the last move. */
 export const MATCH_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 
@@ -102,9 +99,9 @@ export async function expireStaleMatches(userId: string): Promise<void> {
         type: "game_ended",
         title: !winnerId ? "⌛ Тоглолт цуцлагдлаа" : winnerId === id ? "🏆 Чи хожлоо" : "⌛ Хугацаа дууслаа",
         body: !winnerId
-          ? `24 цаг хэн ч эхлээгүй тул ${m.betAmount} coin чинь буцаж орлоо`
+          ? `24 цаг хэн ч эхэлсэнгүй.${m.betAmount ? ` ${m.betAmount} coin чинь буцаж орлоо` : ""}`
           : winnerId === id
-            ? `Өрсөлдөгч чинь 24 цаг хариулсангүй. ${m.betAmount * 2} coin чинийх`
+            ? `Өрсөлдөгч чинь 24 цаг хариулсангүй.${m.betAmount ? ` ${m.betAmount * 2} coin чинийх` : ""}`
             : `24 цаг хариулаагүй тул өрсөлдөгч чинь хожлоо`,
         metadata: { matchId: m.id },
       }).catch(() => {});

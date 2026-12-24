@@ -1,6 +1,6 @@
 {
-  "packageId": "com.sidequest.app",
-  "host": "YOUR_DOMAIN.vercel.app",
+  "packageId": "app.vercel.zugazuni.twa",
+  "host": "zugazuni.vercel.app",
   "name": "SIDEQUEST",
   "launcherName": "SIDEQUEST",
   "display": "standalone",
@@ -11,8 +11,8 @@
   "backgroundColor": "#0B0A12",
   "enableNotifications": true,
   "startUrl": "/dashboard",
-  "iconUrl": "https://YOUR_DOMAIN.vercel.app/icons/icon-512.png",
-  "maskableIconUrl": "https://YOUR_DOMAIN.vercel.app/icons/maskable-512.png",
+  "iconUrl": "https://zugazuni.vercel.app/icons/icon-512.png",
+  "maskableIconUrl": "https://zugazuni.vercel.app/icons/maskable-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "./android.keystore",
@@ -25,17 +25,17 @@
       "name": "Өдрийн quest",
       "shortName": "Quest",
       "url": "/quests",
-      "chosenIconUrl": "https://YOUR_DOMAIN.vercel.app/icons/icon-96.png"
+      "chosenIconUrl": "https://zugazuni.vercel.app/icons/icon-96.png"
     },
     {
       "name": "Миний баг",
       "shortName": "Баг",
       "url": "/lobbies",
-      "chosenIconUrl": "https://YOUR_DOMAIN.vercel.app/icons/icon-96.png"
+      "chosenIconUrl": "https://zugazuni.vercel.app/icons/icon-96.png"
     }
   ],
   "generatorApp": "bubblewrap-cli",
-  "webManifestUrl": "https://YOUR_DOMAIN.vercel.app/manifest.json",
+  "webManifestUrl": "https://zugazuni.vercel.app/manifest.json",
   "fallbackType": "customtabs",
   "features": {
     "locationDelegation": {

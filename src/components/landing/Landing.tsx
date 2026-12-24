@@ -12,14 +12,14 @@ import { QuestFace } from "@/components/QuestDeck";
 import { buzz } from "@/lib/haptics";
 import { COPY, type Lang } from "@/lib/landing-copy";
 import { PILLARS, PILLAR_INFO } from "@/lib/pillars";
-import { QUEST_POOL } from "@/lib/quest-pool";
 
 const BASE_HP = 900;
-const demo = (title: string) => {
-  const q = QUEST_POOL.find((x) => x.title.includes(title))!;
-  return { ...q, xpReward: 85, coinReward: 24 };
-};
-const HAND = [demo("Өвөө эмээгийн"), demo("Лифтгүй"), demo("Зүүн гарын")];
+/** Three quests of quest-pool.ts, copied: the pool itself would make this page 60 KB heavier. */
+const HAND = [
+  { title: "👵 Өвөө эмээгийн нууц", description: "Ахмад хүнээс 16 настай байхдаа юу хийдэг байсныг нь асуу. Хамгийн гайхсан зүйлээ зургийн хамт бич.", pillar: "CONNECT", difficulty: "MEDIUM", minutes: 25, xpReward: 85, coinReward: 24 },
+  { title: "🪜 Лифтгүй өдөр", description: "Өнөөдөр лифтээр биш шатаар 5 давхар өгс. Дээд давхрын дугаартай зураг ав.", pillar: "MOVE", difficulty: "EASY", minutes: 10, xpReward: 35, coinReward: 7 },
+  { title: "✍️ Зүүн гарын зураач", description: "Зонхилдоггүй гараараа найзынхаа хөргийг 5 минутад зур. Зурагтай нь хамт нэг кадрт оруул.", pillar: "CREATE", difficulty: "EASY", minutes: 10, xpReward: 35, coinReward: 7 },
+];
 const HAND_EN: Record<string, [string, string]> = {
   "👵 Өвөө эмээгийн нууц": ["👵 Grandma's secret", "Ask an older relative what they did at sixteen. Write down the part that surprised you."],
 };

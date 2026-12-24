@@ -54,6 +54,9 @@ describe("what the seed puts in the database", () => {
   it("asks clear questions with four different answers", () => {
     expect(unique(TRIVIA_BANK.map((q) => q.question))).toBe(true);
     expect(TRIVIA_BANK.filter((q) => q.options.length !== 4 || !unique([...q.options]))).toEqual([]);
+    expect(TRIVIA_BANK.length).toBeGreaterThanOrEqual(200);
+    // A Latin letter that looks like a Cyrillic one hides in a word
+    expect(TRIVIA_BANK.flatMap((q) => [q.question, ...q.options]).filter((t) => /[a-z][а-яөүё]|[а-яөүё][a-z]/i.test(t))).toEqual([]);
   });
 
   it("writes the effect and the time left in short words", () => {

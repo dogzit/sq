@@ -1,41 +1,43 @@
-# SideQuest — APK Build Guide (TWA)
+# Android app (TWA)
 
-## Prerequisites
-- Node.js 18+
-- Java JDK 11+
-- Android SDK (or Android Studio)
+The Android app is a thin shell around https://zugazuni.vercel.app. New features need no new version of it: the shell shows the live site.
 
-## Step 1: Deploy to Vercel
+Play Store: a developer account costs 25 USD once. A new personal account must first run a closed test with real testers. Check the current rules at https://support.google.com/googleplay/android-developer/answer/14151465.
+
+## What must stay the same
+
+| What | Value |
+|---|---|
+| Package name | `app.vercel.zugazuni.twa` |
+| Fingerprint of the signing key | the one in `public/.well-known/assetlinks.json` |
+
+Android opens the site without the address bar only when both match. The signing key (`*.keystore`) and its passwords are not in this repository. Keep a copy of them: without the key an installed app cannot be updated.
+
+## Build with Bubblewrap
+
+Needs Node.js 18 or newer. Bubblewrap offers to install the right JDK and Android SDK itself.
+
 ```bash
-npx vercel --prod
-```
-Note your domain (e.g., `zugazuni.vercel.app`)
-
-## Step 2: Update twa-manifest.json
-Replace all `YOUR_DOMAIN.vercel.app` with your actual domain.
-
-## Step 3: Digital Asset Links
-Create `public/.well-known/assetlinks.json` with your SHA-256 fingerprint.
-This is required for TWA to work in fullscreen mode.
-
-## Step 4: Install Bubblewrap & Build APK
-```bash
-npm install -g @nickvdh/nickvdh-nickvdh
+npm install -g @bubblewrap/cli
 cd twa
-npx @nickvdh/nickvdh init --manifest="https://YOUR_DOMAIN.vercel.app/manifest.json"
-npx @nickvdh/nickvdh build
+bubblewrap update      # makes the Android project from twa-manifest.json
+bubblewrap build       # app-release-bundle.aab for the Play Store, app-release-signed.apk for a phone
 ```
 
-## Alternative: PWABuilder (Recommended - Easiest)
-1. Go to https://www.pwabuilder.com
-2. Enter your deployed URL
-3. Click "Package for stores" > Android
-4. Download the generated APK/AAB
-5. Upload to APKPure
+Put the old key at `twa/android.keystore` first. With a new key, or with a new name of its alias, put the new fingerprint into `assetlinks.json` and deploy the site:
 
-## Step 5: Upload to APKPure
-1. Go to https://developer.apkpure.com
-2. Create a developer account
-3. Upload the APK/AAB file
-4. Fill in: app name, description, screenshots, category
-5. Submit for review
+```bash
+keytool -list -v -keystore android.keystore -alias sidequest
+```
+
+Before every upload to the store raise `appVersionCode` in `twa-manifest.json`.
+
+## Without a terminal
+
+1. Open https://www.pwabuilder.com and enter `https://zugazuni.vercel.app`.
+2. Choose Android. Package ID: `app.vercel.zugazuni.twa`. Under signing key choose your own key.
+3. Download the package.
+
+## After the first upload to the Play Store
+
+Google signs the app again with its own key. Copy the SHA-256 from Play Console (Setup, App signing), add it to `sha256_cert_fingerprints` in `public/.well-known/assetlinks.json` next to the old one, and deploy the site. Otherwise the app from the store shows an address bar.

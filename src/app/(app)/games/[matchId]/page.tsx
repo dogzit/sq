@@ -10,7 +10,7 @@ import UserAvatar from "@/components/UserAvatar";
 import { ApiError, fetchJson, useUser } from "@/lib/swr";
 import { GAMES, type GameType } from "@/components/games/GameIcon";
 import { buzz } from "@/lib/haptics";
-import { getPusherClient, userChannelName } from "@/lib/pusher-client";
+import { getPusherClient, isLive, userChannelName } from "@/lib/pusher-client";
 
 interface MatchInfo {
   id: string;
@@ -104,7 +104,10 @@ export default function MatchPage() {
   const status = match?.status;
   useEffect(() => {
     if (endInfo || (status !== "PENDING" && status !== "ACTIVE")) return;
-    const id = setInterval(load, getPusherClient() ? 15_000 : 4_000);
+    let ticks = 0;
+    const id = setInterval(() => {
+      if (++ticks % (isLive() ? 8 : 1) === 0) load();
+    }, 4_000);
     return () => clearInterval(id);
   }, [status, endInfo, load]);
 
@@ -220,9 +223,11 @@ export default function MatchPage() {
       <div className="mx-auto max-w-md px-4 py-6">
         <div className="flex items-center justify-between gap-3">
           <Player user={me} name="Чи" lost={over && !result.draw && result.winnerId === opp.id} />
-          <span className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-xl bg-secondary px-3 py-2 font-display text-lg font-bold text-neon-gold tnum">
-            <Coins size={19} aria-hidden="true" /> {match.betAmount * 2}
-          </span>
+          {match.betAmount > 0 && (
+            <span className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-xl bg-secondary px-3 py-2 font-display text-lg font-bold text-neon-gold tnum">
+              <Coins size={19} aria-hidden="true" /> {match.betAmount * 2}
+            </span>
+          )}
           <Player user={opp} name={opp.displayName} lost={over && !result.draw && result.winnerId === me.id} />
         </div>
 
@@ -350,13 +355,15 @@ function EndCard({
         <div className={`font-display text-4xl font-black ${cancelled || result.draw ? "" : won ? "text-volt" : "text-neon-red"}`}>
           {cancelled ? "Цуцлагдсан" : result.draw ? "Тэнцлээ" : won ? "Яллаа!" : "Ялагдлаа"}
         </div>
-        <div className="mt-2 inline-flex items-center gap-1.5 text-lg font-semibold text-muted-foreground tnum">
-          {cancelled || result.draw ? (
-            <><Handshake size={21} aria-hidden="true" /> Coin хоёр талд буцлаа</>
-          ) : (
-            <><Coins size={21} className="text-neon-gold" aria-hidden="true" /> {won ? `+${result.payout - betAmount}` : `-${betAmount}`}</>
-          )}
-        </div>
+        {betAmount > 0 && (
+          <div className="mt-2 inline-flex items-center gap-1.5 text-lg font-semibold text-muted-foreground tnum">
+            {cancelled || result.draw ? (
+              <><Handshake size={21} aria-hidden="true" /> Coin хоёр талд буцлаа</>
+            ) : (
+              <><Coins size={21} className="text-neon-gold" aria-hidden="true" /> {won ? `+${result.payout - betAmount}` : `-${betAmount}`}</>
+            )}
+          </div>
+        )}
       </motion.div>
       <button onClick={onBack} className="btn-game mt-7 w-full !py-4 text-base">Дахин дуудах</button>
     </div>

@@ -143,10 +143,12 @@ export default function PushUpCounter({ target = 10, cooldownDays = 5, onSuccess
         loop();
       } catch (e) {
         if (!cancelled) {
+          const name = e instanceof Error ? e.name : "";
           setError(
-            e instanceof Error && e.message
-              ? e.message
-              : "Камер ачаалахад алдаа гарлаа",
+            name === "NotAllowedError" ? "Камерын зөвшөөрөл алга. Утасныхаа тохиргооноос SideQuest-д камер зөвшөөрөөрэй."
+              : name === "NotFoundError" ? "Энэ төхөөрөмжид камер олдсонгүй."
+              : name === "NotReadableError" ? "Камерыг өөр апп ашиглаж байна. Түүнийг хаагаад дахин оролдоорой."
+              : "Камер асаж чадсангүй. Интернетээ шалгаад дахин оролдоорой.",
           );
         }
       }
