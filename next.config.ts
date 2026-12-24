@@ -7,11 +7,6 @@ const nextConfig: NextConfig = {
       "@mediapipe/pose": "./src/lib/mediapipe-pose-stub.ts",
     },
   },
-  images: {
-    remotePatterns: [
-      { protocol: "https", hostname: "i.ibb.co" },
-    ],
-  },
   headers: async () => [
     {
       source: "/sw.js",
