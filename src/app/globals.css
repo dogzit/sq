@@ -729,6 +729,8 @@ input[type="range"] { accent-color: var(--volt); }
 .leaflet-control-attribution svg { display: none !important; }
 /* OpenStreetMap only draws day tiles. This turns them into night. */
 .map-night .leaflet-tile-pane { filter: invert(1) hue-rotate(205deg) brightness(0.78) contrast(0.92) saturate(0.55); }
+/* CARTO draws its street names almost black on black */
+.map-dim .leaflet-tile-pane { filter: brightness(2.1) contrast(0.95); }
 
 /* ═══════════════════════════════════════════
    HELP PAGE PROSE

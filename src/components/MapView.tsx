@@ -28,7 +28,7 @@ interface MapViewProps {
 
 // CARTO needs a key. Without one the map uses OpenStreetMap, darkened in globals.css (.map-night).
 const CARTO_KEY = process.env.NEXT_PUBLIC_CARTO_KEY;
-const carto = (style: string) => `https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png?api_key=${CARTO_KEY}`;
+const carto = (style: string) => `https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`;
 const OSM = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const TILES = CARTO_KEY ? { dark: carto("dark_all"), light: carto("light_all") } : { dark: OSM, light: OSM };
 const OSM_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
@@ -221,7 +221,7 @@ export default function MapView({
       center={center}
       zoom={14}
       zoomControl={false}
-      className={`w-full h-full ${isDark && !CARTO_KEY ? "map-night" : ""}`}
+      className={`w-full h-full ${isDark ? (CARTO_KEY ? "map-dim" : "map-night") : ""}`}
       style={{ background: isDark ? "#0B0A12" : "#F3F2EC" }}
     >
       <TileLayer
