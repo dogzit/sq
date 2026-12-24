@@ -47,6 +47,9 @@ interface Quest {
   pillar: string | null;
   minutes: number;
   isOpen: boolean;
+  /** Of a school class, and whether this person is its teacher */
+  inClass: boolean;
+  iTeach: boolean;
 }
 
 interface Submission {
@@ -422,6 +425,19 @@ export default function QuestDetailPage() {
     }
   }
 
+  /** A teacher takes down the photo of a student. */
+  async function removePhoto(sub: Submission) {
+    const text = "Зураг бүрмөсөн устаж, авсан XP, coin нь буцна. Сурагчид мэдэгдэл очно.";
+    if (!(await askConfirm({ title: `${sub.user.displayName}-ийн зургийг устгах уу?`, text, yes: "Устгах", danger: true }))) return;
+    try {
+      await fetchJson(`/api/submissions/${sub.id}`, { method: "DELETE" });
+      toast.success("Устгалаа");
+      loadSubmissions();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Сүлжээний алдаа");
+    }
+  }
+
   async function handleReroll(golden: boolean) {
     setRerolling(true);
     try {
@@ -534,7 +550,7 @@ export default function QuestDetailPage() {
             <p className="relative mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-semibold">
               <span className="inline-flex items-center gap-1">
                 {quest.pairId ? <Heart size={15} fill="currentColor" aria-hidden="true" /> : quest.forUserId ? <Sparkles size={15} aria-hidden="true" /> : quest.lobbyId ? <Users size={15} aria-hidden="true" /> : <Globe size={15} aria-hidden="true" />}
-                {quest.pairId ? "Та хоёрын болзоо. Зургийг өөр хэн ч харахгүй" : quest.forUserId ? "Зөвхөн чамд. XP байхгүй, дурсамж үлдэнэ" : quest.lobbyId ? "Багийн quest" : "Нийтийн quest"}
+                {quest.pairId ? "Та хоёрын болзоо. Зургийг өөр хэн ч харахгүй" : quest.forUserId ? "Зөвхөн чамд. XP байхгүй, дурсамж үлдэнэ" : quest.inClass ? "Ангийн quest" : quest.lobbyId ? "Багийн quest" : "Нийтийн quest"}
               </span>
               {quest.bonusClass && <span>{CLASS_INFO[quest.bonusClass].emoji} {CLASS_INFO[quest.bonusClass].mn} бол XP +25%</span>}
               {quest.eventId && <Link href="/event" className="-my-2 inline-flex min-h-9 items-center gap-1 underline underline-offset-4"><TreePine size={15} aria-hidden="true" /> {eventById(quest.eventId)?.name ?? "Event"}</Link>}
@@ -563,7 +579,7 @@ export default function QuestDetailPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <h3 className="text-[15px] font-bold">
-                    {mySubmission.vetoStatus === "APPROVED" ? `Батлагдлаа! +${mySubmission.xpAwarded} XP` : mySubmission.vetoStatus === "REJECTED" ? (quest.pairId ? "Хос чинь татгалзсан" : "Найзууд чинь татгалзсан") : quest.pairId ? "Хосынхоо хариуг хүлээж байна" : "Найзуудын санал хүлээж байна"}
+                    {mySubmission.vetoStatus === "APPROVED" ? `Батлагдлаа! +${mySubmission.xpAwarded} XP` : mySubmission.vetoStatus === "REJECTED" ? (quest.pairId ? "Хос чинь татгалзсан" : "Найзууд чинь татгалзсан") : quest.pairId ? "Хосынхоо хариуг хүлээж байна" : quest.inClass ? "Ангийнхны санал хүлээж байна" : "Найзуудын санал хүлээж байна"}
                   </h3>
                   {mySubmission.vetoStatus === "PENDING" && (
                     <p className="text-[13px] text-muted-foreground tnum">
@@ -674,7 +690,7 @@ export default function QuestDetailPage() {
                   <p className="mt-3 text-[13px] leading-snug text-muted-foreground">
                     Зөвхөн өнөөдөр авсан зураг эсвэл видео. Зураг 10MB, видео {MAX_VIDEO_MB}MB хүртэл.
                   </p>
-                  {quest.lobbyId && !quest.eventId && !mySubmission && (
+                  {quest.lobbyId && !quest.eventId && !mySubmission && (!quest.inClass || quest.iTeach) && (
                     <button onClick={() => setDice(true)} className="press mt-1 inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-semibold text-muted-foreground disabled:opacity-50">
                       <Dices size={18} aria-hidden="true" /> Өөр quest-ээр солих
                     </button>
@@ -801,7 +817,7 @@ export default function QuestDetailPage() {
                       <span className={`text-[13px] font-semibold ${sub.vetoStatus === "APPROVED" ? "text-neon-green" : sub.vetoStatus === "REJECTED" ? "text-neon-red" : "text-neon-gold"}`}>
                         {sub.vetoStatus === "APPROVED" ? "Батлагдсан" : sub.vetoStatus === "REJECTED" ? "Татгалзсан" : "Хүлээж буй"}
                       </span>
-                      {!isMine && <SafetyMenu kind="SUBMISSION" subjectId={sub.id} person={sub.user} onBlocked={loadSubmissions} className="-mr-2 h-11 w-9" />}
+                      {!isMine && <SafetyMenu kind="SUBMISSION" subjectId={sub.id} person={sub.user} onBlocked={loadSubmissions} onRemove={quest.iTeach ? () => removePhoto(sub) : undefined} className="-mr-2 h-11 w-9" />}
                     </div>
                     <div className="relative">
                     {sub.mediaType === "VIDEO" ? (
@@ -809,11 +825,12 @@ export default function QuestDetailPage() {
                         src={sub.mediaUrl}
                         controls
                         playsInline
+                        preload="metadata"
                         className="w-full rounded-xl bg-black"
                       />
                     ) : allUrls.length === 1 ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={fitWidth(sub.mediaUrl)} alt="" className="w-full rounded-xl" />
+                      <img src={fitWidth(sub.mediaUrl)} alt="" loading="lazy" className="w-full rounded-xl" />
                     ) : (
                       <div className="grid grid-cols-2 gap-1.5">
                         {allUrls.map((url, i) => (
@@ -822,6 +839,7 @@ export default function QuestDetailPage() {
                             key={url}
                             src={fitWidth(url, 720)}
                             alt=""
+                            loading="lazy"
                             className={`w-full rounded-xl object-cover ${
                               allUrls.length === 3 && i === 0 ? "col-span-2 aspect-video" : "aspect-square"
                             }`}
@@ -898,7 +916,7 @@ export default function QuestDetailPage() {
                       </div>
                     )}
 
-                    <SubmissionComments submissionId={sub.id} comments={sub.comments} myId={currentUserId} ownPhoto={isMine} onChange={loadSubmissions} />
+                    <SubmissionComments submissionId={sub.id} comments={sub.comments} myId={currentUserId} ownPhoto={isMine || quest.iTeach} onChange={loadSubmissions} />
                   </article>
                 );
               })}

@@ -709,6 +709,224 @@ describe.skipIf(!url)("routes against Postgres", () => {
     });
   });
 
+  describe("a school class", () => {
+    const student = async (age = 16) => {
+      const u = await makeUser({ birthDate: new Date(birthday(age)) });
+      await db.guardianConsent.create({ data: { userId: u.id, email: `p-${u.username}@test.local`, tokenHash: `h-${u.id}`, status: "GRANTED" } });
+      return u;
+    };
+    const school = "1-р сургууль";
+    const note = "Утас 99112233";
+    const lobbies = () => import("@/app/api/lobbies/route");
+    const oneLobby = async () => (await import("@/app/api/lobbies/[lobbyId]/route")).GET;
+    const membersRoute = () => import("@/app/api/lobbies/[lobbyId]/members/[userId]/route");
+    const news = (userId: string, type: string) => db.notification.count({ where: { userId, type } });
+
+    /** A teacher opens a class and students come in. `checked`: an admin said yes. */
+    const openClass = async (students = 0, checked = false) => {
+      const teacher = await makeUser();
+      const { lobby } = (await call(teacher, (await lobbies()).POST, { body: { name: "10А", classroom: { school, note } } })).data;
+      const all = await Promise.all(Array.from({ length: students }, () => student()));
+      await db.lobbyMember.createMany({ data: all.map((u) => ({ userId: u.id, lobbyId: lobby.id })) });
+      if (checked) await db.lobby.update({ where: { id: lobby.id }, data: { approvedAt: new Date(), checkNote: null, maxMembers: 45 } });
+      return { teacher, students: all, id: lobby.id as string, code: lobby.code as string };
+    };
+    const send = async (user: User, lobbyId: string) => {
+      const { POST } = await import("@/app/api/submissions/route");
+      const quest = await makeQuest(lobbyId);
+      return (await call(user, POST, { body: { questId: quest.id, mediaUrl: shot() } })).data.submission.id as string;
+    };
+    const vote = async (user: User, submissionId: string, verdict = "APPROVE") => {
+      const { POST } = await import("@/app/api/submissions/[submissionId]/vote/route");
+      return (await call(user, POST, { body: { verdict }, params: { submissionId } })).status;
+    };
+
+    it("is opened by a grown-up, and grows when an admin has checked it", async () => {
+      const { POST: create, GET: list } = await lobbies();
+      const { PUT: again } = await import("@/app/api/lobbies/[lobbyId]/classroom/route");
+      const { GET: inbox, PUT: decide } = await import("@/app/api/admin/route");
+      const admin = await makeUser({ isAdmin: true });
+      const form = { name: "10А", classroom: { school, note } };
+      expect((await call(await student(), create, { body: form })).status).toBe(403);
+      expect((await call(admin, create, { body: { ...form, classroom: { school } } })).status).toBe(400);
+
+      const { teacher, students: [kid], id, code } = await openClass(1);
+      expect(await db.lobby.findUnique({ where: { id } })).toMatchObject({ kind: "CLASSROOM", school, checkNote: note, approvedAt: null, maxMembers: 10 });
+      expect(await db.quest.count({ where: { lobbyId: id } })).toBe(5);
+      await vi.waitFor(async () => expect(await news(admin.id, "class_request")).toBe(1));
+
+      // The code and the way to check the class are not for the students
+      const params = { lobbyId: id };
+      const seen = async (who: User) => (await call(who, await oneLobby(), { params })).data.lobby;
+      expect(await seen(teacher)).toMatchObject({ code, classroom: { asked: true, onTheirWay: 0 } });
+      expect(await seen(kid)).toMatchObject({ code: null, classroom: { asked: true, onTheirWay: null } });
+      expect((await call(kid, list)).data.lobbies[0]).toMatchObject({ code: null, kind: "CLASSROOM" });
+      for (const who of [teacher, kid]) {
+        expect(JSON.stringify([await seen(who), (await call(who, list)).data])).not.toContain("99112233");
+      }
+
+      // No, with a reason. The teacher asks again.
+      const answer = (approve: boolean, more: object = {}) => call(admin, decide, { body: { type: "classroom", id, approve, name: "10А", school, ...more } });
+      const waiting = async () => (await call(admin, inbox)).data.inbox.classRequests.find((c: { id: string }) => c.id === id);
+      expect(await waiting()).toMatchObject({ checkNote: note, owner: { id: teacher.id, email: teacher.email } });
+      expect((await answer(false, { reason: "Утас холбогдсонгүй" })).status).toBe(200);
+      expect(await waiting()).toBeUndefined();
+      await vi.waitFor(async () => expect(await db.notification.findFirst({ where: { userId: teacher.id, type: "class_rejected" } })).toMatchObject({ body: "Утас холбогдсонгүй" }));
+      expect((await call(kid, again, { params, body: { school, note } })).status).toBe(403);
+      expect((await call(teacher, again, { params, body: { school, note: "Утас 88112233" } })).status).toBe(200);
+
+      expect((await answer(true, { name: "10А анги", school: "Нэгдүгээр сургууль" })).status).toBe(200);
+      expect((await answer(true)).status).toBe(409);
+      expect((await call(teacher, again, { params, body: { school, note } })).status).toBe(409);
+      expect(await db.lobby.findUnique({ where: { id } })).toMatchObject({ name: "10А анги", school: "Нэгдүгээр сургууль", checkNote: null, maxMembers: 45 });
+      expect((await call(admin, inbox)).data.schools).toContain("Нэгдүгээр сургууль");
+    });
+
+    it("lets students in by the code and other grown-ups by an invitation only", async () => {
+      const { POST: join } = await import("@/app/api/lobbies/join/route");
+      const { POST: invite, PUT: respond } = await import("@/app/api/lobbies/invite/route");
+      const { teacher, students: [kid], id, code } = await openClass(1);
+      const enter = async (who: User) => (await call(who, join, { body: { code } })).status;
+      expect(await enter(await student(14))).toBe(200);
+      expect(await enter(await makeUser({ birthDate: new Date(birthday(19)) }))).toBe(200);
+      const helper = await makeUser({ birthDate: new Date(birthday(25)) });
+      expect(await enter(helper)).toBe(403);
+
+      const ask = (who: User) => call(who, invite, { body: { lobbyId: id, username: helper.username } });
+      expect((await ask(kid)).status).toBe(403);
+      const { invite: sent } = (await ask(teacher)).data;
+      expect((await call(helper, respond, { body: { inviteId: sent.id, action: "accept" } })).status).toBe(200);
+      expect(await db.lobbyMember.count({ where: { lobbyId: id } })).toBe(5);
+
+      // Who opened the link and is still on the way
+      await makeUser({ joinCode: code });
+      const { lobby } = (await call(teacher, await oneLobby(), { params: { lobbyId: id } })).data;
+      expect(lobby.classroom.onTheirWay).toBe(1);
+    });
+
+    it("lets its teacher call back a student who was sent away", async () => {
+      const { POST: join } = await import("@/app/api/lobbies/join/route");
+      const { POST: invite, PUT: respond } = await import("@/app/api/lobbies/invite/route");
+      const { DELETE: remove } = await membersRoute();
+      const { teacher, students: [kid, mate], id, code } = await openClass(2);
+      const ask = (who: User, whom: User, lobbyId = id) => call(who, invite, { body: { lobbyId, username: whom.username } });
+      // A grown-up cannot reach a student who was never here
+      expect((await ask(teacher, await student())).status).toBeGreaterThanOrEqual(400);
+      expect((await call(teacher, remove, { params: { lobbyId: id, userId: kid.id } })).status).toBe(200);
+      expect((await call(kid, join, { body: { code } })).status).toBe(403);
+      const { invite: sent } = (await ask(teacher, kid)).data;
+      expect((await call(kid, respond, { body: { inviteId: sent.id, action: "accept" } })).status).toBe(200);
+      expect(await db.lobbyMember.count({ where: { lobbyId: id, userId: { in: [kid.id, mate.id] } } })).toBe(2);
+    });
+
+    it("has no chat and no map, and connects nobody", async () => {
+      const chat = await import("@/app/api/lobbies/[lobbyId]/messages/route");
+      const { GET: map } = await import("@/app/api/location/route");
+      const { GET: profile } = await import("@/app/api/users/[username]/route");
+      const { circleOf } = await import("@/lib/contact");
+      const { teacher, students: [kid, mate], id } = await openClass(2, true);
+      const params = { lobbyId: id };
+      expect((await call(teacher, chat.POST, { params, body: { body: "Сайн уу" } })).status).toBe(403);
+      expect((await call(kid, chat.GET, { params })).status).toBe(403);
+      expect((await call(kid, map, { query: `?lobbyId=${id}` })).status).toBe(403);
+      expect((await call(teacher, profile, { params: { username: kid.username } })).data).toMatchObject({ limited: true, canAsk: false, user: { age: null, avatarUrl: null } });
+      expect(await circleOf(kid.id)).toEqual([]);
+
+      // Two classmates who are friends see each other, but not what happened in the class
+      await befriend(kid, mate);
+      const photo = await send(kid, id);
+      await vote(mate, photo);
+      expect(await vote(teacher, photo)).toBe(200);
+      expect((await db.questSubmission.findUniqueOrThrow({ where: { id: photo } })).vetoStatus).toBe("APPROVED");
+      const shown = async (who: User) => (await call(who, profile, { params: { username: kid.username } })).data.recentSubmissions.length;
+      expect([await shown(mate), await shown(kid)]).toEqual([0, 1]);
+      const { GET: feed } = await import("@/app/api/feed/route");
+      expect(JSON.stringify((await call(mate, feed)).data)).not.toContain(photo);
+    });
+
+    it("asks a few classmates about a photo, and three of them are enough", async () => {
+      const { students, id } = await openClass(14, true);
+      const photo = await send(students[0], id);
+      await vi.waitFor(async () => expect(await db.notification.count({ where: { type: "vote_needed", userId: { in: students.map((s) => s.id) } } })).toBeGreaterThanOrEqual(7));
+      expect(await db.notification.count({ where: { type: "vote_needed", metadata: { path: ["lobbyId"], equals: id } } })).toBeLessThanOrEqual(8);
+      const status = async () => (await db.questSubmission.findUniqueOrThrow({ where: { id: photo } })).vetoStatus;
+      for (const judge of students.slice(1, 3)) await vote(judge, photo);
+      expect(await status()).toBe("PENDING");
+      await vote(students[3], photo);
+      expect(await status()).toBe("APPROVED");
+    });
+
+    it("lets its teacher take down a photo and a comment, and nobody else", async () => {
+      const { DELETE: remove } = await import("@/app/api/submissions/[submissionId]/route");
+      const { POST: comment } = await import("@/app/api/submissions/[submissionId]/comments/route");
+      const { DELETE: uncomment } = await import("@/app/api/submissions/[submissionId]/comments/[commentId]/route");
+      const { POST: roll } = await import("@/app/api/quests/generate/route");
+      const { teacher, students: [kid, mate], id } = await openClass(2);
+      const submissionId = await send(kid, id);
+      const params = { submissionId };
+      const { comment: word } = (await call(mate, comment, { params, body: { body: "үг" } })).data;
+      expect((await call(teacher, uncomment, { params: { ...params, commentId: word.id } })).status).toBe(200);
+      for (const u of [mate, teacher]) await vote(u, submissionId);
+      expect((await fresh(kid)).xp).toBeGreaterThan(0);
+      expect((await call(mate, remove, { params })).status).toBe(403);
+      expect((await call(teacher, remove, { params })).status).toBe(200);
+      expect((await fresh(kid)).xp).toBe(0);
+      await vi.waitFor(async () => expect(await news(kid.id, "submission_removed")).toBe(1));
+
+      // The leader of a team of friends has no such power
+      const friends = await makeLobby([teacher, kid]);
+      expect((await call(teacher, remove, { params: { submissionId: await send(kid, friends.id) } })).status).toBe(403);
+
+      expect((await call(kid, roll, { body: { lobbyId: id } })).status).toBe(403);
+      expect((await call(teacher, roll, { body: { lobbyId: id } })).status).toBeLessThan(300);
+    });
+
+    it("is led by grown-ups only, and closes with the last of them", async () => {
+      const { PATCH: lead, DELETE: leave } = await membersRoute();
+      const { teacher, students: [kid], id } = await openClass(1);
+      const helper = await makeUser();
+      await db.lobbyMember.create({ data: { userId: helper.id, lobbyId: id } });
+      const name = async (who: User, whom: User, leads = true) => (await call(who, lead, { params: { lobbyId: id, userId: whom.id }, body: { leads } })).status;
+      expect(await name(teacher, kid)).toBe(403);
+      expect(await name(helper, helper)).toBe(403);
+      expect(await name(teacher, helper)).toBe(200);
+      const go = async (who: User) => (await call(who, leave, { params: { lobbyId: id, userId: who.id } })).data;
+      expect(await go(teacher)).toMatchObject({ closed: false });
+      expect(await db.lobby.findUnique({ where: { id } })).toMatchObject({ ownerId: helper.id, isActive: true });
+      expect(await go(helper)).toMatchObject({ closed: true });
+      expect(await db.lobby.findUnique({ where: { id } })).toMatchObject({ isActive: false });
+      expect(await db.lobbyMember.count({ where: { lobbyId: id } })).toBe(0);
+      await vi.waitFor(async () => expect(await news(kid.id, "lobby_kicked")).toBe(1));
+
+      // Among friends anybody can help to lead
+      const [a, b] = [await student(), await student()];
+      const team = await makeLobby([a, b]);
+      expect((await call(a, lead, { params: { lobbyId: team.id, userId: b.id }, body: { leads: true } })).status).toBe(200);
+      expect(await db.lobbyMember.findFirst({ where: { userId: b.id, lobbyId: team.id } })).toMatchObject({ role: "ADMIN" });
+    });
+
+    it("ranks the classes that an admin has checked by how many took part", async () => {
+      const { GET } = await import("@/app/api/classes/route");
+      const [busy, wide, secret] = [await openClass(3, true), await openClass(3, true), await openClass(3)];
+      const done = async (c: typeof busy, who: number, times: number) => {
+        for (let i = 0; i < times; i++) {
+          const id = await send(c.students[who], c.id);
+          await db.questSubmission.update({ where: { id }, data: { vetoStatus: "APPROVED" } });
+        }
+      };
+      await done(busy, 0, 3);
+      await done(wide, 0, 1);
+      await done(wide, 1, 1);
+      await done(secret, 0, 1);
+      const { classes } = (await call(busy.students[0], GET)).data;
+      const place = (c: typeof busy) => classes.findIndex((r: { id: string }) => r.id === c.id);
+      expect(classes[place(wide)]).toMatchObject({ name: "10А", school, people: 2, quests: 2, members: 4, beaten: false });
+      expect(place(wide)).toBeLessThan(place(busy));
+      expect(place(secret)).toBe(-1);
+      expect((await call(null, GET)).status).toBe(401);
+    });
+  });
+
   describe("coins", () => {
     const makeItem = (data: object) =>
       db.shopItem.create({

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { NOT_IN_CLASS } from "@/lib/classroom";
 
 const PAGE_SIZE = 10;
 // Pull a wider window from each source so interleaving doesn't drop events.
@@ -41,7 +42,7 @@ export async function GET(request: Request) {
         userId: { in: friendIds },
         vetoStatus: "APPROVED",
         // A personal quest can come from a low mood, so its photo stays with its owner. A date belongs to two.
-        quest: { forUserId: null, pairId: null },
+        quest: { forUserId: null, pairId: null, ...NOT_IN_CLASS },
         createdAt: range,
       },
       orderBy: { createdAt: "desc" },

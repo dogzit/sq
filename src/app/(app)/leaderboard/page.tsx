@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { Crown, Flame, UserPlus } from "lucide-react";
+import { Crown, Flame, School, UserPlus } from "lucide-react";
+import ClassRanking from "@/components/classroom/ClassRanking";
 import TitleTag from "@/components/TitleTag";
 import TopBar from "@/components/TopBar";
 import CountUp from "@/components/CountUp";
@@ -74,11 +76,13 @@ function Podium({ top, meId }: { top: Entry[]; meId?: string }) {
   );
 }
 
-export default function LeaderboardPage() {
-  const [lobbyId, setLobbyId] = useState("");
+const CLASSES = "classes";
+
+function Leaderboard() {
+  const [lobbyId, setLobbyId] = useState(useSearchParams().get("of") === CLASSES ? CLASSES : "");
   const { user } = useUser();
   const { lobbies } = useLobbies();
-  const { leaderboard, isLoading, isError } = useLeaderboard(lobbyId || undefined);
+  const { leaderboard, isLoading, isError } = useLeaderboard(lobbyId === CLASSES ? undefined : lobbyId || undefined);
   const list = leaderboard as Entry[];
 
   const mine = list.findIndex((e) => e.id === user?.id);
@@ -86,6 +90,84 @@ export default function LeaderboardPage() {
   const above = mine > 0 ? (list.slice(0, mine).reverse().find((e) => xpOf(e) > xpOf(list[mine])) ?? null) : null;
   const podium = list.slice(0, 3).filter((e) => xpOf(e) > 0);
 
+  return (
+    <div className="mx-auto max-w-xl px-4 py-4">
+      <div className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+        {[{ id: "", name: "Бүгд" }, ...lobbies, { id: CLASSES, name: "Ангиуд" }].map((l: { id: string; name: string }) => (
+          <button
+            key={l.id}
+            onClick={() => setLobbyId(l.id)}
+            aria-pressed={lobbyId === l.id}
+            className={`press inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-sm font-semibold ${lobbyId === l.id ? "bg-volt text-ink" : "bg-secondary text-secondary-foreground"}`}
+          >
+            {l.id === CLASSES && <School size={17} aria-hidden="true" />} {l.name}
+          </button>
+        ))}
+      </div>
+
+      {lobbyId === CLASSES ? (
+        <ClassRanking />
+      ) : isLoading ? (
+        <div className="mt-6"><SkeletonList count={5} /></div>
+      ) : isError ? (
+        <p className="py-16 text-center text-muted-foreground">Уншиж чадсангүй. Дахин оролдоно уу.</p>
+      ) : (
+        <div key={lobbyId}>
+          {podium.length > 0 ? (
+            <>
+              <Podium top={podium} meId={user?.id} />
+              <div className="border-t-4 border-secondary" />
+            </>
+          ) : (
+            <div className="mt-4 rounded-3xl bg-neon-gold px-5 py-6 text-center text-[#241800]">
+              <Crown size={44} className="animate-wiggle mx-auto" fill="currentColor" aria-hidden="true" />
+              <p className="mt-2 font-display text-2xl font-extrabold leading-tight">Титэм эзэнгүй байна</p>
+              <p className="mt-1.5 text-[15px] leading-snug">Бүгд 0 XP-ээс эхэлж байна. Эхний quest-ийг хийсэн хүн тэргүүлнэ.</p>
+              <Link href="/quests" className="press mt-4 inline-flex min-h-12 items-center rounded-xl bg-[#241800] px-6 font-bold text-white">Quest сонгох</Link>
+            </div>
+          )}
+
+          {above && (
+            <p className="mt-4 rounded-xl bg-volt/12 px-4 py-3 text-[15px]">
+              <span className="font-bold">{above.displayName}</span>-г гүйцэхэд{" "}
+              <span className="font-display font-bold text-volt tnum">{xpOf(above) - xpOf(list[mine]) + 1} XP</span> дутуу байна.
+            </p>
+          )}
+
+          <ol start={podium.length + 1} className="mt-2">
+            {list.slice(podium.length).map((e) => (
+              <li key={e.id} className="border-b border-border last:border-0">
+                <Link
+                  href={`/users/${e.username}`}
+                  aria-current={e.id === user?.id ? "true" : undefined}
+                  className={`flex items-center gap-3 py-3 ${e.id === user?.id ? "-mx-3 rounded-xl bg-secondary px-3" : ""}`}
+                >
+                  <span className="w-7 flex-shrink-0 text-center font-display text-[15px] font-bold text-muted-foreground tnum">{xpOf(e) > 0 ? e.rank : ""}</span>
+                  <UserAvatar user={e} size={42} linkToProfile={false} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold leading-tight">{e.displayName}</span>
+                    <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
+                      {e.equippedTitle ? <TitleTag title={e.equippedTitle} /> : <span className="truncate">{e.level}-р түвшин</span>}
+                      {e.streak > 0 && (
+                        <span className="inline-flex items-center gap-0.5 text-neon-orange">
+                          <Flame size={13} fill="currentColor" aria-hidden="true" /> <span className="tnum">{e.streak}</span>
+                          <span className="sr-only"> өдөр дараалсан</span>
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                  <span className="font-display text-base font-bold tnum">{xpOf(e).toLocaleString("en-US")}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function LeaderboardPage() {
   return (
     <>
       <TopBar
@@ -97,80 +179,9 @@ export default function LeaderboardPage() {
           </Link>
         }
       />
-
-      <div className="mx-auto max-w-xl px-4 py-4">
-        {lobbies.length > 0 && (
-          <div className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-            {[{ id: "", name: "Бүгд" }, ...lobbies].map((l: { id: string; name: string }) => (
-              <button
-                key={l.id}
-                onClick={() => setLobbyId(l.id)}
-                aria-pressed={lobbyId === l.id}
-                className={`press min-h-11 whitespace-nowrap rounded-xl px-4 text-sm font-semibold ${lobbyId === l.id ? "bg-volt text-ink" : "bg-secondary text-secondary-foreground"}`}
-              >
-                {l.name}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {isLoading ? (
-          <div className="mt-6"><SkeletonList count={5} /></div>
-        ) : isError ? (
-          <p className="py-16 text-center text-muted-foreground">Уншиж чадсангүй. Дахин оролдоно уу.</p>
-        ) : (
-          <div key={lobbyId}>
-            {podium.length > 0 ? (
-              <>
-                <Podium top={podium} meId={user?.id} />
-                <div className="border-t-4 border-secondary" />
-              </>
-            ) : (
-              <div className="mt-4 rounded-3xl bg-neon-gold px-5 py-6 text-center text-[#241800]">
-                <Crown size={44} className="animate-wiggle mx-auto" fill="currentColor" aria-hidden="true" />
-                <p className="mt-2 font-display text-2xl font-extrabold leading-tight">Титэм эзэнгүй байна</p>
-                <p className="mt-1.5 text-[15px] leading-snug">Бүгд 0 XP-ээс эхэлж байна. Эхний quest-ийг хийсэн хүн тэргүүлнэ.</p>
-                <Link href="/quests" className="press mt-4 inline-flex min-h-12 items-center rounded-xl bg-[#241800] px-6 font-bold text-white">Quest сонгох</Link>
-              </div>
-            )}
-
-            {above && (
-              <p className="mt-4 rounded-xl bg-volt/12 px-4 py-3 text-[15px]">
-                <span className="font-bold">{above.displayName}</span>-г гүйцэхэд{" "}
-                <span className="font-display font-bold text-volt tnum">{xpOf(above) - xpOf(list[mine]) + 1} XP</span> дутуу байна.
-              </p>
-            )}
-
-            <ol start={podium.length + 1} className="mt-2">
-              {list.slice(podium.length).map((e) => (
-                <li key={e.id} className="border-b border-border last:border-0">
-                  <Link
-                    href={`/users/${e.username}`}
-                    aria-current={e.id === user?.id ? "true" : undefined}
-                    className={`flex items-center gap-3 py-3 ${e.id === user?.id ? "-mx-3 rounded-xl bg-secondary px-3" : ""}`}
-                  >
-                    <span className="w-7 flex-shrink-0 text-center font-display text-[15px] font-bold text-muted-foreground tnum">{xpOf(e) > 0 ? e.rank : ""}</span>
-                    <UserAvatar user={e} size={42} linkToProfile={false} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold leading-tight">{e.displayName}</span>
-                      <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
-                        {e.equippedTitle ? <TitleTag title={e.equippedTitle} /> : <span className="truncate">{e.level}-р түвшин</span>}
-                        {e.streak > 0 && (
-                          <span className="inline-flex items-center gap-0.5 text-neon-orange">
-                            <Flame size={13} fill="currentColor" aria-hidden="true" /> <span className="tnum">{e.streak}</span>
-                            <span className="sr-only"> өдөр дараалсан</span>
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                    <span className="font-display text-base font-bold tnum">{xpOf(e).toLocaleString("en-US")}</span>
-                  </Link>
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
-      </div>
+      <Suspense>
+        <Leaderboard />
+      </Suspense>
     </>
   );
 }

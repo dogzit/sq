@@ -150,7 +150,7 @@ export default function ShopPage() {
       const [fr, lo] = await Promise.all([fetchJson("/api/friendships?status=ACCEPTED"), fetchJson("/api/lobbies")]);
       const all: Person[] = [
         ...(fr.friendships || []).map((f: { requester: Person; addressee: Person }) => (f.requester.id === user.id ? f.addressee : f.requester)),
-        ...(lo.lobbies || []).flatMap((l: { members: { user: Person }[] }) => l.members.map((m) => m.user)),
+        ...(lo.lobbies || []).flatMap((l: { kind: string; members: { user: Person }[] }) => (l.kind === "TEAM" ? l.members.map((m) => m.user) : [])),
       ];
       const byId = new Map(all.filter((p) => p.id !== user.id).map((p) => [p.id, p]));
       setPeople([...byId.values()].sort((a, b) => a.displayName.localeCompare(b.displayName)));

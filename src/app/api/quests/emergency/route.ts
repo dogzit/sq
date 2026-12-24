@@ -74,6 +74,7 @@ export async function POST(request: Request) {
     where: { id: lobbyId },
     select: {
       name: true,
+      kind: true,
       members: {
         where: { userId: { not: user.id } },
         select: { userId: true },
@@ -91,7 +92,8 @@ export async function POST(request: Request) {
     metadata: { questId: quest.id, lobbyId },
   }).catch(() => {});
 
-  if (lobbyWithMembers) {
+  // Forty letters would eat the mailbox limit of the day, so a class gets none
+  if (lobbyWithMembers?.kind === "TEAM") {
     const email = async () => {
       const addresses = await noticeAddresses(lobbyWithMembers.members.map((m) => m.userId));
       if (addresses.size === 0) return;

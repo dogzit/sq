@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { areConnected } from "@/lib/access";
 import { getCurrentUser } from "@/lib/auth";
 import { isBlockedBy } from "@/lib/blocks";
+import { NOT_IN_CLASS } from "@/lib/classroom";
 import { mayMeet } from "@/lib/contact";
 import { VISIBLE } from "@/lib/legal";
 import { ageFromBirthDate } from "@/lib/mongolia-time";
@@ -89,8 +90,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
 
   // Last 6 approved submissions for showcase
   const recentSubmissions = !close ? [] : await prisma.questSubmission.findMany({
-    // Photos of personal quests and dates are shown to their owner only
-    where: { userId: user.id, vetoStatus: "APPROVED", ...(me.id !== user.id && { quest: { forUserId: null, pairId: null } }) },
+    // Photos of personal quests and dates are shown to their owner only, and those of a class stay in it
+    where: { userId: user.id, vetoStatus: "APPROVED", ...(me.id !== user.id && { quest: { forUserId: null, pairId: null, ...NOT_IN_CLASS } }) },
     orderBy: { createdAt: "desc" },
     take: 6,
     select: {

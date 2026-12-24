@@ -342,6 +342,14 @@ model Lobby {
   bossLook       String?
   /// Week whose boss this lobby has beaten and been told about, so nobody is told twice.
   bossBeatenWeek String?
+  /// A classroom has rules of its own, see `src/lib/classroom.ts`
+  kind           LobbyKind      @default(TEAM)
+  /// School of a classroom
+  school         String?
+  /// How an admin can check that the class is real. Deleted with the answer.
+  checkNote      String?
+  /// Set when an admin says yes. Until then a classroom is as small as a team and in no ranking.
+  approvedAt     DateTime?
   bossClaims     BossClaim[]
   payments       Payment[]
   removals       LobbyRemoval[]
@@ -763,6 +771,11 @@ enum TaskStatus {
   TODO
   IN_PROGRESS
   DONE
+}
+
+enum LobbyKind {
+  TEAM
+  CLASSROOM
 }
 
 enum FriendshipStatus {

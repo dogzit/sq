@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import useSWR, { type SWRConfiguration } from "swr";
 import type { BossState } from "@/lib/boss";
+import type { ClassRank } from "@/lib/classroom";
 import { everyMinute } from "@/lib/clock";
 import { eventById, liveEvent, shownEvent } from "@/lib/events";
 import type { PairState, SingleState } from "@/lib/pair";
@@ -115,6 +116,12 @@ export function useLobby(lobbyId: string) {
     isError: error,
     mutate,
   };
+}
+
+/** The ranking of the school classes this week */
+export function useClasses() {
+  const { data, error, isLoading } = useSWR<{ classes: ClassRank[] }>("/api/classes", fetcher, { ...defaultConfig, dedupingInterval: 60_000 });
+  return { classes: data?.classes ?? [], isLoading, isError: error };
 }
 
 export function useSubmissions(questId?: string) {

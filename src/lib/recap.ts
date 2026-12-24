@@ -32,7 +32,7 @@ export async function getRecap(userId: string, now = new Date()) {
   const since = new Date(weekBounds(mongoliaWeekKey(now)).start.getTime() - (WEEKS - 1) * WEEK_MS);
   const teams = await prisma.lobby.findMany({
     where: { isActive: true, members: { some: { userId } } },
-    select: { id: true, name: true, passUntil: true, bossLook: true, members: { select: { joinedAt: true } } },
+    select: { id: true, name: true, kind: true, passUntil: true, bossLook: true, members: { select: { joinedAt: true } } },
     orderBy: { createdAt: "asc" },
   });
   const rows = await prisma.questSubmission.findMany({
@@ -67,7 +67,7 @@ export async function getRecap(userId: string, now = new Date()) {
     name: t.name,
     weeks: weeksOf(rows.filter((r) => r.quest.lobbyId === t.id), (week, done) => {
       const boss = dressBoss(bossOfWeek(week), isActive(t.passUntil, now) ? t.bossLook : null);
-      return { ...words(boss), beaten: done.reduce((sum, r) => sum + r.quest.xpReward, 0) >= strength(t.members, weekBounds(week).start) };
+      return { ...words(boss), beaten: done.reduce((sum, r) => sum + r.quest.xpReward, 0) >= strength(t, weekBounds(week).start) };
     }),
   }));
   const me = weeksOf(rows.filter((r) => r.userId === userId), (week) => ({
@@ -90,7 +90,7 @@ export async function monthPhotos(userId: string, lobbyId: string | null, month:
   const [photos, first] = await Promise.all([
     prisma.questSubmission.findMany({
       where: { vetoStatus: "APPROVED", createdAt: { gte: start, lt: end }, ...theirs },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: WALL,
       select: {
         id: true,

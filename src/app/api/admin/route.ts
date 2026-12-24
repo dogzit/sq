@@ -5,13 +5,16 @@ import { getCurrentUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/admin";
 import { deleteLobby, deleteQuest, deleteUser } from "@/lib/admin-delete";
 import {
+  adminClassroomSchema,
   adminQuestCreateSchema,
   adminQuestStatusSchema,
   adminShopItemSchema,
   adminUserUpdateSchema,
 } from "@/lib/admin-schemas";
+import { CLASS_SIZE } from "@/lib/classroom-rules";
 import { isNotFound, isUniqueViolation } from "@/lib/db-errors";
 import { calculateLevel } from "@/lib/economy";
+import { createNotification } from "@/lib/notifications";
 import { grant } from "@/lib/plus";
 
 /** First problem of a failed parse as a 400 answer. */
@@ -85,6 +88,22 @@ export async function GET() {
     take: 50,
   });
 
+  const [classRequests, schools] = await Promise.all([
+    prisma.lobby.findMany({
+      where: { kind: "CLASSROOM", isActive: true, checkNote: { not: null } },
+      orderBy: { updatedAt: "asc" },
+      select: {
+        id: true,
+        name: true,
+        school: true,
+        checkNote: true,
+        updatedAt: true,
+        owner: { select: { id: true, username: true, displayName: true, avatarUrl: true, email: true } },
+      },
+    }),
+    prisma.lobby.findMany({ where: { approvedAt: { not: null } }, distinct: ["school"], orderBy: { school: "asc" }, select: { school: true } }),
+  ]);
+
   // ── Quick previews for the notification bell ──
   const [pendingSubmissions, pendingQuestTemplates, pendingTrivia] = await Promise.all([
     prisma.questSubmission.findMany({
@@ -134,11 +153,13 @@ export async function GET() {
       openReportCount,
       pendingSubmissionCount,
       pendingQuestTemplateCount,
+      classRequestCount: classRequests.length,
       activeQuestCount,
       last24hUserCount,
       last24hSubmissionCount,
     },
     inbox: {
+      classRequests,
       pendingSubmissions,
       pendingQuestTemplates,
       pendingTrivia,
@@ -147,6 +168,7 @@ export async function GET() {
     activeQuests,
     shopItems,
     lobbies,
+    schools: schools.map((s) => s.school),
   });
 }
 
@@ -228,6 +250,26 @@ export async function PUT(request: Request) {
         const { id, status } = parsed.data;
         const updated = await prisma.quest.update({ where: { id }, data: { status } });
         return NextResponse.json({ updated });
+      }
+      case "classroom": {
+        const parsed = adminClassroomSchema.safeParse(body);
+        if (!parsed.success) return invalid(parsed.error);
+        const { id, approve, name, school, reason } = parsed.data;
+        const { count } = await prisma.lobby.updateMany({
+          where: { id, kind: "CLASSROOM", checkNote: { not: null } },
+          // How to check it is personal data, and it has done its work
+          data: approve ? { name, school, checkNote: null, approvedAt: new Date(), maxMembers: CLASS_SIZE } : { checkNote: null },
+        });
+        if (count === 0) return NextResponse.json({ error: "Аль хэдийн шийдсэн байна" }, { status: 409 });
+        const { ownerId } = await prisma.lobby.findUniqueOrThrow({ where: { id }, select: { ownerId: true } });
+        createNotification({
+          userId: ownerId,
+          type: approve ? "class_approved" : "class_rejected",
+          title: approve ? `🏫 «${name}» анги баталгаажлаа` : `«${name}» ангийг баталж чадсангүй`,
+          body: approve ? `Одоо ${CLASS_SIZE} хүн орно. Зурагт хуудсаа хэвлээд ангидаа хадаарай` : reason || "Яаж шалгахыг тодорхой бичээд дахин илгээгээрэй",
+          metadata: { lobbyId: id },
+        }).catch(() => {});
+        return NextResponse.json({ updated: true });
       }
       case "PLUS_30":
       case "PARTY_PASS_30": {

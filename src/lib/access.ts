@@ -21,7 +21,7 @@ export async function canAccessQuest(
   return isLobbyMember(user.id, quest.lobbyId);
 }
 
-/** True when two users are friends or share a lobby. */
+/** True when two users are friends or share a team. Being in one class is not enough, see `classroom-rules.ts`. */
 export async function areConnected(aId: string, bId: string): Promise<boolean> {
   const [friendship, sharedLobby] = await Promise.all([
     prisma.friendship.findFirst({
@@ -35,7 +35,7 @@ export async function areConnected(aId: string, bId: string): Promise<boolean> {
       select: { id: true },
     }),
     prisma.lobbyMember.findFirst({
-      where: { userId: aId, lobby: { members: { some: { userId: bId } } } },
+      where: { userId: aId, lobby: { kind: "TEAM", members: { some: { userId: bId } } } },
       select: { id: true },
     }),
   ]);

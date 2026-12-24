@@ -24,6 +24,7 @@ export function notificationHref(
     case "submission_approved":
     case "submission_rejected":
     case "submission_comment":
+    case "submission_removed":
     case "quest_assigned":
       return questId ? `/quests/${questId}` : null;
     case "lobby_invite":
@@ -33,6 +34,8 @@ export function notificationHref(
     case "chat_reply":
     case "lobby_message":
     case "lobby_owner":
+    case "class_approved":
+    case "class_rejected":
     case "boss_defeated":
       return lobbyId ? `/lobbies/${lobbyId}` : "/lobbies";
     case "friend_request":
@@ -67,6 +70,8 @@ export function notificationHref(
       return "/admin/quest-templates";
     case "report_new":
       return "/admin/reports";
+    case "class_request":
+      return "/admin/lobbies";
     case "guardian_granted":
       return lobbyId ? `/lobbies/${lobbyId}` : "/dashboard";
     case "plus_start":

@@ -46,9 +46,15 @@ export const otpVerifySchema = z.object({
   code: z.string().trim().length(6, "Код 6 оронтой байна").regex(/^\d+$/, "Зөвхөн тоо"),
 });
 
+/** What a teacher says about a class: the school, and how an admin can check that it is real */
+export const classroomSchema = z.object({
+  school: z.string({ error: "Сургуулиа бичнэ үү" }).trim().min(2, "Сургуулиа бичнэ үү").max(60, "Сургуулийн нэр хэт урт"),
+  note: z.string({ error: "Бид яаж шалгахыг бичнэ үү" }).trim().min(5, "Бид яаж шалгахыг бичнэ үү").max(300, "300 тэмдэгтээс ихгүй"),
+});
+
 export const lobbyCreateSchema = z.object({
   name: z.string().trim().min(1, "Нэр бичнэ үү").max(50),
-  maxMembers: z.number().int().min(2).max(50).optional(),
+  classroom: classroomSchema.optional(),
 });
 
 export const lobbyJoinSchema = z.object({

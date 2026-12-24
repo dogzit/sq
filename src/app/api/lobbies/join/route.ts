@@ -32,17 +32,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Чи энэ багт аль хэдийн байгаа", lobbyId: lobby.id }, { status: 409 });
   }
 
-  const updated = await prisma.lobby.findUnique({
-    where: { id: lobby.id },
-    include: {
-      owner: { select: { id: true, username: true, displayName: true } },
-      members: {
-        include: {
-          user: { select: { id: true, username: true, displayName: true, avatarUrl: true, xp: true, equippedFrameValue: true } },
-        },
-      },
-    },
-  });
-
-  return NextResponse.json({ lobby: updated });
+  return NextResponse.json({ lobby: { id: lobby.id, name: lobby.name } });
 }

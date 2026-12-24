@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { teaches } from "@/lib/classroom";
 import { keepAlive } from "@/lib/keep-alive";
-import { PAIR_VOTE_WINDOW_MS, VOTE_WINDOW_MS, lockSubmission } from "@/lib/submissions";
+import { createNotification } from "@/lib/notifications";
+import { PAIR_VOTE_WINDOW_MS, VOTE_WINDOW_MS, deleteSubmission, lockSubmission } from "@/lib/submissions";
 import { areFreshUploads, deleteMedia, listSubmissionMedia, mediaOf } from "@/lib/user-media";
 
 const MAX_EXTRA = 9;
@@ -135,11 +137,21 @@ export async function DELETE(
 
   const submission = await prisma.questSubmission.findUnique({
     where: { id: submissionId },
-    select: { userId: true, vetoStatus: true },
+    select: { userId: true, vetoStatus: true, quest: { select: { id: true, title: true, lobbyId: true } } },
   });
   if (!submission) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
-  if (submission.userId !== user.id) {
-    return NextResponse.json({ error: "Эрх байхгүй" }, { status: 403 });
+  const { userId: owner, quest } = submission;
+  if (owner !== user.id) {
+    if (!(await teaches(user.id, quest.lobbyId))) return NextResponse.json({ error: "Эрх байхгүй" }, { status: 403 });
+    await deleteSubmission(submissionId);
+    createNotification({
+      userId: owner,
+      type: "submission_removed",
+      title: "Зургийг чинь багш устгалаа",
+      body: `"${quest.title}" quest-ийн зураг. Quest дуусаагүй бол өөр зураг илгээж болно`,
+      metadata: { questId: quest.id },
+    }).catch(() => {});
+    return NextResponse.json({ success: true });
   }
   if (submission.vetoStatus !== "PENDING") {
     return NextResponse.json(

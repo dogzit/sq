@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, School } from "lucide-react";
 import Boss, { type BossMood } from "@/components/boss/Boss";
 import CityScene from "@/components/boss/CityScene";
 import HpBar from "@/components/boss/HpBar";
@@ -279,6 +279,9 @@ export default function Landing({ lang, stats }: { lang: Lang; stats: { quests: 
         <Link href="/register" className="btn-game mt-8 inline-flex items-center gap-2 !px-7 !py-4 text-base">
           {t.start} <ArrowRight size={20} strokeWidth={2.6} aria-hidden="true" />
         </Link>
+        <p className="mt-6">
+          <Link href="/class" className="inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4"><School size={20} aria-hidden="true" /> {t.teacher}</Link>
+        </p>
         <footer className="mt-72 -mx-5 bg-[#0B0A16] flex flex-wrap items-center justify-center gap-x-5 text-[13px] font-medium text-white/85">
           <Link href="/help" className="flex h-11 items-center">{t.help}</Link>
           <Link href={lang === "en" ? "/impact?lang=en" : "/impact"} className="flex h-11 items-center">{t.impact}</Link>

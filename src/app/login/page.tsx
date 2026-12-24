@@ -6,6 +6,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import AuthScreen, { Field } from "@/components/auth/AuthScreen";
 import OpenInBrowser from "@/components/auth/OpenInBrowser";
+import { pageAfterLogin } from "@/lib/after-login";
 import { joinQuery, useJoinCode } from "@/lib/join-code";
 
 export default function LoginPage() {
@@ -40,7 +41,7 @@ export default function LoginPage() {
       }
 
       toast.success("Тавтай морил!");
-      router.push(join ? `/join/${join}` : "/dashboard");
+      router.push(join ? `/join/${join}` : pageAfterLogin());
     } catch {
       toast.error("Сүлжээний алдаа гарлаа");
     } finally {

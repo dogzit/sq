@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { TEACHER_ONLY } from "@/lib/classroom-rules";
 import { generateQuests } from "@/lib/ai-quest";
 import { lobbyBrief, questFields } from "@/lib/quests";
 
@@ -31,9 +32,11 @@ export async function POST(
 
   const member = await prisma.lobbyMember.findUnique({
     where: { userId_lobbyId: { userId: user.id, lobbyId: quest.lobbyId } },
-    select: { id: true },
+    select: { role: true, lobby: { select: { kind: true } } },
   });
   if (!member) return NextResponse.json({ error: "Чи энэ багт байхгүй байна" }, { status: 403 });
+  // One student must not take today's quest from forty others
+  if (member.role === "MEMBER" && member.lobby.kind === "CLASSROOM") return NextResponse.json({ error: TEACHER_ONLY }, { status: 403 });
 
   // User must not have already submitted to this quest (otherwise their submission
   // would orphan).

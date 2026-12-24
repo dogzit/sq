@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { keepGood, rewardFor, withCare } from "@/lib/ai-quest";
+import { generateQuests, keepGood, rewardFor, withCare } from "@/lib/ai-quest";
 import { bossMaxHp } from "@/lib/boss";
 import { bossOfWeek, BOSSES } from "@/lib/bosses";
+import { CLASS_QUESTS } from "@/lib/class-quests";
 import { MIN_GROUP, weeksToShow } from "@/lib/impact";
 import { toCsv, weeklyRows } from "@/lib/impact-export";
 import { mongoliaWeekKey, weekBounds } from "@/lib/mongolia-time";
@@ -37,7 +38,8 @@ describe("game week", () => {
 
 describe("boss", () => {
   it("grows with the group and never gets too easy", () => {
-    expect([1, 2, 3, 10].map(bossMaxHp)).toEqual([600, 600, 900, 3000]);
+    expect([1, 2, 3, 10].map((n) => bossMaxHp(n))).toEqual([600, 600, 900, 3000]);
+    expect([3, 10, 40].map((n) => bossMaxHp(n, "CLASSROOM"))).toEqual([600, 1500, 6000]);
   });
 
   it("changes its name only when the party picked a known look", () => {
@@ -121,6 +123,32 @@ describe("quests that suit the day", () => {
     expect(QUEST_POOL.filter((q) => q.difficulty === "LEGENDARY" && q.minutes < 60)).toEqual([]);
     expect(QUEST_POOL.filter((q) => !q.team && /(^|\s)баг(аараа| нийл| бүрэн|ийн)/i.test(q.description) && q.difficulty !== "LEGENDARY").map((q) => q.title)).toEqual([]);
     for (const p of PILLARS) expect(QUEST_POOL.filter((q) => q.pillar === p).length).toBeGreaterThan(25);
+  });
+
+  it("gives a class things for a break, on school days only", async () => {
+    for (const q of CLASS_QUESTS) {
+      expect(q, q.title).toMatchObject({ outdoor: false, difficulty: expect.stringMatching(/^(EASY|MEDIUM)$/) });
+      expect(q.minutes, q.title).toBeLessThanOrEqual(20);
+      expect(q.description, q.title).toMatch(/зур[аг]|бичлэг/i);
+      expect(q.title.length > 32 || q.description.length > 180 || !!q.team, q.title).toBe(false);
+    }
+    const plain = (t: string) => t.replace(/[^\p{L}\p{N} ]/gu, "").trim().toLowerCase();
+    expect(new Set([...QUEST_POOL, ...CLASS_QUESTS].map((q) => plain(q.title))).size).toBe(QUEST_POOL.length + CLASS_QUESTS.length);
+    for (const p of PILLARS) expect(CLASS_QUESTS.filter((q) => q.pillar === p).length).toBeGreaterThanOrEqual(4);
+
+    vi.stubEnv("ANTHROPIC_API_KEY", "a key that must not be used");
+    const ctx = { season: "өвөл", harsh: true } as never;
+    const inSchool = new Set(CLASS_QUESTS.map((q) => q.title));
+    const count = async (day: string) => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${day}T04:00:00Z`) });
+      const quests = await generateQuests(5, { members: 30, classroom: true, ctx });
+      vi.useRealTimers();
+      expect(quests).toHaveLength(5);
+      expect(new Set(quests.map((q) => q.title)).size).toBe(5);
+      expect(quests.every((q) => q.minutes <= 45)).toBe(true);
+      return quests.filter((q) => inSchool.has(q.title)).length;
+    };
+    expect([await count("2027-01-20"), await count("2027-01-23"), await count("2027-01-05")]).toEqual([3, 0, 0]);
   });
 
   it("reads today's daytime weather only", () => {

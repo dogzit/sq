@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { onTheirWay } from "@/lib/classroom";
+import { isMinor } from "@/lib/legal";
 import { isCamping } from "@/lib/safe-mode";
 
 export async function GET(
@@ -23,7 +25,7 @@ export async function GET(
       owner: { select: { id: true, username: true, displayName: true, avatarUrl: true, equippedFrameValue: true } },
       members: {
         include: {
-          user: { select: { id: true, username: true, displayName: true, avatarUrl: true, xp: true, level: true, equippedFrameValue: true, equippedTitle: true, isSafeMode: true, safeModeExpires: true } },
+          user: { select: { id: true, username: true, displayName: true, avatarUrl: true, xp: true, level: true, equippedFrameValue: true, equippedTitle: true, isSafeMode: true, safeModeExpires: true, birthDate: true } },
         },
         orderBy: { xpInLobby: "desc" },
       },
@@ -38,9 +40,16 @@ export async function GET(
   if (!lobby) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
 
   const members = lobby.members.map(({ user: u, ...m }) => {
-    const { isSafeMode, safeModeExpires, ...rest } = u;
-    return { ...m, user: { ...rest, isCamping: isCamping({ isSafeMode, safeModeExpires }) } };
+    const { isSafeMode, safeModeExpires, birthDate, ...rest } = u;
+    // Only the owner names a second leader, and in a class only a grown-up can be one
+    const mayLead = member.role === "OWNER" && m.role !== "OWNER" && (lobby.kind === "TEAM" || !isMinor(birthDate));
+    return { ...m, mayLead, user: { ...rest, isCamping: isCamping({ isSafeMode, safeModeExpires }) } };
   });
 
-  return NextResponse.json({ lobby: { ...lobby, members } });
+  const { checkNote, code, ...shown } = lobby;
+  const leads = member.role !== "MEMBER";
+  // In a class only its teacher hands out the code and sees how many are still on their way
+  const classroom = lobby.kind === "CLASSROOM" ? { asked: !!checkNote, onTheirWay: leads ? await onTheirWay(code) : null } : null;
+
+  return NextResponse.json({ lobby: { ...shown, code: classroom && !leads ? null : code, classroom, members } });
 }

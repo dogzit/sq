@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Download, Share2 } from "lucide-react";
 import { toast } from "sonner";
@@ -8,9 +8,11 @@ import Boss from "@/components/boss/Boss";
 import { Skyline } from "@/components/boss/CityScene";
 import PillarIcon from "@/components/PillarIcon";
 import type { BossId } from "@/lib/bosses";
+import { saveFile, sendFile } from "@/lib/canvas";
 import { buzz } from "@/lib/haptics";
 import { PILLARS } from "@/lib/pillars";
-import { LOOKS, LOOK_KEYS, saveFile, sendFile, toFile, type Look } from "@/lib/story";
+import { LOOKS, LOOK_KEYS, type Look } from "@/lib/story";
+import { useDrawing } from "@/lib/use-drawing";
 
 /** The drawings a card is made of. Nobody sees them here: the card takes a picture of them. */
 function Art({ ref, look, boss }: { ref: React.Ref<HTMLDivElement>; look: Look; boss?: { id: BossId; beaten: boolean } }) {
@@ -40,29 +42,7 @@ export default function StoryCard({ id, draw, label, fileName, boss, turn }: {
 }) {
   const art = useRef<HTMLDivElement>(null);
   const [look, setLook] = useState<Look>("night");
-  const [card, setCard] = useState<{ key: string; file: File; url: string } | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  const key = `${id} ${look}`;
-
-  useEffect(() => {
-    let current = true;
-    let url = "";
-    draw(art.current!, look)
-      .then((canvas) => toFile(canvas, fileName))
-      .then((file) => {
-        if (!current) return;
-        url = URL.createObjectURL(file);
-        setCard({ key, file, url });
-      })
-      .catch(() => current && setFailed(key));
-    return () => {
-      current = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` says when the picture is another one
-  }, [key]);
-
-  const ready = card?.key === key ? card : null;
+  const { drawing: ready, failed } = useDrawing(`${id} ${look}`, () => draw(art.current!, look), fileName);
   const canSend = !!ready && !!navigator.canShare?.({ files: [ready.file] });
 
   async function send() {
@@ -95,7 +75,7 @@ export default function StoryCard({ id, draw, label, fileName, boss, turn }: {
             // A long press on the phone can save it too
             // eslint-disable-next-line @next/next/no-img-element
             <img src={ready.url} alt={label} draggable={false} className="h-full w-full object-cover" style={{ WebkitTouchCallout: "default" }} />
-          ) : failed === key ? (
+          ) : failed ? (
             <p className="flex h-full items-center justify-center bg-secondary p-6 text-center text-[15px] font-semibold">Карт зурж чадсангүй. Сүлжээгээ шалгаад өнгөө солиод үзээрэй.</p>
           ) : (
             <div className="skeleton-shimmer h-full w-full" role="status" aria-label="Карт зурж байна" />

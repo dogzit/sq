@@ -16,6 +16,7 @@ export default function AdminDashboardPage() {
   const s = data.stats;
 
   const waiting = [
+    ...data.inbox.classRequests.map((it) => ({ id: it.id, href: "/admin/lobbies", user: it.owner, title: `${it.name}, ${it.school}`, kind: "Анги", at: it.updatedAt })),
     ...data.inbox.pendingSubmissions.map((it) => ({ id: it.id, href: it.quest ? `/quests/${it.quest.id}` : "/admin/submissions", user: it.user, title: it.quest?.title ?? "Устсан quest", kind: "Зураг", at: it.createdAt })),
     ...data.inbox.pendingQuestTemplates.map((it) => ({ id: it.id, href: "/admin/quest-templates", user: it.creator, title: it.title, kind: "Quest санал", at: it.createdAt })),
     ...data.inbox.pendingTrivia.map((it) => ({ id: it.id, href: "/admin/trivia", user: it.creator, title: it.question, kind: "Асуулт", at: it.createdAt })),

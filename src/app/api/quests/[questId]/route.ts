@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { canAccessQuest } from "@/lib/access";
+import { teaches } from "@/lib/classroom";
 
 export async function GET(
   _request: Request,
@@ -19,6 +20,7 @@ export async function GET(
         where: { userId: user.id },
         select: { id: true, vetoStatus: true, mediaUrl: true, mediaType: true },
       },
+      lobby: { select: { kind: true } },
       _count: { select: { submissions: true } },
     },
   });
@@ -28,5 +30,7 @@ export async function GET(
   }
 
   const isOpen = quest.status === "ACTIVE" && quest.expiresAt > new Date();
-  return NextResponse.json({ quest: { ...quest, isOpen } });
+  const { lobby, ...shown } = quest;
+  const inClass = lobby?.kind === "CLASSROOM";
+  return NextResponse.json({ quest: { ...shown, isOpen, inClass, iTeach: inClass && (await teaches(user.id, quest.lobbyId)) } });
 }

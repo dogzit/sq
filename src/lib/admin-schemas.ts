@@ -13,6 +13,15 @@ export const adminUserUpdateSchema = z.object({
   streak: whole(0, 100_000).optional(),
 });
 
+/** The answer to a teacher. The admin may correct the spelling, so that one school is one school in the ranking. */
+export const adminClassroomSchema = z.object({
+  id: z.string().min(1),
+  approve: z.boolean(),
+  name: z.string().trim().min(1).max(50),
+  school: z.string().trim().min(2).max(60),
+  reason: z.string().trim().max(200).optional(),
+});
+
 export const adminQuestStatusSchema = z.object({
   id: z.string().min(1),
   status: z.enum(["ACTIVE", "COMPLETED", "EXPIRED"]),

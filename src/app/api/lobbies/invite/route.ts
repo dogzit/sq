@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isBlocked } from "@/lib/blocks";
+import { TEACHER_ONLY } from "@/lib/classroom-rules";
 import { canReach } from "@/lib/contact";
 import { joinLobby } from "@/lib/lobbies";
 import { createNotification } from "@/lib/notifications";
@@ -33,16 +34,21 @@ export async function POST(request: Request) {
   // Verify sender is member
   const member = await prisma.lobbyMember.findUnique({
     where: { userId_lobbyId: { userId: user.id, lobbyId } },
+    include: { lobby: { select: { kind: true } } },
   });
   if (!member) return NextResponse.json({ error: "Гишүүн биш байна" }, { status: 403 });
+  if (member.role === "MEMBER" && member.lobby.kind === "CLASSROOM") return NextResponse.json({ error: TEACHER_ONLY }, { status: 403 });
 
   // Find target user
   const target = await prisma.user.findUnique({ where: { username } });
   if (!target) return NextResponse.json({ error: "Хэрэглэгч олдсонгүй" }, { status: 404 });
 
   if (target.id === user.id) return NextResponse.json({ error: "Өөрийгөө урих боломжгүй" }, { status: 400 });
+  const removed = (await prisma.lobbyRemoval.count({ where: { lobbyId, userId: target.id } })) > 0;
+  // Whoever was in the team before is no stranger to its leader
+  const known = removed && member.role !== "MEMBER";
   // The same words for a block and for the age rule, so that neither is given away
-  if ((await isBlocked(user.id, target.id)) || !(await canReach(user, target))) {
+  if ((await isBlocked(user.id, target.id)) || !(known || (await canReach(user, target)))) {
     return NextResponse.json({ error: "Энэ хүнийг нэрээр нь урих боломжгүй" }, { status: 403 });
   }
 
@@ -62,7 +68,7 @@ export async function POST(request: Request) {
     where: { receiverId: target.id, lobbyId, status: "DECLINED", createdAt: { gt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } },
   });
   if (saidNo) return NextResponse.json({ error: "Энэ хүн саяхан татгалзсан. Дараа дахин урьж болно" }, { status: 409 });
-  if (member.role === "MEMBER" && (await prisma.lobbyRemoval.count({ where: { lobbyId, userId: target.id } }))) {
+  if (member.role === "MEMBER" && removed) {
     return NextResponse.json({ error: "Энэ хүнийг багаас хассан. Зөвхөн ахлагч дахин урина" }, { status: 403 });
   }
   if (!(await rateLimit(`invite:${user.id}`, { maxRequests: 30, windowMs: 24 * 60 * 60_000 })).success) {
@@ -148,7 +154,7 @@ export async function GET() {
     where: { receiverId: user.id, status: "PENDING", expiresAt: { gt: new Date() } },
     include: {
       sender: { select: { username: true, displayName: true } },
-      lobby: { select: { id: true, name: true, code: true, _count: { select: { members: true } } } },
+      lobby: { select: { id: true, name: true, _count: { select: { members: true } } } },
     },
     orderBy: { createdAt: "desc" },
   });

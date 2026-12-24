@@ -21,6 +21,7 @@ export type AdminStats = {
   openReportCount: number;
   pendingSubmissionCount: number;
   pendingQuestTemplateCount: number;
+  classRequestCount: number;
   activeQuestCount: number;
   last24hUserCount: number;
   last24hSubmissionCount: number;
@@ -55,7 +56,18 @@ export type AdminInboxTrivia = {
   creator: AdminInboxUser;
 };
 
+/** A teacher who waits for an answer. `checkNote` says how to find out that the class is real. */
+export type AdminClassRequest = {
+  id: string;
+  name: string;
+  school: string;
+  checkNote: string;
+  updatedAt: string;
+  owner: AdminInboxUser & { email: string };
+};
+
 export type AdminInbox = {
+  classRequests: AdminClassRequest[];
   pendingSubmissions: AdminInboxSubmission[];
   pendingQuestTemplates: AdminInboxQuestTemplate[];
   pendingTrivia: AdminInboxTrivia[];
@@ -115,6 +127,9 @@ export type AdminLobby = {
   name: string;
   code: string;
   isActive: boolean;
+  kind: "TEAM" | "CLASSROOM";
+  school: string | null;
+  approvedAt: string | null;
   passUntil: string | null;
   owner: { displayName: string; username: string };
   _count: { members: number; quests: number };
@@ -127,6 +142,8 @@ export type AdminData = {
   activeQuests: AdminQuest[];
   shopItems: AdminShopItem[];
   lobbies: AdminLobby[];
+  /** Names of the schools that already have a class, to write a new one the same way */
+  schools: string[];
 };
 
 export type DeleteTargetType = "user" | "quest" | "shopItem" | "lobby";

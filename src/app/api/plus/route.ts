@@ -21,7 +21,8 @@ export async function GET() {
       orderBy: { createdAt: "desc" },
     }),
     prisma.lobby.findMany({
-      where: { isActive: true, members: { some: { userId: user.id } } },
+      // The pass picks a theme for the AI, and the quests of a class are written by hand
+      where: { isActive: true, kind: "TEAM", members: { some: { userId: user.id } } },
       select: { id: true, name: true, passUntil: true, questTheme: true, bossLook: true, members: { where: { userId: user.id }, select: { role: true } } },
       orderBy: { createdAt: "asc" },
     }),

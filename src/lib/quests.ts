@@ -80,7 +80,7 @@ export async function fillPublicQuests(ctx?: DayContext): Promise<number> {
 export async function lobbyBrief(lobbyId: string): Promise<QuestBrief> {
   const since = new Date(Date.now() - RECENT_DAYS * 24 * 60 * 60 * 1000);
   const [lobby, members, recent] = await Promise.all([
-    prisma.lobby.findUnique({ where: { id: lobbyId }, select: { passUntil: true, questTheme: true } }),
+    prisma.lobby.findUnique({ where: { id: lobbyId }, select: { kind: true, passUntil: true, questTheme: true } }),
     prisma.lobbyMember.findMany({ where: { lobbyId }, select: { characterClass: true } }),
     prisma.quest.findMany({
       where: { lobbyId, createdAt: { gte: since } },
@@ -94,5 +94,6 @@ export async function lobbyBrief(lobbyId: string): Promise<QuestBrief> {
     classes: members.map((m) => m.characterClass),
     recentTitles: recent.map((q) => q.title),
     theme: lobby && isActive(lobby.passUntil) && isQuestTheme(lobby.questTheme) ? lobby.questTheme : undefined,
+    classroom: lobby?.kind === "CLASSROOM",
   };
 }

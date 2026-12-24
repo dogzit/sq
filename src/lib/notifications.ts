@@ -112,13 +112,15 @@ async function createNotificationNow(params: {
 async function notifyLobbyMembersNow(params: {
   lobbyId: string;
   excludeUserId?: string;
+  /** Only these members, when the whole group would be too many */
+  only?: string[];
   type: string;
   title: string;
   body: string;
   metadata?: Record<string, any>;
 }) {
   const members = await prisma.lobbyMember.findMany({
-    where: { lobbyId: params.lobbyId },
+    where: { lobbyId: params.lobbyId, ...(params.only && { userId: { in: params.only } }) },
     select: { userId: true },
   });
 

@@ -42,7 +42,9 @@ function timeAgo(iso: string): string {
 
 export default function MapPage() {
   const { user } = useUser();
-  const { lobbies } = useLobbies();
+  const { lobbies: all } = useLobbies();
+  // A school class has no map
+  const lobbies = useMemo(() => (all as { id: string; name: string; kind: string; members: { userId: string }[] }[]).filter((l) => l.kind === "TEAM"), [all]);
   const [selectedLobby, setSelectedLobby] = useState<string>("");
   const [sharing, setSharing] = useState(false);
   const [myPos, setMyPos] = useState<{ lat: number; lng: number; accuracy?: number | null } | null>(null);

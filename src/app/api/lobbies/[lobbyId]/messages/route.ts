@@ -3,17 +3,21 @@ import { prisma } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
 import { getCurrentUser } from "@/lib/auth";
 import { blockedByMe } from "@/lib/blocks";
+import { NO_CHAT } from "@/lib/classroom-rules";
 import { pushTo, lobbyChannel } from "@/lib/pusher-server";
 import { createNotification } from "@/lib/notifications";
 
 const MAX_LEN = 500;
 const PAGE_SIZE = 50;
 
-async function assertMember(userId: string, lobbyId: string) {
-  return prisma.lobbyMember.findUnique({
+/** Why this person may not use the chat of this team. Null = they may. */
+async function closedFor(userId: string, lobbyId: string): Promise<string | null> {
+  const member = await prisma.lobbyMember.findUnique({
     where: { userId_lobbyId: { userId, lobbyId } },
-    select: { id: true },
+    select: { lobby: { select: { kind: true } } },
   });
+  if (!member) return "Эрх алга";
+  return member.lobby.kind === "CLASSROOM" ? NO_CHAT : null;
 }
 
 // GET /api/lobbies/:lobbyId/messages?before=<cursor>
@@ -25,9 +29,8 @@ export async function GET(
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
   const { lobbyId } = await params;
-  if (!(await assertMember(user.id, lobbyId))) {
-    return NextResponse.json({ error: "Эрх алга" }, { status: 403 });
-  }
+  const closed = await closedFor(user.id, lobbyId);
+  if (closed) return NextResponse.json({ error: closed }, { status: 403 });
 
   const { searchParams } = new URL(req.url);
   const cursor = searchParams.get("before");
@@ -68,9 +71,8 @@ export async function POST(
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
   const { lobbyId } = await params;
-  if (!(await assertMember(user.id, lobbyId))) {
-    return NextResponse.json({ error: "Эрх алга" }, { status: 403 });
-  }
+  const closed = await closedFor(user.id, lobbyId);
+  if (closed) return NextResponse.json({ error: closed }, { status: 403 });
 
   const json = await req.json().catch(() => null);
   const body = typeof json?.body === "string" ? json.body.trim() : "";

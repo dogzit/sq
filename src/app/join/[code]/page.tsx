@@ -7,7 +7,9 @@ import AuthScreen from "@/components/auth/AuthScreen";
 import OpenInBrowser from "@/components/auth/OpenInBrowser";
 import { isLobbyMember } from "@/lib/access";
 import { getSessionUser } from "@/lib/auth";
+import { OLDEST_BY_CODE } from "@/lib/classroom-rules";
 import { lobbyByCode } from "@/lib/lobbies";
+import { ageFromBirthDate } from "@/lib/mongolia-time";
 import { rateLimitByIp } from "@/lib/rate-limit";
 import JoinButton from "./JoinButton";
 
@@ -21,7 +23,7 @@ const findTeam = cache(async (code: string) => {
 
 export async function generateMetadata({ params }: Props, parent: ResolvingMetadata): Promise<Metadata> {
   const team = await findTeam((await params).code);
-  const title = team ? `«${team.name}» багт нэгдээрэй` : "Багт нэгдэх";
+  const title = team ? `«${team.name}» ${team.kind === "CLASSROOM" ? "ангид" : "багт"} нэгдээрэй` : "Багт нэгдэх";
   const description = "Өдөр бүр бодит даалгавар хийж, найзуудтайгаа хамт боссыг унагана.";
   // An own openGraph replaces everything of the layout, the picture too
   const { siteName, locale, images } = (await parent).openGraph ?? {};
@@ -44,11 +46,15 @@ export default async function JoinPage({ params }: Props) {
 
   const upper = code.toUpperCase();
   const full = team._count.members >= team.maxMembers;
+  const inClass = team.kind === "CLASSROOM";
+  const tooOld = inClass && !!user && (ageFromBirthDate(user.birthDate) ?? 0) > OLDEST_BY_CODE;
   return (
     <AuthScreen
       title={`«${team.name}» чамайг дуудаж байна`}
-      lead={`${team._count.members} хүнтэй баг. Өдөр бүр бодит даалгавар хийж, хамтдаа боссыг унагана.`}
-      footer={!user && !full && (
+      lead={inClass
+        ? `${team.school}, ${team._count.members} хүнтэй анги.${team.approvedAt ? " Админ шалгасан." : ""} Өдөр бүр бодит даалгавар хийж, ангиараа боссыг унагана.`
+        : `${team._count.members} хүнтэй баг. Өдөр бүр бодит даалгавар хийж, хамтдаа боссыг унагана.`}
+      footer={!user && !full && !tooOld && (
         <>
           Бүртгэлтэй юу?{" "}
           <Link href={`/login?join=${upper}`} className="inline-flex min-h-11 items-center font-bold text-[#C8FF3D]">Нэвтрээд нэгдэх</Link>
@@ -56,8 +62,15 @@ export default async function JoinPage({ params }: Props) {
       )}
     >
       <OpenInBrowser />
-      {full ? (
-        <p className="leading-relaxed text-[#C9C4DC]">Энэ баг дүүрсэн байна. Ахлагчаас нь зай гаргахыг хүсээрэй.</p>
+      {inClass && !full && !tooOld && (
+        <p className="mb-5 text-[15px] leading-relaxed text-[#C9C4DC]">
+          Энд илгээсэн зургийг чинь ангийнхан, багш хоёр харна. Багш зохисгүй зургийг устгаж чадна. Ангид чат, байршил байхгүй. Чиний нэр ангиудын чансаанд гарахгүй.
+        </p>
+      )}
+      {tooOld ? (
+        <p className="leading-relaxed text-[#C9C4DC]">Энэ код сурагчдад зориулагдсан. Та багш бол ангийн багшаас нь хэрэглэгчийн нэрээр тань урихыг хүсээрэй.</p>
+      ) : full ? (
+        <p className="leading-relaxed text-[#C9C4DC]">{inClass ? "Энэ анги дүүрсэн байна. Багшдаа хэлээрэй." : "Энэ баг дүүрсэн байна. Ахлагчаас нь зай гаргахыг хүсээрэй."}</p>
       ) : user ? (
         <JoinButton code={upper} />
       ) : (

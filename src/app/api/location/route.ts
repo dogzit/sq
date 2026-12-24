@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { blockedEitherWay } from "@/lib/blocks";
+import { NO_MAP } from "@/lib/classroom-rules";
 import { locationSchema } from "@/lib/validations";
 import { pushTo, lobbyChannel } from "@/lib/pusher-server";
 import { pushToUsers } from "@/lib/realtime";
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
   const viewers = await prisma.lobbyMember.findMany({
     where: {
       userId: { notIn: [user.id, ...(await blockedEitherWay(user.id))] },
-      lobby: { members: { some: { userId: user.id } } },
+      lobby: { kind: "TEAM", members: { some: { userId: user.id } } },
       user: { locations: { visibleUntil: { gt: now } } },
     },
     select: { userId: true },
@@ -71,7 +72,7 @@ export async function DELETE() {
   });
 
   const memberships = await prisma.lobbyMember.findMany({
-    where: { userId: user.id },
+    where: { userId: user.id, lobby: { kind: "TEAM" } },
     select: { lobbyId: true },
   });
   for (const m of memberships) {
@@ -92,8 +93,10 @@ export async function GET(request: Request) {
 
   const member = await prisma.lobbyMember.findUnique({
     where: { userId_lobbyId: { userId: user.id, lobbyId } },
+    select: { lobby: { select: { kind: true } } },
   });
   if (!member) return NextResponse.json({ error: "Гишүүн биш байна" }, { status: 403 });
+  if (member.lobby.kind === "CLASSROOM") return NextResponse.json({ error: NO_MAP }, { status: 403 });
 
   // ── FOG OF WAR CHECK ──
   // Current user must have visibleUntil > now() to see others

@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { appBaseUrl } from "@/lib/app-url";
-import { isLobbyMember } from "@/lib/access";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { PLANS, isProduct } from "@/lib/plans";
@@ -23,7 +22,8 @@ export async function POST(request: Request) {
   const product: unknown = body.product;
   if (!isProduct(product)) return NextResponse.json({ error: "Буруу хүсэлт" }, { status: 400 });
   const lobbyId = product === "PARTY_PASS_30" ? body.lobbyId : null;
-  if (product === "PARTY_PASS_30" && (typeof lobbyId !== "string" || !(await isLobbyMember(user.id, lobbyId)))) {
+  const mine = async () => typeof lobbyId === "string" && (await prisma.lobbyMember.count({ where: { userId: user.id, lobbyId, lobby: { kind: "TEAM" } } })) > 0;
+  if (product === "PARTY_PASS_30" && !(await mine())) {
     return NextResponse.json({ error: "Багаа сонгоно уу" }, { status: 400 });
   }
 

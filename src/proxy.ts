@@ -11,6 +11,8 @@ const publicPaths = [
   // The link of a team, opened by people who have no account yet
   "/join/",
   "/help",
+  // For teachers who want to bring their class
+  "/class",
   "/impact",
   "/terms",
   "/privacy",

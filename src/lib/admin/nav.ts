@@ -11,7 +11,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/trivia", label: "Trivia", icon: MessageCircleQuestion, count: (s) => s.pendingTriviaCount },
   { href: "/admin/quests", label: "Идэвхтэй quest", icon: Zap },
   { href: "/admin/users", label: "Хүмүүс", icon: UserRound },
-  { href: "/admin/lobbies", label: "Багууд", icon: Users },
+  { href: "/admin/lobbies", label: "Баг, анги", icon: Users, count: (s) => s.classRequestCount },
   { href: "/admin/shop", label: "Дэлгүүр", icon: ShoppingBag },
   { href: "/admin/achievements", label: "Шагнал", icon: Medal },
   { href: "/admin/effects", label: "Ид шид", icon: Sparkles },

@@ -5,7 +5,9 @@ import { z } from "zod";
 import { PILLARS, PILLAR_INFO, type Pillar } from "@/lib/pillars";
 import { describeDay, getDayContext, type DayContext } from "@/lib/quest-context";
 import { MOODS, QUEST_THEMES, type Mood, type QuestTheme } from "@/lib/plans";
+import { CLASS_QUESTS } from "@/lib/class-quests";
 import { pickFromPool, QUEST_POOL } from "@/lib/quest-pool";
+import { isFreeDay } from "@/lib/school-days";
 
 export type DifficultyType = "EASY" | "MEDIUM" | "HARD" | "LEGENDARY";
 export type BonusClassType = "TANK" | "MAGE" | "CLOWN" | "NONE";
@@ -36,6 +38,8 @@ export interface QuestBrief {
   maxMinutes?: number;
   /** Golden dice: only HARD and LEGENDARY quests, which pay the most. */
   hard?: boolean;
+  /** A school class: no AI, nothing that needs the whole group, and on school days mostly things for a break */
+  classroom?: boolean;
   ctx?: DayContext;
 }
 
@@ -237,8 +241,8 @@ export async function generateQuests(count: number, brief: QuestBrief, { ai = tr
   const recent = brief.recentTitles ?? [];
   const prompt = buildRequest(count, brief, ctx);
 
-  let good: RawQuest[] = [];
-  const writers = !ai ? [] : [
+  let good: RawQuest[] = brief.classroom && !isFreeDay() ? pickFromPool(Math.ceil(count * 0.6), { from: CLASS_QUESTS, avoid: recent, hard: brief.hard }) : [];
+  const writers = !ai || brief.classroom ? [] : [
     process.env.ANTHROPIC_API_KEY ? askClaude : null,
     process.env.GEMINI_API_KEY ? askGemini : null,
   ].filter((w) => w !== null);
@@ -264,8 +268,8 @@ export async function generateQuests(count: number, brief: QuestBrief, { ai = tr
         season: ctx.season,
         avoid: [...recent, ...good.map((q) => q.title)],
         pillars: brief.mood ? [...MOODS[brief.mood].pillars] : open.length >= missing ? open : undefined,
-        solo: brief.members <= 1,
-        maxMinutes: brief.maxMinutes,
+        solo: brief.members <= 1 || brief.classroom,
+        maxMinutes: brief.classroom ? 45 : brief.maxMinutes,
         hard: brief.hard,
       }),
     );

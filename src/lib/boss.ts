@@ -1,3 +1,4 @@
+import type { LobbyKind } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { bossOfWeek } from "@/lib/bosses";
 import { addReward } from "@/lib/economy";
@@ -6,16 +7,17 @@ import { dressBoss } from "@/lib/plans";
 import { isActive } from "@/lib/plus";
 import { mongoliaWeekKey, weekBounds } from "@/lib/mongolia-time";
 
-const HP_PER_MEMBER = 300;
+/** In a class many only look on at first, so everybody has to do half as much as in a team of friends */
+const HP_PER_MEMBER = { TEAM: 300, CLASSROOM: 150 };
 const MIN_HP = 600;
 export const BOSS_REWARD = { xp: 60, coins: 60 };
 
-export function bossMaxHp(members: number): number {
-  return Math.max(MIN_HP, members * HP_PER_MEMBER);
+export function bossMaxHp(members: number, kind: LobbyKind = "TEAM"): number {
+  return Math.max(MIN_HP, members * HP_PER_MEMBER[kind]);
 }
 
 /** Only people who were there when the week began make the boss stronger. A new friend never heals it. */
-export const strength = (members: { joinedAt: Date }[], start: Date) => bossMaxHp(members.filter((m) => m.joinedAt < start).length);
+export const strength = ({ kind, members }: { kind: LobbyKind; members: { joinedAt: Date }[] }, start: Date) => bossMaxHp(members.filter((m) => m.joinedAt < start).length, kind);
 
 /**
  * The lobby's boss this week. Damage is the base XP of lobby quests that friends approved,
@@ -30,6 +32,7 @@ export async function getBoss(lobbyId: string, userId: string, now = new Date())
       select: {
         id: true,
         name: true,
+        kind: true,
         passUntil: true,
         bossLook: true,
         members: {
@@ -60,7 +63,7 @@ export async function getBoss(lobbyId: string, userId: string, now = new Date())
     damage += h.quest.xpReward;
     byUser.set(h.userId, (byUser.get(h.userId) ?? 0) + h.quest.xpReward);
   }
-  const maxHp = strength(lobby.members, start);
+  const maxHp = strength(lobby, start);
   const defeated = damage >= maxHp;
   return {
     lobby: { id: lobby.id, name: lobby.name },
@@ -97,14 +100,14 @@ export async function announceBossDefeat(lobbyId: string): Promise<void> {
   const week = mongoliaWeekKey();
   const { start, end } = weekBounds(week);
   const [lobby, hits] = await Promise.all([
-    prisma.lobby.findUnique({ where: { id: lobbyId }, select: { passUntil: true, bossLook: true, members: { select: { joinedAt: true } } } }),
+    prisma.lobby.findUnique({ where: { id: lobbyId }, select: { kind: true, passUntil: true, bossLook: true, members: { select: { joinedAt: true } } } }),
     prisma.questSubmission.findMany({
       where: { vetoStatus: "APPROVED", createdAt: { gte: start, lt: end }, quest: { lobbyId } },
       select: { quest: { select: { xpReward: true } } },
     }),
   ]);
   const total = hits.reduce((sum, h) => sum + h.quest.xpReward, 0);
-  if (!lobby || total < strength(lobby.members, start)) return;
+  if (!lobby || total < strength(lobby, start)) return;
   // Several photos can be approved in the same moment. Only one of them gets to write the week.
   const { count } = await prisma.lobby.updateMany({
     where: { id: lobbyId, OR: [{ bossBeatenWeek: null }, { bossBeatenWeek: { not: week } }] },

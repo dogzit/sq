@@ -201,10 +201,10 @@ const plain = (title: string) => title.replace(/[^\p{L}\p{N} ]/gu, "").trim().to
 /** Pick quests from different pillars that suit the day and were not used lately. */
 export function pickFromPool(
   count: number,
-  opts: { harsh?: boolean; season?: string; avoid?: string[]; pillars?: Pillar[]; solo?: boolean; maxMinutes?: number; hard?: boolean } = {},
+  opts: { from?: PoolQuest[]; harsh?: boolean; season?: string; avoid?: string[]; pillars?: Pillar[]; solo?: boolean; maxMinutes?: number; hard?: boolean } = {},
 ): PoolQuest[] {
   const avoid = new Set((opts.avoid ?? []).map(plain));
-  const safe = QUEST_POOL.filter((q) => {
+  const safe = (opts.from ?? QUEST_POOL).filter((q) => {
     if (opts.hard && q.difficulty !== "HARD" && q.difficulty !== "LEGENDARY") return false;
     if (opts.harsh && q.outdoor && q.minutes > 10) return false;
     if (q.season && opts.season && q.season !== opts.season) return false;

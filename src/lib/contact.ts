@@ -41,7 +41,7 @@ export async function canReach(me: Person & { isAdmin: boolean }, other: Person)
   return me.isAdmin || mayMeet(me.birthDate, other.birthDate) || areConnected(me.id, other.id);
 }
 
-/** Ids of friends and team mates. */
+/** Ids of friends and team mates. Being in one class is not enough, see `classroom-rules.ts`. */
 export async function circleOf(userId: string): Promise<string[]> {
   const [friends, mates] = await Promise.all([
     prisma.friendship.findMany({
@@ -49,7 +49,7 @@ export async function circleOf(userId: string): Promise<string[]> {
       select: { requesterId: true, addresseeId: true },
     }),
     prisma.lobbyMember.findMany({
-      where: { userId: { not: userId }, lobby: { members: { some: { userId } } } },
+      where: { userId: { not: userId }, lobby: { kind: "TEAM", members: { some: { userId } } } },
       select: { userId: true },
     }),
   ]);

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight, CalendarCheck, Camera, ChevronDown, Coins, Gamepad2, Heart, LifeBuoy, MapPin, Rocket, Search, ShieldCheck, Skull, Smartphone, Users, X, Zap,
+  ArrowRight, CalendarCheck, Camera, ChevronDown, Coins, Gamepad2, Heart, LifeBuoy, MapPin, Rocket, School, Search, ShieldCheck, Skull, Smartphone, Users, X, Zap,
 } from "lucide-react";
 import Boss from "@/components/boss/Boss";
 import { GUIDE, type Answer, type Chapter } from "@/lib/guide";
@@ -14,6 +14,7 @@ const ICONS: Record<Chapter["icon"], typeof Zap> = {
   photo: Camera,
   boss: Skull,
   team: Users,
+  class: School,
   daily: CalendarCheck,
   coins: Coins,
   games: Gamepad2,

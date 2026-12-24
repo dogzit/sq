@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import AuthScreen, { CodeInput } from "@/components/auth/AuthScreen";
+import { pageAfterLogin } from "@/lib/after-login";
 import { useJoinCode } from "@/lib/join-code";
 
 export default function VerifyPage() {
@@ -57,7 +58,7 @@ export default function VerifyPage() {
       }
 
       toast.success("Баталгаажлаа!");
-      router.push(data.lobbyId ? `/lobbies/${data.lobbyId}` : join ? `/join/${join}` : "/dashboard");
+      router.push(data.lobbyId ? `/lobbies/${data.lobbyId}` : join ? `/join/${join}` : pageAfterLogin());
     } catch {
       toast.error("Сүлжээний алдаа гарлаа");
     } finally {

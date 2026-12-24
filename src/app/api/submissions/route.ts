@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { blockedByMe } from "@/lib/blocks";
 import { canAccessQuest, isLobbyMember } from "@/lib/access";
+import { pickJury } from "@/lib/classroom";
 import { activePair, otherOf, sideOf, touchToday } from "@/lib/pair";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { createNotification, notifyLobbyMembers } from "@/lib/notifications";
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Буруу нэмэлт media URL" }, { status: 400 });
   }
 
-  const quest = await prisma.quest.findUnique({ where: { id: questId } });
+  const quest = await prisma.quest.findUnique({ where: { id: questId }, include: { lobby: { select: { kind: true } } } });
   if (!quest || quest.status !== "ACTIVE" || (quest.forUserId && quest.forUserId !== user.id)) {
     return NextResponse.json({ error: "Quest олдсонгүй эсвэл идэвхгүй" }, { status: 404 });
   }
@@ -112,6 +113,7 @@ export async function POST(req: NextRequest) {
       notifyLobbyMembers({
         lobbyId: quest.lobbyId,
         excludeUserId: user.id,
+        only: quest.lobby?.kind === "CLASSROOM" ? await pickJury(quest.lobbyId, user.id) : undefined,
         type: "vote_needed",
         title: "Чиний санал хэрэгтэй",
         body: `${user.displayName} "${quest.title}" quest-ийн ${how}. Үнэхээр хийсэн үү?`,

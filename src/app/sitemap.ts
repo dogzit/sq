@@ -6,6 +6,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
   if (!base) return [];
   return [
     { url: base, priority: 1, alternates: { languages: { mn: base, en: `${base}/?lang=en` } } },
-    ...["/impact", "/help", "/register", "/login", "/terms", "/privacy"].map((path) => ({ url: `${base}${path}` })),
+    ...["/class", "/impact", "/help", "/register", "/login", "/terms", "/privacy"].map((path) => ({ url: `${base}${path}` })),
   ];
 }

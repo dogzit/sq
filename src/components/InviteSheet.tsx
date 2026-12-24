@@ -23,23 +23,31 @@ export async function copyText(text: string, done: string) {
   }
 }
 
+interface Team {
+  id: string;
+  name: string;
+  code: string;
+  kind: "TEAM" | "CLASSROOM";
+}
+
 /** The phone's own share sheet, or the clipboard where there is none. */
-export async function shareTeam(team: { name: string; code: string }) {
+export async function shareTeam(team: Team) {
   const url = joinLink(team.code);
   if (!navigator.share) return copyText(url, "Холбоос хуулагдлаа!");
-  await navigator.share({ text: `SideQuest дээр "${team.name}" багт нэгдээрэй`, url }).catch(() => {});
+  await navigator.share({ text: `SideQuest дээр "${team.name}" ${team.kind === "CLASSROOM" ? "ангид" : "багт"} нэгдээрэй`, url }).catch(() => {});
 }
 
 /** Every way to bring somebody into a team: a QR code to scan, a link to send, or a name. */
 export default function InviteSheet({ open, onClose, team, canManage, onChange }: {
   open: boolean;
   onClose: () => void;
-  team: { id: string; name: string; code: string };
+  team: Team;
   canManage: boolean;
   onChange: () => void;
 }) {
   const [username, setUsername] = useState("");
   const [busy, setBusy] = useState(false);
+  const inClass = team.kind === "CLASSROOM";
 
   async function run(work: () => Promise<void>) {
     setBusy(true);
@@ -65,8 +73,8 @@ export default function InviteSheet({ open, onClose, team, canManage, onChange }
 
   async function renew() {
     const yes = await askConfirm({
-      title: "Багийн кодыг солих уу?",
-      text: "Хуучин код, холбоос, QR ажиллахаа болино. Одоо багт байгаа хүмүүст нөлөөлөхгүй.",
+      title: inClass ? "Ангийн кодыг солих уу?" : "Багийн кодыг солих уу?",
+      text: `Хуучин код, холбоос, ${inClass ? "хэвлэсэн зурагт хуудас" : "QR"} ажиллахаа болино. Одоо орчихсон хүмүүст нөлөөлөхгүй.`,
       yes: "Солих",
     });
     if (!yes) return;
@@ -78,11 +86,11 @@ export default function InviteSheet({ open, onClose, team, canManage, onChange }
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="Багтаа урих">
+    <Sheet open={open} onClose={onClose} title={inClass ? "Ангидаа урих" : "Багтаа урих"}>
       {open && (
         <div className="flex flex-col items-center">
-          <QrCode text={joinLink(team.code)} label={`${team.name} багт нэгдэх QR код`} className="w-52 rounded-2xl" />
-          <p className="mt-3 text-center text-[15px] leading-snug text-muted-foreground">Найз чинь утасныхаа камераар уншуулаад шууд нэгдэнэ.</p>
+          <QrCode text={joinLink(team.code)} label={`${team.name} ${inClass ? "ангид" : "багт"} нэгдэх QR код`} className="w-52 rounded-2xl" />
+          <p className="mt-3 text-center text-[15px] leading-snug text-muted-foreground">{inClass ? "Сурагч утасныхаа камераар уншуулаад бүртгүүлнэ." : "Найз чинь утасныхаа камераар уншуулаад шууд нэгдэнэ."}</p>
           <p className="mt-2 font-mono text-2xl font-bold tracking-[0.18em]">{team.code}</p>
         </div>
       )}
@@ -96,7 +104,7 @@ export default function InviteSheet({ open, onClose, team, canManage, onChange }
       </div>
 
       <form onSubmit={invite} className="mt-6">
-        <label htmlFor="invite-name" className="text-sm font-semibold">SideQuest-тэй бол нэрээр нь</label>
+        <label htmlFor="invite-name" className="text-sm font-semibold">{inClass ? "Хамтран ажиллах багшийг нэрээр нь" : "SideQuest-тэй бол нэрээр нь"}</label>
         <div className="mt-1.5 flex gap-2.5">
           <input
             id="invite-name"

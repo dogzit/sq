@@ -205,18 +205,21 @@ export async function resolveExpiredSubmissions(
   return settled;
 }
 
+/** However big the group is, this many votes are enough */
+const ENOUGH_VOTES = 3;
+
 /** Status a submission has while its vote window is open. A tie decides nothing: it waits for more votes or for the end. */
 export function statusFromVotes(
   votes: { approveCount: number; rejectCount: number },
   eligibleVoters: number,
 ): Status {
-  const threshold = Math.ceil(Math.max(eligibleVoters, 1) / 2);
+  const threshold = Math.min(ENOUGH_VOTES, Math.ceil(Math.max(eligibleVoters, 1) / 2));
   if (votes.approveCount + votes.rejectCount < threshold) return "PENDING";
   if (votes.approveCount === votes.rejectCount) return "PENDING";
   return votes.approveCount > votes.rejectCount ? "APPROVED" : "REJECTED";
 }
 
-/** An admin takes a photo down. It frees the quest for a new one, so its reward goes back too. */
+/** An admin, or the leader of a class, takes a photo down. It frees the quest for a new one, so its reward goes back too. */
 export async function deleteSubmission(id: string): Promise<boolean> {
   const media = await listSubmissionMedia({ id });
   const deleted = await prisma.$transaction(async (tx) => {

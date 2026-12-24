@@ -1,3 +1,4 @@
+import { SITE, big, block, fit, lines, load, pictureOf, plain, start, wrap, type Ctx } from "@/lib/canvas";
 import { isFestive } from "@/lib/events";
 import { PILLARS, type Pillar } from "@/lib/pillars";
 import type { WeekRecap } from "@/lib/recap";
@@ -9,7 +10,6 @@ import { monthName, timeWords, weekDays } from "@/lib/time-words";
 export const STORY = { w: 1080, h: 1920 };
 /** Left and right edge of the words */
 const EDGE = 80;
-const SITE = "zugazuni.vercel.app";
 
 /** Three moods of the same picture */
 export const LOOKS = {
@@ -58,73 +58,8 @@ export const LOOK_KEYS = Object.keys(LOOKS) as Look[];
 
 const PILLAR_COLOR: Record<Pillar, string> = { MOVE: "#C8FF3D", CREATE: "#FF5C9E", CONNECT: "#5CB8FF", KIND: "#FFC83D", EXPLORE: "#A98BFF" };
 
-/** A drawing on the page as a picture for the canvas. Styles of the page do not come along, only attributes do. */
-async function pictureOf(svg: SVGSVGElement, [x, y, w, h]: readonly number[], width: number, without?: string): Promise<HTMLImageElement> {
-  const copy = svg.cloneNode(true) as SVGSVGElement;
-  if (without) copy.querySelector(without)?.remove();
-  copy.removeAttribute("class");
-  copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-  copy.setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
-  copy.setAttribute("width", String(width));
-  copy.setAttribute("height", String((width * h) / w));
-  const text = new XMLSerializer().serializeToString(copy).replaceAll("var(--font-tektur)", "Arial");
-  return load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`);
-}
-
-function load(src: string): Promise<HTMLImageElement> {
-  return new Promise((done, fail) => {
-    const img = new Image();
-    // Without it a photo from Cloudinary would lock the canvas
-    if (/^https?:/.test(src)) img.crossOrigin = "anonymous";
-    img.onload = () => done(img);
-    img.onerror = () => fail(new Error("picture"));
-    img.src = src;
-  });
-}
-
-const family = (name: "tektur" | "onest") => `${getComputedStyle(document.documentElement).getPropertyValue(`--font-${name}`) || "Arial"}, sans-serif`;
-const big = (size: number) => `800 ${size}px ${family("tektur")}`;
-const plain = (size: number, weight = 600) => `${weight} ${size}px ${family("onest")}`;
-
-type Ctx = CanvasRenderingContext2D;
 // Fixed spots, so a card looks the same every time it is drawn
 const spot = (i: number, k: number) => ((Math.sin(i * 127.1 + k * 311.7) * 43758.5453) % 1 + 1) % 1;
-
-/** The largest size, from `size` down, in which the words fit */
-function fit(ctx: Ctx, text: string, size: number, width: number): number {
-  ctx.font = big(size);
-  const wide = ctx.measureText(text).width;
-  return wide > width ? Math.floor((size * width) / wide) : size;
-}
-
-/** One line, or two when the name is long */
-function lines(ctx: Ctx, text: string, size: number, width: number): string[] {
-  ctx.font = big(size);
-  const words = text.split(/\s+/).filter(Boolean);
-  if (words.length < 2 || ctx.measureText(text).width <= width) return [text];
-  const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]);
-  const longest = (pair: string[]) => Math.max(...pair.map((p) => ctx.measureText(p).width));
-  return cuts.sort((a, b) => longest(a) - longest(b))[0];
-}
-
-/** Lines no wider than `width` */
-function wrap(ctx: Ctx, text: string, width: number): string[] {
-  const out = [""];
-  for (const word of text.split(" ")) {
-    const longer = out[out.length - 1] ? `${out[out.length - 1]} ${word}` : word;
-    if (ctx.measureText(longer).width <= width || !out[out.length - 1]) out[out.length - 1] = longer;
-    else out.push(word);
-  }
-  return out;
-}
-
-/** Letters with a thick lower edge, like the buttons of the app */
-function block(ctx: Ctx, text: string, x: number, y: number, depth: number, face: string, side: string) {
-  ctx.fillStyle = side;
-  for (let i = depth; i > 0; i -= 2) ctx.fillText(text, x, y + i);
-  ctx.fillStyle = face;
-  ctx.fillText(text, x, y);
-}
 
 function sky(ctx: Ctx, look: Look) {
   const c = LOOKS[look];
@@ -209,20 +144,11 @@ async function ground(ctx: Ctx, look: Look, art: HTMLElement, top: number) {
   ctx.textAlign = "left";
 }
 
-async function start(words: string): Promise<{ canvas: HTMLCanvasElement; ctx: Ctx }> {
-  // The letters have to be there first, or the canvas uses another font
-  await Promise.all([document.fonts.load(big(60), words), document.fonts.load(plain(40), words), document.fonts.load(plain(40, 700), words)]);
-  const canvas = document.createElement("canvas");
-  canvas.width = STORY.w;
-  canvas.height = STORY.h;
-  return { canvas, ctx: canvas.getContext("2d")! };
-}
-
 /** A week: how long the phones lay still, and what became of the boss. `art` holds the drawings. */
 export async function drawWeek(art: HTMLElement, look: Look, title: string, recap: WeekRecap, alone: boolean): Promise<HTMLCanvasElement> {
   const c = LOOKS[look];
   const time = timeWords(recap.minutes);
-  const { canvas, ctx } = await start(`${title} ${time.value} ${time.unit} ${recap.boss.name} ${recap.boss.says} Бид нийлээд утасгүй quest хүн хийлээ ЯЛАГДЛАА SIDEQUEST ${SITE} 0123456789.`);
+  const { canvas, ctx } = await start(`${title} ${time.value} ${time.unit} ${recap.boss.name} ${recap.boss.says} Бид нийлээд утасгүй quest хүн хийлээ ЯЛАГДЛАА SIDEQUEST ${SITE} 0123456789.`, STORY.w, STORY.h);
   sky(ctx, look);
 
   ctx.fillStyle = c.disc;
@@ -350,7 +276,7 @@ export async function drawMonth(art: HTMLElement, look: Look, month: string, pho
   const c = LOOKS[look];
   const time = timeWords(minutes);
   const title = monthName(month);
-  const { canvas, ctx } = await start(`${title} ${photos.map((p) => p.title).join(" ")} ${quests} quest, ${time.value} ${time.unit} утасгүй SIDEQUEST ${SITE}`);
+  const { canvas, ctx } = await start(`${title} ${photos.map((p) => p.title).join(" ")} ${quests} quest, ${time.value} ${time.unit} утасгүй SIDEQUEST ${SITE}`, STORY.w, STORY.h);
   const loaded = (await Promise.all(photos.slice(0, MAX_PHOTOS).map(async (p) => ({ ...p, img: await load(p.url).catch(() => null) })))).filter((p) => p.img);
   sky(ctx, look);
   await ground(ctx, look, art, STORY.h - 200);
@@ -416,28 +342,4 @@ export async function drawMonth(art: HTMLElement, look: Look, month: string, pho
     }
   });
   return canvas;
-}
-
-export const toFile = (canvas: HTMLCanvasElement, name: string) =>
-  new Promise<File>((done, fail) => canvas.toBlob((blob) => (blob ? done(new File([blob], `${name}.jpg`, { type: "image/jpeg" })) : fail(new Error("picture"))), "image/jpeg", 0.93));
-
-/** Gives the picture to the phone's own share sheet, where Instagram and Facebook are. A computer saves it instead. */
-export async function sendFile(file: File): Promise<"sent" | "closed" | "saved"> {
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return "sent";
-    } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") return "closed";
-    }
-  }
-  saveFile(file);
-  return "saved";
-}
-
-export function saveFile(file: File) {
-  const url = URL.createObjectURL(file);
-  const link = Object.assign(document.createElement("a"), { href: url, download: file.name });
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

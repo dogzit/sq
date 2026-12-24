@@ -6,16 +6,19 @@ import TopBar from "@/components/TopBar";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Brain, ChevronRight, Copy, Crown, Images, LogOut, PenLine, QrCode, Share2, Siren, Sparkles, X } from "lucide-react";
+import { Brain, ChevronRight, Copy, Crown, Images, LogOut, MoreHorizontal, PenLine, QrCode, Share2, Siren, Sparkles, UserMinus } from "lucide-react";
 import { toast } from "sonner";
 import BossStage from "@/components/boss/BossStage";
+import ClassStatus from "@/components/classroom/ClassStatus";
 import { askConfirm } from "@/components/Confirm";
 import InviteSheet, { copyText, shareTeam } from "@/components/InviteSheet";
 import QuestCard from "@/components/QuestCard";
 import LobbyChat from "@/components/LobbyChat";
+import Sheet from "@/components/Sheet";
 import TitleTag from "@/components/TitleTag";
 import UserAvatar from "@/components/UserAvatar";
 import { CLASS_INFO, CLASS_KEYS, type CharacterClassKey } from "@/lib/character-class";
+import { LEADER_NAMES } from "@/lib/classroom-rules";
 import { ApiError, fetchJson, useBoss, useLobbies, useUser } from "@/lib/swr";
 import { timeWords } from "@/lib/time-words";
 
@@ -24,11 +27,17 @@ type Role = "OWNER" | "ADMIN" | "MEMBER";
 interface LobbyDetail {
   id: string;
   name: string;
-  code: string;
+  /** Null for the students of a class: only its teacher hands it out */
+  code: string | null;
+  kind: "TEAM" | "CLASSROOM";
+  school: string | null;
+  approvedAt: string | null;
+  classroom: { asked: boolean; onTheirWay: number | null } | null;
   owner: { id: string; username: string; displayName: string };
   members: {
     xpInLobby: number;
     role: Role;
+    mayLead: boolean;
     characterClass: CharacterClassKey;
     user: {
       id: string;
@@ -67,8 +76,10 @@ export default function LobbyDetailPage() {
   const [tab, setTab] = useState<"members" | "chat" | "quests" | "trivia">("quests");
   const [generating, setGenerating] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
+  const [picked, setPicked] = useState<LobbyDetail["members"][number] | null>(null);
 
   const lobbyId = params.lobbyId as string;
+  const inClass = lobby?.kind === "CLASSROOM";
   const { battle } = useBoss(lobbyId);
 
   const load = useCallback(async () => {
@@ -112,7 +123,8 @@ export default function LobbyDetailPage() {
   }
 
   async function startEmergency() {
-    if (!(await askConfirm({ title: "Яаралтай quest эхлүүлэх үү?", text: "15 минут үргэлжилнэ. Бүх гишүүнд мэдэгдэл, имэйл очно.", yes: "Эхлүүлэх", danger: true }))) return;
+    const text = inClass ? "15 минут үргэлжилнэ. Бүх сурагчийн утсанд мэдэгдэл очно, тиймээс хичээлийн цагаар бүү эхлүүлээрэй." : "15 минут үргэлжилнэ. Бүх гишүүнд мэдэгдэл, имэйл очно.";
+    if (!(await askConfirm({ title: "Яаралтай quest эхлүүлэх үү?", text, yes: "Эхлүүлэх", danger: true }))) return;
     setBusy(true);
     if (await send("/api/quests/emergency", "POST", { lobbyId })) {
       toast.success("Яаралтай quest эхэллээ!");
@@ -131,22 +143,36 @@ export default function LobbyDetailPage() {
     setBusy(false);
   }
 
-  async function removeMember(userId: string, displayName: string) {
-    if (!(await askConfirm({ title: `${displayName}-г багаас хасах уу?`, text: "Энэ баг дахь XP нь устана. Хуучин кодоороо дахин орж чадахгүй, чи урьвал л буцаж ирнэ.", yes: "Хасах", danger: true }))) return;
+  async function setLeader({ user: { id, displayName } }: LobbyDetail["members"][number], leads: boolean) {
+    setPicked(null);
     setBusy(true);
-    if (await send(`/api/lobbies/${lobbyId}/members/${userId}`, "DELETE")) {
-      toast.success("Гишүүнийг хаслаа");
+    if (await send(`/api/lobbies/${lobbyId}/members/${id}`, "PATCH", { leads })) {
+      toast.success(leads ? `${displayName} одоо чамд тусална` : `${displayName} туслахаа больлоо`);
       await load();
     }
     setBusy(false);
   }
 
-  async function leave(myId: string, isLast: boolean) {
-    const text = isLast ? "Чи сүүлийн гишүүн. Гарвал баг хаагдана." : "Энэ баг дахь XP чинь устана.";
-    if (!(await askConfirm({ title: "Багаас гарах уу?", text, yes: "Гарах", danger: true }))) return;
+  async function removeMember({ user: { id, username, displayName } }: LobbyDetail["members"][number]) {
+    setPicked(null);
+    const text = `${inClass ? "Энэ анги" : "Энэ баг"} дахь XP нь устана. Хуучин кодоороо дахин орж чадахгүй. Буцааж урих бол @${username} гэж бичээрэй.`;
+    if (!(await askConfirm({ title: `${displayName}-г ${inClass ? "ангиас" : "багаас"} хасах уу?`, text, yes: "Хасах", danger: true }))) return;
+    setBusy(true);
+    if (await send(`/api/lobbies/${lobbyId}/members/${id}`, "DELETE")) {
+      toast.success("Хаслаа");
+      await load();
+    }
+    setBusy(false);
+  }
+
+  async function leave(myId: string, closes: boolean) {
+    const text = inClass
+      ? closes ? "Өөр багш алга. Чамайг гарвал анги хаагдаж, бүх сурагч гарна." : "Энэ анги дахь XP чинь устана."
+      : closes ? "Чи сүүлийн гишүүн. Гарвал баг хаагдана." : "Энэ баг дахь XP чинь устана.";
+    if (!(await askConfirm({ title: inClass ? "Ангиас гарах уу?" : "Багаас гарах уу?", text, yes: "Гарах", danger: true }))) return;
     setBusy(true);
     if (await send(`/api/lobbies/${lobbyId}/members/${myId}`, "DELETE")) {
-      toast.success("Багаас гарлаа");
+      toast.success(inClass ? "Ангиас гарлаа" : "Багаас гарлаа");
       mutateLobbies();
       router.replace("/lobbies");
       return;
@@ -187,13 +213,17 @@ export default function LobbyDetailPage() {
     m.user.id !== user?.id &&
     m.role !== "OWNER" &&
     (me?.role === "OWNER" || (me?.role === "ADMIN" && m.role === "MEMBER"));
+  // Forty classmates who did not choose each other get no chat, and their teacher asks for more quests
+  const closes = inClass ? me?.role === "OWNER" && !lobby.members.some((m) => m.role === "ADMIN") : lobby.members.length === 1;
+  const mayAsk = !inClass || canManage;
+  const team = lobby.code ? { ...lobby, code: lobby.code } : null;
 
   const tabs = [
-    { key: "quests", label: "Quest", count: lobby.quests.length },
-    { key: "chat", label: "Чат", count: null },
-    { key: "members", label: "Гишүүд", count: lobby.members.length },
-    { key: "trivia", label: "Асуулт", count: null },
-  ] as const;
+    { key: "quests" as const, label: "Quest", count: lobby.quests.length },
+    ...(inClass ? [] : [{ key: "chat" as const, label: "Чат", count: null }]),
+    { key: "members" as const, label: inClass ? "Анги" : "Гишүүд", count: lobby.members.length },
+    { key: "trivia" as const, label: "Асуулт", count: null },
+  ];
 
   return (
     <>
@@ -205,27 +235,37 @@ export default function LobbyDetailPage() {
       <AnimatedList className="px-4 py-5 space-y-5 max-w-2xl mx-auto">
         {/* Invite Code */}
         <AnimatedItem>
-          <div className="flex items-stretch gap-2.5">
-            <button onClick={() => copyText(lobby.code, "Код хуулагдлаа!")} aria-label={`Код ${lobby.code}, хуулах`} className="press flex min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-secondary px-4 py-2.5">
-              <span className="text-left">
-                <span className="block text-xs text-muted-foreground">Багийн код</span>
-                <span className="block font-mono text-xl font-bold tracking-[0.18em]">{lobby.code}</span>
-              </span>
-              <Copy size={18} className="flex-shrink-0 text-muted-foreground" aria-hidden="true" />
-            </button>
-            <button onClick={() => shareTeam(lobby)} aria-label="Урих холбоос илгээх" className="btn-game flex w-14 items-center justify-center !px-0">
-              <Share2 size={21} aria-hidden="true" />
-            </button>
-            <button
-              onClick={() => setShowInvite(true)}
-              aria-label="QR код, нэрээр урих"
-              className="btn-game-outline flex w-14 items-center justify-center !px-0"
-            >
-              <QrCode size={21} aria-hidden="true" />
-            </button>
-          </div>
+          {team && (
+            <>
+              <div className="flex items-stretch gap-2.5">
+                <button onClick={() => copyText(team.code, "Код хуулагдлаа!")} aria-label={`Код ${team.code}, хуулах`} className="press flex min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-secondary px-4 py-2.5">
+                  <span className="text-left">
+                    <span className="block text-xs text-muted-foreground">{inClass ? "Ангийн код" : "Багийн код"}</span>
+                    <span className="block font-mono text-xl font-bold tracking-[0.18em]">{team.code}</span>
+                  </span>
+                  <Copy size={18} className="flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+                </button>
+                <button onClick={() => shareTeam(team)} aria-label="Урих холбоос илгээх" className="btn-game flex w-14 items-center justify-center !px-0">
+                  <Share2 size={21} aria-hidden="true" />
+                </button>
+                <button
+                  onClick={() => setShowInvite(true)}
+                  aria-label="QR код, нэрээр урих"
+                  className="btn-game-outline flex w-14 items-center justify-center !px-0"
+                >
+                  <QrCode size={21} aria-hidden="true" />
+                </button>
+              </div>
 
-          <InviteSheet open={showInvite} onClose={() => setShowInvite(false)} team={lobby} canManage={canManage} onChange={load} />
+              <InviteSheet open={showInvite} onClose={() => setShowInvite(false)} team={team} canManage={canManage} onChange={load} />
+            </>
+          )}
+
+          {lobby.classroom && (
+            <div className={team ? "mt-4" : ""}>
+              <ClassStatus lobby={{ ...lobby, classroom: lobby.classroom }} leads={canManage} onChange={load} />
+            </div>
+          )}
 
           {battle && battle.hits > 0 && (
             <Link href={`/recap?team=${lobbyId}`} className="press mt-2.5 flex min-h-[3.25rem] items-center gap-3 rounded-2xl bg-secondary px-4 py-2">
@@ -240,7 +280,7 @@ export default function LobbyDetailPage() {
 
         {/* Tabs */}
         <AnimatedItem>
-          <div role="tablist" className="scroll-mt-20 grid grid-cols-4 gap-1 rounded-2xl bg-secondary p-1">
+          <div role="tablist" className={`scroll-mt-20 grid gap-1 rounded-2xl bg-secondary p-1 ${inClass ? "grid-cols-3" : "grid-cols-4"}`}>
             {tabs.map((t) => (
               <button
                 key={t.key}
@@ -305,7 +345,7 @@ export default function LobbyDetailPage() {
                       <span className="text-sm font-semibold">{m.user.displayName}</span>
                       <span title={CLASS_INFO[m.characterClass].mn}>{CLASS_INFO[m.characterClass].emoji}</span>
                       {m.role !== "MEMBER" && (
-                        <span className="text-xs font-semibold text-neon-gold">{m.role === "OWNER" ? "Ахлагч" : "Админ"}</span>
+                        <span className="text-xs font-semibold text-neon-gold">{LEADER_NAMES[lobby.kind][m.role]}</span>
                       )}
                     </div>
                     {m.user.equippedTitle && <TitleTag title={m.user.equippedTitle} className="mt-0.5" />}
@@ -319,23 +359,23 @@ export default function LobbyDetailPage() {
                   </div>
                   {canKick(m) && (
                     <button
-                      onClick={() => removeMember(m.user.id, m.user.displayName)}
+                      onClick={() => setPicked(m)}
                       disabled={busy}
-                      aria-label={`${m.user.displayName}-г хасах`}
-                      className="-mr-2 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-destructive disabled:opacity-50"
+                      aria-label={`${m.user.displayName}: туслах болгох, хасах`}
+                      className="-mr-2 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground disabled:opacity-50"
                     >
-                      <X size={18} aria-hidden="true" />
+                      <MoreHorizontal size={19} aria-hidden="true" />
                     </button>
                   )}
                 </div>
               ))}
               {me && (
                 <button
-                  onClick={() => leave(me.user.id, lobby.members.length === 1)}
+                  onClick={() => leave(me.user.id, closes)}
                   disabled={busy}
                   className="flex min-h-12 w-full items-center justify-center gap-2 text-sm font-semibold text-muted-foreground hover:text-destructive disabled:opacity-50"
                 >
-                  <LogOut size={17} aria-hidden="true" /> Багаас гарах
+                  <LogOut size={17} aria-hidden="true" /> {inClass ? "Ангиас гарах" : "Багаас гарах"}
                 </button>
               )}
             </div>
@@ -346,21 +386,23 @@ export default function LobbyDetailPage() {
           {tab === "quests" && (
             <div className="space-y-2.5">
               {lobby.quests.length === 0 && (
-                <p className="py-4 text-center text-[15px] text-muted-foreground">Идэвхтэй quest алга. Шинийг гаргаад үз.</p>
+                <p className="py-4 text-center text-[15px] text-muted-foreground">{mayAsk ? "Идэвхтэй quest алга. Шинийг гаргаад үз." : "Одоогоор quest алга. Маргааш өглөө 7 цагт шинэ нь ирнэ."}</p>
               )}
               {lobby.quests.map((q) => (
                 <QuestCard key={q.id} quest={q} />
               ))}
-              <div className="flex gap-3 pt-2">
-                <button onClick={generateQuests} disabled={generating} className="btn-game inline-flex flex-1 items-center justify-center gap-2">
-                  <Sparkles size={18} aria-hidden="true" /> {generating ? "Зохиож байна..." : "Шинэ quest"}
-                </button>
-                {canManage && (
-                  <button onClick={startEmergency} disabled={busy} className="btn-game btn-pink inline-flex flex-1 items-center justify-center gap-2">
-                    <Siren size={18} aria-hidden="true" /> Яаралтай
+              {mayAsk && (
+                <div className="flex gap-3 pt-2">
+                  <button onClick={generateQuests} disabled={generating} className="btn-game inline-flex flex-1 items-center justify-center gap-2">
+                    <Sparkles size={18} aria-hidden="true" /> {generating ? "Зохиож байна..." : "Шинэ quest"}
                   </button>
-                )}
-              </div>
+                  {canManage && (
+                    <button onClick={startEmergency} disabled={busy} className="btn-game btn-pink inline-flex flex-1 items-center justify-center gap-2">
+                      <Siren size={18} aria-hidden="true" /> Яаралтай
+                    </button>
+                  )}
+                </div>
+              )}
               {canManage && <p className="text-center text-[13px] text-muted-foreground">Яаралтай quest 15 минут үргэлжилнэ, өдөрт 3 удаа.</p>}
             </div>
           )}
@@ -384,6 +426,26 @@ export default function LobbyDetailPage() {
           )}
         </AnimatedItem>
       </AnimatedList>
+
+      <Sheet open={!!picked} onClose={() => setPicked(null)} title={picked?.user.displayName ?? ""}>
+        {picked && (
+          <ul>
+            {(picked.mayLead || picked.role === "ADMIN") && me?.role === "OWNER" && (
+              <li className="border-b border-border">
+                <button onClick={() => setLeader(picked, picked.role !== "ADMIN")} className="flex min-h-14 w-full items-center gap-3.5 text-left font-semibold">
+                  <Crown size={21} className="text-neon-gold" aria-hidden="true" />
+                  {picked.role === "ADMIN" ? `${LEADER_NAMES[lobby.kind].ADMIN} байхыг нь болиулах` : `${LEADER_NAMES[lobby.kind].ADMIN} болгох`}
+                </button>
+              </li>
+            )}
+            <li>
+              <button onClick={() => removeMember(picked)} className="flex min-h-14 w-full items-center gap-3.5 text-left font-semibold text-neon-red">
+                <UserMinus size={21} aria-hidden="true" /> {inClass ? "Ангиас хасах" : "Багаас хасах"}
+              </button>
+            </li>
+          </ul>
+        )}
+      </Sheet>
     </>
   );
 }
