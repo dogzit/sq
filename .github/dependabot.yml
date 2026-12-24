@@ -5,6 +5,13 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    # A version has to be a week old, so that others find a bad release first. Security updates do not wait.
+    cooldown:
+      default-days: 7
+    # A new major version is a piece of work of its own, not a weekly update. Security updates still come.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       small-updates:
         update-types: [minor, patch]
