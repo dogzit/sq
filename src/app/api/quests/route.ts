@@ -3,7 +3,8 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isLobbyMember } from "@/lib/access";
 import { blockedByMe } from "@/lib/blocks";
-import { fillPublicQuests } from "@/lib/quests";
+import { activePair } from "@/lib/pair";
+import { PUBLIC, fillPublicQuests } from "@/lib/quests";
 import { resolveExpiredSubmissions } from "@/lib/submissions";
 
 export async function GET(request: Request) {
@@ -21,10 +22,12 @@ export async function GET(request: Request) {
   // Votes that ran out are settled here, so nobody waits for the morning job
   const mine = lobbyId ? [lobbyId] : (await prisma.lobbyMember.findMany({ where: { userId: user.id }, select: { lobbyId: true } })).map((m) => m.lobbyId);
   await resolveExpiredSubmissions({ lobbyIds: mine });
+  const pair = lobbyId ? null : await activePair(user.id);
+  if (pair) await resolveExpiredSubmissions({ pairId: pair.id });
   const hidden = await blockedByMe(user.id);
 
   // The first visitor of the day brings the public quests, even when the morning job did not run
-  if (!lobbyId && !(await prisma.quest.count({ where: { lobbyId: null, forUserId: null, status: "ACTIVE", expiresAt: { gt: now } } }))) {
+  if (!lobbyId && !(await prisma.quest.count({ where: { ...PUBLIC, status: "ACTIVE", expiresAt: { gt: now } } }))) {
     await fillPublicQuests().catch((e) => console.error("Public quests failed:", e instanceof Error ? e.message : e));
   }
 
@@ -36,8 +39,9 @@ export async function GET(request: Request) {
           : {
               OR: [
                 { lobby: { members: { some: { userId: user.id } } } },
-                { lobbyId: null, forUserId: null },
+                PUBLIC,
                 { forUserId: user.id },
+                ...(pair ? [{ pairId: pair.id }] : []),
               ],
             },
         {

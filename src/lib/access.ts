@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { isInPair } from "@/lib/pair";
 
 export async function isLobbyMember(userId: string, lobbyId: string): Promise<boolean> {
   const member = await prisma.lobbyMember.findUnique({
@@ -8,13 +9,14 @@ export async function isLobbyMember(userId: string, lobbyId: string): Promise<bo
   return !!member;
 }
 
-/** Global quests are open to everyone. Lobby quests need membership and personal quests need their owner (admins may look in). */
+/** Global quests are open to everyone. Lobby quests need membership, personal quests need their owner and dates need one of the two (admins may look in). */
 export async function canAccessQuest(
   user: { id: string; isAdmin: boolean },
-  quest: { lobbyId: string | null; forUserId?: string | null },
+  quest: { lobbyId: string | null; forUserId: string | null; pairId: string | null },
 ): Promise<boolean> {
   if (user.isAdmin) return true;
   if (quest.forUserId && quest.forUserId !== user.id) return false;
+  if (quest.pairId) return isInPair(user.id, quest.pairId);
   if (!quest.lobbyId) return true;
   return isLobbyMember(user.id, quest.lobbyId);
 }

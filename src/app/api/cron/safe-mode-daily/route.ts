@@ -5,6 +5,7 @@ import { isAdmin } from "@/lib/admin";
 import { isCronRequest } from "@/lib/cron-auth";
 import { addReward } from "@/lib/economy";
 import { mongoliaDateKey, mongoliaStartOfDay } from "@/lib/mongolia-time";
+import { pairHousekeeping } from "@/lib/pair";
 import { announcePaymentsStart, settleRecent } from "@/lib/plus";
 import { SAFE_MODE_DAILY_XP } from "@/lib/safe-mode";
 import { streakAlive } from "@/lib/streak";
@@ -43,6 +44,7 @@ async function housekeeping(now: Date) {
     }),
     announcePaymentsStart(now),
     settleRecent(),
+    pairHousekeeping(now),
   ]);
   for (const j of jobs) if (j.status === "rejected") console.error("Housekeeping failed:", j.reason);
 }

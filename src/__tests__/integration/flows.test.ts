@@ -1116,4 +1116,253 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect(await db.lobby.findUnique({ where: { id: lobby.id } })).toMatchObject({ ownerId: b.id });
     });
   });
+
+  describe("pairs", () => {
+    const pairRoute = () => import("@/app/api/pair/route");
+    const ask = async (from: User, to: User) => call(from, (await pairRoute()).POST, { body: { userId: to.id } });
+    const patch = async (user: User, body: object) => call(user, (await pairRoute()).PATCH, { body });
+    const see = async (user: User) => (await call(user, (await pairRoute()).GET)).data;
+    const today = async (user: User, body: object) => call(user, (await import("@/app/api/pair/today/route")).POST, { body });
+    const swipe = async (user: User, ideaId: string, liked = true) => call(user, (await import("@/app/api/pair/swipe/route")).POST, { body: { ideaId, liked } });
+    const plan = async (user: User, ideaId: string) => call(user, (await import("@/app/api/pair/date/route")).POST, { body: { ideaId } });
+    const accept = async (from: User, to: User) => {
+      await ask(from, to);
+      const { single } = await see(to);
+      return patch(to, { action: "accept", id: single.asks[0].id });
+    };
+    const couple = async (data: Partial<User> = {}) => {
+      const [a, b] = [await makeUser(data), await makeUser(data)];
+      await befriend(a, b);
+      expect((await accept(a, b)).status).toBe(200);
+      return [a, b] as const;
+    };
+
+    it("starts only between friends of nearly the same age, and only when both say yes", async () => {
+      const [a, b, stranger, older, young] = [
+        await makeUser({ birthDate: new Date(birthday(16)) }),
+        await makeUser({ birthDate: new Date(birthday(17)) }),
+        await makeUser({ birthDate: new Date(birthday(16)) }),
+        await makeUser({ birthDate: new Date(birthday(18)) }),
+        await makeUser({ birthDate: null }),
+      ];
+      for (const u of [a, b]) await db.guardianConsent.create({ data: { userId: u.id, email: "p@test.local", tokenHash: u.id, status: "GRANTED" } });
+      for (const u of [b, older, young]) await befriend(a, u);
+
+      expect((await see(a)).single.friends.map((f: User) => f.id)).toEqual([b.id]);
+      for (const u of [stranger, older, young]) expect((await ask(a, u)).status).toBe(403);
+      expect((await ask(a, b)).data).toEqual({ result: "asked" });
+      expect((await ask(a, b)).status).toBe(409);
+      expect((await see(a)).pair).toBeNull();
+
+      // Not even the one who asked can say yes
+      const { asked } = (await see(a)).single;
+      expect((await patch(a, { action: "accept", id: asked.id })).status).toBe(404);
+      expect((await patch(b, { action: "accept", id: asked.id })).status).toBe(200);
+      expect((await see(a)).pair).toMatchObject({ days: 0, side: "asker", partner: { id: b.id }, pet: { stage: 0 } });
+    });
+
+    it("keeps a no quiet, and does not let the same person ask again", async () => {
+      const [a, b] = [await makeUser(), await makeUser()];
+      await befriend(a, b);
+      await ask(a, b);
+      const { single } = await see(b);
+      await db.notification.deleteMany({ where: { userId: a.id } });
+      expect((await patch(b, { action: "close", id: single.asks[0].id })).status).toBe(200);
+      expect(await db.notification.count({ where: { userId: a.id } })).toBe(0);
+      expect((await see(a)).single.asked).toBeNull();
+      expect((await ask(a, b)).status).toBe(409);
+      // The one who said no may change their mind
+      expect((await ask(b, a)).data).toEqual({ result: "asked" });
+    });
+
+    it("lets nobody be in two pairs, and takes two questions that cross as a yes", async () => {
+      const [a, b, c] = [await makeUser(), await makeUser(), await makeUser()];
+      await befriend(a, b);
+      await befriend(b, c);
+      await befriend(a, c);
+      await ask(c, b);
+      expect((await ask(a, b)).data).toEqual({ result: "asked" });
+      expect((await ask(b, a)).data).toEqual({ result: "started" });
+      expect((await see(c)).single.asked).toBeNull();
+      expect((await ask(c, b)).status).toBe(409);
+      expect((await ask(b, c)).status).toBe(409);
+      expect(await db.pair.count({ where: { OR: [{ askerId: b.id }, { partnerId: b.id }], startedAt: { not: null }, endedAt: null } })).toBe(1);
+    });
+
+    it("shows an answer only for an answer, and feeds the pet when both came", async () => {
+      const [a, b] = await couple();
+      expect((await today(a, { answer: "  Үнэг  " })).status).toBe(200);
+      expect((await today(a, { answer: "Чоно" })).status).toBe(409);
+      expect((await today(a, { answer: "x".repeat(201) })).status).toBe(400);
+      expect((await see(b)).pair).toMatchObject({ today: { mine: null, theirs: null, theyAnswered: true }, pet: { days: 0, stage: 0, fed: { me: false, partner: true } } });
+      expect(JSON.stringify(await see(b))).not.toContain("Үнэг");
+
+      expect((await today(b, { sticker: "hug" })).status).toBe(200);
+      expect((await today(b, { sticker: "nope" })).status).toBe(400);
+      expect((await see(b)).pair).toMatchObject({ today: { theirs: null }, pet: { days: 1, stage: 1, asleep: false } });
+      await today(b, { answer: "Туулай" });
+      expect((await see(b)).pair.today).toMatchObject({ mine: "Туулай", theirs: "Үнэг" });
+      expect((await see(a)).pair.today).toMatchObject({ theirs: "Туулай", sticker: { theirs: "hug" } });
+
+      await db.pairDay.updateMany({ data: { day: new Date("2026-01-01T00:00:00Z") }, where: { pair: { askerId: a.id } } });
+      expect((await see(a)).pair).toMatchObject({ pet: { days: 1, asleep: true }, memories: [{ mine: "Үнэг", theirs: "Туулай" }], today: { mine: null } });
+    });
+
+    it("makes one date a day from an idea both like, seen and approved by the two only", async () => {
+      const [a, b] = await couple();
+      const other = await makeUser();
+      await befriend(a, other);
+      expect((await swipe(a, "handshake")).data).toEqual({ match: false });
+      expect((await plan(a, "handshake")).status).toBe(409);
+      expect((await see(b)).pair.liked).toEqual([]);
+      expect((await swipe(b, "handshake")).data).toEqual({ match: true });
+      await swipe(a, "stars");
+      await swipe(b, "stars");
+      await swipe(b, "shagai", false);
+      expect((await see(a)).pair.liked.sort()).toEqual(["handshake", "stars"]);
+
+      const { startDate } = await import("@/lib/pair");
+      const pair = await db.pair.findFirstOrThrow({ where: { askerId: a.id } });
+      const both = await Promise.allSettled([1, 2].map(() => startDate(pair, "handshake", { xp: 40, coins: 10, difficulty: "EASY" })));
+      expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+      expect((await plan(a, "stars")).status).toBe(409);
+      const quest = await db.quest.findFirstOrThrow({ where: { ideaId: "handshake", pairId: { not: null } }, orderBy: { createdAt: "desc" } });
+
+      const { GET: list } = await import("@/app/api/quests/route");
+      const { GET: one } = await import("@/app/api/quests/[questId]/route");
+      const { POST: submit } = await import("@/app/api/submissions/route");
+      const { POST: vote } = await import("@/app/api/submissions/[submissionId]/vote/route");
+      const sees = async (u: User) => (await call(u, list)).data.quests.some((q: { id: string }) => q.id === quest.id);
+      expect([await sees(a), await sees(b), await sees(other)]).toEqual([true, true, false]);
+      expect((await call(other, one, { params: { questId: quest.id } })).status).toBe(404);
+      const send = (u: User) => call(u, submit, { body: { questId: quest.id, mediaUrl: photo, mediaType: "IMAGE" } });
+      expect((await send(other)).status).toBe(404);
+
+      const sent = await send(a);
+      expect(sent.data).toMatchObject({ pending: true, submission: { vetoStatus: "PENDING" } });
+      const params = { submissionId: sent.data.submission.id };
+      expect((await call(other, vote, { body: { verdict: "APPROVE" }, params })).status).toBe(403);
+      expect((await call(a, vote, { body: { verdict: "APPROVE" }, params })).status).toBe(400);
+      expect((await call(b, vote, { body: { verdict: "APPROVE" }, params })).status).toBe(200);
+      expect((await fresh(a)).xp).toBeGreaterThanOrEqual(quest.xpReward);
+
+      const { GET: feed } = await import("@/app/api/feed/route");
+      const { GET: profile } = await import("@/app/api/users/[username]/route");
+      expect((await call(other, feed)).data.events.filter((e: { type: string }) => e.type === "submission")).toEqual([]);
+      expect((await call(other, profile, { params: { username: a.username } })).data).toMatchObject({ recentSubmissions: [], partner: null });
+      expect((await see(b)).pair).toMatchObject({ dates: 1, lastDate: 0, canStart: false, photos: [{ mine: false }] });
+    });
+
+    it("tells the profile only when both want it", async () => {
+      const [a, b] = await couple();
+      const [friend, stranger] = [await makeUser(), await makeUser()];
+      await befriend(a, friend);
+      const { GET: profile } = await import("@/app/api/users/[username]/route");
+      const partnerOf = async (viewer: User) => (await call(viewer, profile, { params: { username: a.username } })).data.partner;
+      await patch(a, { shows: true, metOn: "2024-01-10", petName: "Бумба" });
+      expect(await partnerOf(friend)).toBeNull();
+      await patch(b, { shows: true });
+      expect(await partnerOf(friend)).toMatchObject({ id: b.id });
+      expect(await partnerOf(stranger)).toBeNull();
+      expect((await patch(a, { metOn: "2999-01-01" })).status).toBe(400);
+      expect((await see(b)).pair).toMatchObject({ metOn: "2024-01-10", pet: { name: "Бумба" }, shows: { me: true, partner: true } });
+    });
+
+    it("gives the distance only to two who both shared, never the place", async () => {
+      const [a, b] = await couple();
+      const { POST: share, DELETE: stop } = await import("@/app/api/pair/spot/route");
+      await call(a, share, { body: { latitude: 47.918812, longitude: 106.916891 } });
+      const waiting = await see(b);
+      expect(waiting.pair.spot).toEqual({ mineUntil: null, theyWait: true, km: null });
+      expect(JSON.stringify(waiting)).not.toMatch(/47\.9|106\.9/);
+      expect(await db.pair.findFirst({ where: { askerId: a.id } })).toMatchObject({ askerSpot: "47.92,106.92" });
+      await call(b, share, { body: { latitude: 47.884, longitude: 106.9155 } });
+      expect((await see(a)).pair.spot).toMatchObject({ km: 4 });
+      await db.pair.updateMany({ where: { askerId: a.id }, data: { askerSpotAt: fromNow(-2 * HOUR) } });
+      expect((await see(b)).pair.spot).toMatchObject({ theyWait: false, km: null });
+      await call(b, stop);
+      expect(await db.pair.findFirst({ where: { askerId: a.id } })).toMatchObject({ partnerSpot: null });
+      expect((await call(a, share, { body: { latitude: 100, longitude: 0 } })).status).toBe(400);
+    });
+
+    it("sells a frame for two once, one half for each, and takes it off at the end", async () => {
+      const [a, b] = await couple({ coins: 600 });
+      const single = await makeUser({ coins: 600 });
+      const { POST: buy } = await import("@/app/api/shop/route");
+      const { POST: wear } = await import("@/app/api/shop/equip-frame/route");
+      const item = await db.shopItem.create({ data: { name: `Half heart ${Date.now()}`, description: "d", price: 500, itemType: "AVATAR_FRAME", value: "pair-heart", iconEmoji: "💗", rarity: "RARE" } });
+      expect((await call(single, buy, { body: { shopItemId: item.id } })).status).toBe(409);
+      expect((await call(a, buy, { body: { shopItemId: item.id } })).status).toBe(201);
+      expect((await call(b, buy, { body: { shopItemId: item.id } })).status).toBe(409);
+      expect((await fresh(a)).coins + (await fresh(b)).coins).toBe(700);
+      for (const [u, half] of [[a, "pair-heart-l"], [b, "pair-heart-r"]] as const) {
+        const own = await db.userShopItem.findMany({ where: { userId: u.id, shopItemId: item.id } });
+        expect(own.length).toBe(1);
+        expect((await call(u, wear, { body: { purchaseId: own[0].id } })).data.equippedFrameValue).toBe(half);
+      }
+
+      // One of the two is enough to end it, and the other gets no message
+      await db.notification.deleteMany({ where: { userId: a.id } });
+      expect((await call(b, (await pairRoute()).DELETE)).status).toBe(200);
+      expect([(await fresh(a)).equippedFrameValue, (await fresh(b)).equippedFrameValue]).toEqual([null, null]);
+      expect(await db.notification.count({ where: { userId: a.id } })).toBe(0);
+      const own = await db.userShopItem.findFirstOrThrow({ where: { userId: a.id, shopItemId: item.id } });
+      expect((await call(a, wear, { body: { purchaseId: own.id } })).status).toBe(409);
+    });
+
+    it("brings everything back within 30 days, and forgets it after", async () => {
+      const { pairHousekeeping } = await import("@/lib/pair");
+      const [a, b] = await couple();
+      await today(a, { note: "Маргааш уулзъя" });
+      await today(b, { note: "Тэгье" });
+      await patch(a, { petName: "Бумба" });
+      await call(a, (await pairRoute()).DELETE);
+      expect((await today(a, { note: "x" })).status).toBe(404);
+      await accept(b, a);
+      expect((await see(b)).pair).toMatchObject({ side: "partner", pet: { name: "Бумба", days: 1 } });
+
+      const { DELETE: unfriend } = await import("@/app/api/friendships/[id]/route");
+      const f = await db.friendship.findFirstOrThrow({ where: { requesterId: a.id } });
+      await call(a, unfriend, { params: { id: f.id } });
+      expect((await see(b)).pair).toBeNull();
+      await pairHousekeeping();
+      const where = { OR: [{ askerId: a.id }, { partnerId: a.id }] };
+      expect(await db.pair.count({ where })).toBe(1);
+      await pairHousekeeping(fromNow(31 * 24 * HOUR));
+      expect(await db.pair.count({ where })).toBe(0);
+      expect(await db.pairDay.count({ where: { askerNote: "Маргааш уулзъя" } })).toBe(0);
+    });
+
+    it("ends with a block, and brings the words to the admin with a report", async () => {
+      const [a, b] = await couple();
+      await today(a, { note: "муухай үг" });
+      const { POST: report } = await import("@/app/api/reports/route");
+      const { POST: block } = await import("@/app/api/blocks/route");
+      expect((await call(b, report, { body: { kind: "USER", userId: a.id, reason: "BULLYING" } })).status).toBeLessThan(300);
+      const row = await db.report.findFirstOrThrow({ where: { targetId: a.id } });
+      expect(row.snapshot).toContain("муухай үг");
+      await call(b, block, { body: { userId: a.id } });
+      expect((await see(a)).pair).toBeNull();
+      expect((await ask(a, b)).status).toBe(403);
+    });
+
+    it("tells both about a round number of days once, and keeps dates private after an account is gone", async () => {
+      const { pairHousekeeping } = await import("@/lib/pair");
+      const { deleteUser } = await import("@/lib/admin-delete");
+      const [a, b] = await couple();
+      const admin = await makeUser({ isAdmin: true });
+      await db.pair.updateMany({ where: { askerId: a.id }, data: { startedAt: fromNow(-7 * 24 * HOUR) } });
+      await pairHousekeeping();
+      await pairHousekeeping();
+      expect(await db.notification.count({ where: { type: "pair_day", userId: { in: [a.id, b.id] } } })).toBe(2);
+
+      await swipe(a, "stars");
+      await swipe(b, "stars");
+      const { questId } = (await plan(b, "stars")).data;
+      await deleteUser(a.id, admin.id);
+      expect((await see(b)).pair).toBeNull();
+      const { GET: one } = await import("@/app/api/quests/[questId]/route");
+      expect((await call(b, one, { params: { questId } })).status).toBe(404);
+    });
+  });
 });

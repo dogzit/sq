@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { activePair, sideOf } from "@/lib/pair";
+import { isPairFrame, pairFrameHalf } from "@/lib/pair-content";
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -30,10 +32,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Энэ бол хүрээ биш" }, { status: 400 });
   }
 
+  let equippedFrameValue = purchase.item.value;
+  if (isPairFrame(equippedFrameValue)) {
+    const pair = await activePair(user.id);
+    if (!pair) return NextResponse.json({ error: "Энэ хүрээ хос хүмүүст зориулагдсан" }, { status: 409 });
+    equippedFrameValue = pairFrameHalf(equippedFrameValue, sideOf(pair, user.id));
+  }
+
   await prisma.user.update({
     where: { id: user.id },
-    data: { equippedFrameValue: purchase.item.value },
+    data: { equippedFrameValue },
   });
 
-  return NextResponse.json({ equippedFrameValue: purchase.item.value });
+  return NextResponse.json({ equippedFrameValue });
 }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "framer-motion";
-import { Check, Coins, Shuffle, Sparkles, Timer, Zap } from "lucide-react";
+import { Check, Coins, Heart, Shuffle, Sparkles, Timer, Zap } from "lucide-react";
 import PillarIcon from "@/components/PillarIcon";
 import { Difficulty, splitLeadingEmoji } from "@/components/QuestCard";
 import { buzz } from "@/lib/haptics";
@@ -31,6 +31,11 @@ export function QuestFace({ quest, lang = "mn" }: { quest: any; lang?: "mn" | "e
       <h3 className="mt-4 font-display text-[1.3rem] font-extrabold leading-[1.15] [text-wrap:balance]">{rest || quest.title}</h3>
       <p className="mt-2 line-clamp-4 text-[15px] font-medium leading-snug">{quest.description}</p>
       <div className="mt-auto flex items-center gap-4 pt-3 font-display text-[13px] font-bold tnum">
+        {quest.pairId && (
+          <span className="inline-flex items-center gap-1">
+            <Heart size={16} fill="currentColor" aria-hidden="true" /> Болзоо
+          </span>
+        )}
         {quest.forUserId ? (
           <span className="inline-flex items-center gap-1">
             <Sparkles size={16} aria-hidden="true" /> Зөвхөн чамд
@@ -53,7 +58,16 @@ export function QuestFace({ quest, lang = "mn" }: { quest: any; lang?: "mn" | "e
   );
 }
 
-function TopCard({ quest, onThrow, onPick }: { quest: any; onThrow: () => void; onPick: () => void }) {
+/** A card to throw: right to take it, left to pass. The words appear on the card while it moves. */
+export function SwipeCard({ yes, no, onThrow, onPick, picked = false, children }: {
+  yes: string;
+  no: string;
+  onThrow: () => void;
+  onPick: () => void;
+  /** Leaves to the right, for decks where taking a card also brings the next one */
+  picked?: boolean;
+  children: React.ReactNode;
+}) {
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-220, 220], [-14, 14]);
   const take = useTransform(x, [20, THROW], [0, 1]);
@@ -81,15 +95,17 @@ function TopCard({ quest, onThrow, onPick }: { quest: any; onThrow: () => void; 
       onDragEnd={end}
       initial={{ scale: 0.94, y: 14 }}
       animate={{ scale: 1, y: 0 }}
-      exit={{ x: -420, rotate: -22, opacity: 0, transition: { duration: 0.24, ease: "easeIn" } }}
+      variants={{ out: (right: boolean) => ({ x: right ? 420 : -420, rotate: right ? 22 : -22, opacity: 0, transition: { duration: 0.24, ease: "easeIn" } }) }}
+      custom={picked}
+      exit="out"
       transition={{ type: "spring", stiffness: 420, damping: 30 }}
     >
-      <QuestFace quest={quest} />
+      {children}
       <motion.span style={{ opacity: take }} className="absolute left-5 top-14 -rotate-12 rounded-xl border-4 border-[#14170A] px-3 py-1 font-display text-xl font-black text-[#14170A]">
-        АВЛАА
+        {yes}
       </motion.span>
       <motion.span style={{ opacity: skip }} className="absolute right-5 top-14 rotate-12 rounded-xl border-4 border-[#14170A] px-3 py-1 font-display text-xl font-black text-[#14170A]">
-        ӨӨР
+        {no}
       </motion.span>
     </motion.div>
   );
@@ -123,7 +139,9 @@ export default function QuestDeck({ quests }: { quests: any[] }) {
           </div>
         ) : (
           <AnimatePresence initial={false}>
-            <TopCard key={`${top.id}-${at}`} quest={top} onThrow={() => setAt((n) => n + 1)} onPick={() => router.push(`/quests/${top.id}`)} />
+            <SwipeCard key={`${top.id}-${at}`} yes="АВЛАА" no="ӨӨР" onThrow={() => setAt((n) => n + 1)} onPick={() => router.push(`/quests/${top.id}`)}>
+              <QuestFace quest={top} />
+            </SwipeCard>
           </AnimatePresence>
         )}
       </div>

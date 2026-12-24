@@ -562,6 +562,20 @@ input[type="range"] { accent-color: var(--volt); }
 .frame-flash   { animation: frame-flash 3.2s linear infinite; }
 .frame-still * { animation: none !important; }
 
+/* ── The animal of a pair ── */
+@keyframes pet-idle { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.02, 0.975); } }
+@keyframes pet-egg { 0%, 62%, 100% { transform: rotate(0deg); } 68%, 80% { transform: rotate(-5deg); } 74%, 86% { transform: rotate(5deg); } }
+@keyframes pet-tail { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(7deg); } }
+@keyframes pet-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+@keyframes pet-zzz { 0% { opacity: 0; transform: translate(-5px, 9px); } 30%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(5px, -9px); } }
+.pet-idle, .pet-breath, .pet-egg, .pet-blink { transform-box: fill-box; transform-origin: 50% 100%; }
+.pet-idle   { animation: pet-idle 2.2s ease-in-out infinite; }
+.pet-breath { animation: pet-idle 4.6s ease-in-out infinite; }
+.pet-egg    { animation: pet-egg 3.4s ease-in-out infinite; }
+.pet-tail   { transform-origin: 76px 102px; animation: pet-tail 1.8s ease-in-out infinite; }
+.pet-blink  { transform-origin: 50% 50%; animation: pet-blink 4.2s linear infinite; }
+.pet-zzz    { animation: pet-zzz 2.6s ease-in-out infinite; }
+
 /* ═══════════════════════════════════════════
    SNAPCHAT-STYLE MAP MARKERS
    ═══════════════════════════════════════════ */
@@ -865,6 +879,7 @@ input[type="range"] { accent-color: var(--volt); }
   .frame-twinkle,
   .frame-shimmer,
   .frame-flash,
+  [class*="pet-"],
   .map-marker__pulse,
   .map-marker__status.is-live,
   .star,

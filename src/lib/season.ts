@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 
-/** What a new season throws away. Children come before their parents. Accounts, friends, blocks, reports and payments are not here. */
+/** What a new season throws away. Children come before their parents. Accounts, friends, pairs, blocks, reports and payments are not here. */
 const CLEARED = [
   "submissionComment", "vetoVote", "albumPhoto", "album", "questSubmission", "quest",
   "bossClaim", "lobbyMessage", "lobbyInvite", "lobbyMember", "lobby", "userLocation",
@@ -41,12 +41,12 @@ export async function startNewSeason(db: PrismaClient): Promise<SeasonReport> {
         FROM "User" u`;
       const quests = await tx.$executeRaw`
         INSERT INTO "PastQuest" ("id", "season", "userId", "title", "pillar", "minutes", "teamName", "caption", "status",
-                                 "mediaType", "mediaUrl", "extraMediaUrls", "approveCount", "rejectCount", "xpAwarded", "doneAt")
+                                 "mediaType", "mediaUrl", "extraMediaUrls", "approveCount", "rejectCount", "xpAwarded", "doneAt", "pairId")
         SELECT s."id", ${season}, s."userId", q."title", q."pillar", q."minutes", l."name", s."caption", s."vetoStatus",
                s."mediaType", s."mediaUrl", s."extraMediaUrls",
                (SELECT COUNT(*)::int FROM "VetoVote" v WHERE v."submissionId" = s."id" AND v."verdict" = 'APPROVE'),
                (SELECT COUNT(*)::int FROM "VetoVote" v WHERE v."submissionId" = s."id" AND v."verdict" = 'REJECT'),
-               s."xpAwarded", s."createdAt"
+               s."xpAwarded", s."createdAt", q."pairId"
         FROM "QuestSubmission" s
         JOIN "Quest" q ON q."id" = s."questId"
         LEFT JOIN "Lobby" l ON l."id" = q."lobbyId"`;

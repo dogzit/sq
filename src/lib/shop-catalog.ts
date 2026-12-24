@@ -11,7 +11,7 @@ export interface CatalogItem {
   description: string;
   price: number;
   itemType: ItemType;
-  /** TITLE: the worn text. AVATAR_FRAME: a key of FRAME_COLORS. XP items: the multiplier. Reroll: "1" or "hard". */
+  /** TITLE: the worn text. AVATAR_FRAME: a key of FRAME_COLORS, for two people without the "-l" or "-r" at its end. XP items: the multiplier. Reroll: "1" or "hard". */
   value: string;
   iconEmoji: string;
   rarity: Rarity;
@@ -72,6 +72,9 @@ export const SHOP_ITEMS: CatalogItem[] = [
   { name: "Очир алмаз", description: "Арван хоёр чулуу, оройд нь нэг том", price: 3200, itemType: "AVATAR_FRAME", value: "diamond-sparkle", iconEmoji: "💎", rarity: "LEGENDARY" },
   { name: "Нар хиртэлт", description: "Хар нарны ард гарах алтан туяа", price: 3400, itemType: "AVATAR_FRAME", value: "eclipse-spin", iconEmoji: "🌗", rarity: "LEGENDARY" },
   { name: "Туйлын туяа", description: "Тайгын дээгүүр бүжиглэх ногоон гэрэл", price: 3600, itemType: "AVATAR_FRAME", value: "aurora-spin", iconEmoji: "🌠", rarity: "LEGENDARY" },
+  { name: "Хагас зүрх", description: "Зэрэгцэхэд нэг бүтэн зүрх болно", price: 500, itemType: "AVATAR_FRAME", value: "pair-heart", iconEmoji: "💗", rarity: "RARE" },
+  { name: "Нар, сар", description: "Нэг нь өдөр, нөгөө нь шөнө", price: 900, itemType: "AVATAR_FRAME", value: "pair-sky", iconEmoji: "🌞", rarity: "RARE" },
+  { name: "Хоёр муур", description: "Сүүлээрээ хамтдаа зүрх зурна", price: 1400, itemType: "AVATAR_FRAME", value: "pair-cats", iconEmoji: "🐈", rarity: "EPIC" },
   { name: "Солонго", description: "Борооны дараах солонго, хоёр үүлтэй", price: 3800, itemType: "AVATAR_FRAME", value: "rainbow-pulse", iconEmoji: "🌈", rarity: "LEGENDARY" },
   { name: "Нарны аймаг", description: "Гараг бүр өөрийн замаар эргэнэ", price: 4500, itemType: "AVATAR_FRAME", value: "cosmic-rainbow", iconEmoji: "🪐", rarity: "LEGENDARY" },
 ];
@@ -108,6 +111,12 @@ export const FRAME_COLORS: Record<string, string> = {
   "devil-horns": "#E0193F",
   "angel-halo": "#FFE27A",
   "hero-helm": "#FFC83D",
+  "pair-heart-l": "#FF3D8B",
+  "pair-heart-r": "#FF6BA6",
+  "pair-sky-l": "#FFC83D",
+  "pair-sky-r": "#7C8CFF",
+  "pair-cats-l": "#FF9F45",
+  "pair-cats-r": "#8E93B8",
 };
 
 /** "+30%" or "−25%" */

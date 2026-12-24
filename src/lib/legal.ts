@@ -3,7 +3,7 @@ import { ageFromBirthDate } from "@/lib/mongolia-time";
 // Safe for client and server.
 
 /** Raise this when the terms or the privacy policy change in meaning. Everybody is asked again. */
-export const LEGAL_VERSION = 1;
+export const LEGAL_VERSION = 2;
 export const LEGAL_DATE = "2026-12-24";
 
 export const MIN_AGE = 13;

@@ -166,6 +166,110 @@ const Cloud = ({ x, y, s = 1, delay = 0 }: { x: number; y: number; s?: number; d
 const SCALES = range(32);
 
 /** `back` lies behind the avatar and `front` over its edge. `id` keeps the gradients of two avatars apart. */
+const SMALL_HEART = "M0 8 C-9 1 -9 -7 -4 -7 C-2 -7 0 -5 0 -3.500 C0 -5 2 -7 4 -7 C9 -7 9 1 0 8Z";
+/** The frames for two people. `l` belongs to the left avatar and `r` to the right one: side by side they meet at x = 50. */
+type Half = "l" | "r";
+const flip = (side: Half) => (side === "r" ? "scale(-1 1)" : undefined);
+const HALF_HEART = { l: "M50 -10 C45 -23 25 -21 26 -5 C27 9 41 16 50 25", r: "M50 -10 C55 -23 75 -21 74 -5 C73 9 59 16 50 25" };
+
+const heartHalf = (side: Half) => ({
+  back: () => (
+    <g transform={flip(side)}>
+      {[[-52, -22, 0.9, "#FF8DBB"], [-60, 4, 0.62, "#FFC2DA"], [-50, 30, 0.75, "#FF5C9E"]].map(([x, y, s, fill], i) => (
+        <g key={i} transform={`translate(${x} ${y}) rotate(${-18 + i * 16}) scale(${s})`}>
+          <path d={SMALL_HEART} fill={fill as string} {...ink} className="frame-bob" style={{ animationDelay: `${-i}s` }} />
+        </g>
+      ))}
+    </g>
+  ),
+  front: () => (
+    <>
+      <circle r="46" fill="none" stroke={INK} strokeWidth="8" />
+      <circle r="46" fill="none" stroke="#FF5C9E" strokeWidth="5" />
+      <circle r="46" fill="none" stroke="#FFD3E4" strokeWidth="1.6" strokeDasharray="5 4.6" strokeLinecap="round" />
+      <g transform={flip(side)}>
+        <g transform={`${place(47, -34, -34)}`}>
+          <path d="M0 0 C-6 -10 -17 -10 -17 -1 C-17 8 -6 8 0 0Z M0 0 C6 -10 17 -10 17 -1 C17 8 6 8 0 0Z" fill="#FF3D8B" {...ink} />
+          <path d="M-13 -3 L-6 -1 M13 -3 L6 -1" fill="none" stroke="#FFC2DA" strokeWidth="1.6" strokeLinecap="round" />
+          <circle r="4" fill="#FFD3E4" {...ink} />
+        </g>
+      </g>
+      {/* One heart in two frames. The inner edge has no line, so that it is whole when they stand together */}
+      <g transform={side === "r" ? "translate(-100 0)" : undefined}>
+        <path d={HALF_HEART[side]} fill="#FF3D8B" {...ink} strokeWidth="2.2" strokeLinecap="butt" />
+        <path d={side === "l" ? "M31 -5 C31 -11 35 -14 39 -14" : "M61 -14 C66 -14 69 -11 69 -6"} fill="none" stroke="#FFE3EE" strokeWidth="2.6" strokeLinecap="round" />
+      </g>
+    </>
+  ),
+});
+
+const CLOUD = "M50 50 L22 50 C14 50 13 40 21 39 C21 31 32 29 35 35 C38 28 48 29 50 35Z";
+const skyHalf = (side: Half) => ({
+  back: () =>
+    side === "l" ? (
+      <g className="frame-orbit frame-orbit-slow">
+        {range(12).map((i) => (
+          <path key={i} transform={`rotate(${i * 30})`} d={i % 2 ? "M-6 -46 C-4 -54 -1 -57 0 -61 C1 -57 4 -54 6 -46Z" : "M-9 -46 C-7 -58 -2 -62 0 -69 C2 -62 7 -58 9 -46Z"} fill={i % 2 ? "#FFE27A" : "#FFB02E"} {...ink} />
+        ))}
+      </g>
+    ) : (
+      <>
+        <path d={crescent(47, 28, 214, 17)} fill="#F4EFD8" {...ink} />
+        {[[62, 6], [96, 4.4], [128, 5]].map(([a, r]) => <circle key={a} transform={place(56, a)} r={r * 0.6} fill="#D9CFA8" />)}
+        <Spark r={62} deg={-52} size={8} fill="#FFE27A" i={0} />
+        <Spark r={58} deg={-18} size={5} fill="#fff" i={1} />
+        <Spark r={60} deg={-86} size={5} fill="#BFD4FF" i={2} />
+      </>
+    ),
+  front: () => (
+    <>
+      <circle r="46" fill="none" stroke={INK} strokeWidth="8" />
+      <circle r="46" fill="none" stroke={side === "l" ? "#FFC83D" : "#7C8CFF"} strokeWidth="5" />
+      <path d={ringArc(46.8, -70, 10)} fill="none" stroke={side === "l" ? "#FFF3B8" : "#D5DBFF"} strokeWidth="1.6" strokeLinecap="round" />
+      <g transform={flip(side)}>
+        <path d={CLOUD} fill={side === "l" ? "#FFF6E6" : "#DCE3FF"} {...ink} />
+        <path d="M27 44 C30 40 35 41 36 44" fill="none" stroke={side === "l" ? "#F2C98B" : "#9FACEB"} strokeWidth="1.8" strokeLinecap="round" />
+      </g>
+    </>
+  ),
+});
+
+const catHalf = (side: Half) => {
+  const [fur, light, dark, ear] = side === "l" ? ["#FF9F45", "#FFD0A0", "#B3541A", "#FFB3C7"] : ["#8E93B8", "#C9CDE6", "#4F5378", "#FFB3C7"];
+  const tail = "M16 49 C28 61 41 63 50 59 C35 48 30 37 37 31 C43 27 50 31 50 39";
+  return {
+    back: () => (
+      <Both>
+        <g className="frame-flap">
+          <path d="M12 -42 C20 -52 34 -64 41 -64 C48 -60 50 -38 44 -20Z" fill={fur} {...ink} />
+          <path d="M22 -42 C27 -49 34 -55 38 -55 C42 -51 43 -38 40 -28Z" fill={ear} />
+        </g>
+      </Both>
+    ),
+    front: () => (
+      <>
+        <circle r="46" fill="none" stroke={INK} strokeWidth="7" />
+        <circle r="46" fill="none" stroke={fur} strokeWidth="4.4" />
+        <path d={ringArc(47, -60, 20)} fill="none" stroke={light} strokeWidth="1.4" strokeLinecap="round" />
+        {[-9, 0, 9].map((a) => <path key={a} d={`M${at(44.2, a)} L${at(47.9, a)}`} stroke={dark} strokeWidth="2.8" strokeLinecap="round" />)}
+        <g transform={flip(side)}>
+          {[-78, -86].map((a) => <path key={a} d={`M${at(44.2, a)} L${at(47.9, a)}`} stroke={dark} strokeWidth="2.8" strokeLinecap="round" />)}
+          {[196, 226].map((a) => (
+            <g key={a} transform={place(45, a, a - 180)}>
+              <path d="M-9 4 C-10 -6 -5 -10 0 -10 C5 -10 10 -6 9 4 C8 9 -8 9 -9 4Z" fill={light} {...ink} />
+              <path d="M-3.200 -9 L-3.200 -4 M3.200 -9 L3.200 -4" {...ink} strokeWidth="1.5" />
+            </g>
+          ))}
+          {/* The two tails draw a heart between the avatars */}
+          <path d={tail} fill="none" stroke={INK} strokeWidth="9.500" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={tail} fill="none" stroke={fur} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M43 28.500 C48 29 50 33 50 39" fill="none" stroke={light} strokeWidth="6" strokeLinecap="round" />
+        </g>
+      </>
+    ),
+  };
+};
+
 const FRAMES: Record<string, { back?: (id: string) => ReactNode; front: (id: string) => ReactNode }> = {
   "neon-ring": {
     front: () => (
@@ -817,6 +921,11 @@ const FRAMES: Record<string, { back?: (id: string) => ReactNode; front: (id: str
     ),
   },
 };
+
+for (const [name, half] of Object.entries({ "pair-heart": heartHalf, "pair-sky": skyHalf, "pair-cats": catHalf })) {
+  FRAMES[`${name}-l`] = half("l");
+  FRAMES[`${name}-r`] = half("r");
+}
 
 export const FRAME_VALUES = Object.keys(FRAMES);
 

@@ -35,7 +35,7 @@ describe("what the seed puts in the database", () => {
 
   it("draws every frame and moves the XP the way its shelf says", () => {
     for (const i of SHOP_ITEMS) {
-      if (i.itemType === "AVATAR_FRAME") expect(FRAME_COLORS[i.value], i.name).toBeTruthy();
+      if (i.itemType === "AVATAR_FRAME") expect(FRAME_COLORS[i.value] ?? FRAME_COLORS[`${i.value}-l`], i.name).toBeTruthy();
       if (i.itemType === "XP_BOOST" || i.itemType === "BUFF") expect(Number(i.value), i.name).toBeGreaterThan(1);
       if (i.itemType === "DEBUFF") expect(Number(i.value), i.name).toBeLessThan(1);
     }

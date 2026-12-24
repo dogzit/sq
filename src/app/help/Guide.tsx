@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight, CalendarCheck, Camera, ChevronDown, Coins, Gamepad2, LifeBuoy, MapPin, Rocket, Search, ShieldCheck, Skull, Smartphone, Users, X, Zap,
+  ArrowRight, CalendarCheck, Camera, ChevronDown, Coins, Gamepad2, Heart, LifeBuoy, MapPin, Rocket, Search, ShieldCheck, Skull, Smartphone, Users, X, Zap,
 } from "lucide-react";
 import Boss from "@/components/boss/Boss";
 import { GUIDE, type Answer, type Chapter } from "@/lib/guide";
@@ -21,6 +21,7 @@ const ICONS: Record<Chapter["icon"], typeof Zap> = {
   phone: Smartphone,
   privacy: ShieldCheck,
   trouble: LifeBuoy,
+  pair: Heart,
 };
 
 const textOf = (chapter: Chapter, x: Answer) => `${chapter.title} ${x.q} ${x.a.join(" ")} ${x.words ?? ""}`.toLowerCase();

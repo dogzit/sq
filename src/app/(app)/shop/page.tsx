@@ -1,19 +1,22 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { Backpack, Check, ChevronsDown, ChevronsUp, Clock, Coins, X } from "lucide-react";
 import { toast } from "sonner";
 import CityScene from "@/components/boss/CityScene";
 import CountUp from "@/components/CountUp";
 import ItemArt from "@/components/ItemArt";
+import PairAvatars from "@/components/pair/PairAvatars";
 import Sheet from "@/components/Sheet";
 import TitleTag from "@/components/TitleTag";
 import TopBar from "@/components/TopBar";
 import UserAvatar from "@/components/UserAvatar";
 import { buzz } from "@/lib/haptics";
+import { isPairFrame, pairFrameBase, pairFrameHalf } from "@/lib/pair-content";
 import { effectPercent, timeLeft, type ItemType, type Rarity } from "@/lib/shop-catalog";
-import { ApiError, fetchJson, useShop, useUser } from "@/lib/swr";
+import { ApiError, fetchJson, usePair, useShop, useUser } from "@/lib/swr";
 
 interface ShopItem {
   id: string;
@@ -81,6 +84,7 @@ export default function ShopPage() {
   const { items, purchased, effects, isLoading, isError, mutate } = useShop() as {
     items: ShopItem[]; purchased: Purchase[]; effects: Effect[]; isLoading: boolean; isError: unknown; mutate: () => Promise<unknown>;
   };
+  const { pair } = usePair();
   const [tab, setTab] = useState<Tab>("frames");
   const [picked, setPicked] = useState<ShopItem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -89,13 +93,25 @@ export default function ShopPage() {
 
   const coins = user?.coins ?? 0;
   const mine = (item: ShopItem) => purchased.filter((p) => p.shopItemId === item.id && !p.used);
-  const worn = (item: ShopItem) => (item.itemType === "TITLE" ? user?.equippedTitle : user?.equippedFrameValue) === item.value;
+  const worn = (item: ShopItem) => (item.itemType === "TITLE" ? user?.equippedTitle : pairFrameBase(user?.equippedFrameValue ?? "")) === item.value;
   const byPrice = [...items].sort((a, b) => a.price - b.price);
   const bag = byPrice.filter((i) => mine(i).length > 0);
 
   const frame = picked?.itemType === "AVATAR_FRAME" ? picked.value : user?.equippedFrameValue;
   const title = picked?.itemType === "TITLE" ? picked.value : user?.equippedTitle;
   const me = { displayName: user?.displayName ?? "?", avatarUrl: user?.avatarUrl ?? null };
+
+  // A frame for two is always shown on two: with the partner, or with an empty place next to me
+  const other = pair?.partner ?? { displayName: "♥", avatarUrl: null };
+  const duo = (value: string, size: number) => (
+    <PairAvatars
+      left={pair?.side === "partner" ? other : me}
+      right={pair?.side === "partner" ? me : other}
+      size={size}
+      frames={[pairFrameHalf(value, "asker"), pairFrameHalf(value, "partner")]}
+    />
+  );
+  const needsPair = (item: ShopItem) => isPairFrame(item.value) && !pair;
 
   /** Send one request, show its error, and read the shop and the coins again. True when it worked. */
   async function send(url: string, body: unknown, done: string): Promise<boolean> {
@@ -165,7 +181,7 @@ export default function ShopPage() {
           ) : (
             <>
               {item.itemType === "AVATAR_FRAME" ? (
-                <span className="flex h-[72px] items-center"><UserAvatar user={me} size={54} linkToProfile={false} frameValue={item.value} /></span>
+                <span className="flex h-[72px] items-center">{isPairFrame(item.value) ? duo(item.value, 40) : <UserAvatar user={me} size={54} linkToProfile={false} frameValue={item.value} />}</span>
               ) : (
                 <ItemArt item={item} size={62} />
               )}
@@ -224,7 +240,7 @@ export default function ShopPage() {
           })}
         </ul>
         <motion.div key={frame ?? "none"} initial={{ scale: 0.82, rotate: -6 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 380, damping: 15 }}>
-          <UserAvatar user={me} size={116} linkToProfile={false} frameValue={frame} />
+          {isPairFrame(picked?.value) ? duo(picked!.value, 104) : <UserAvatar user={me} size={116} linkToProfile={false} frameValue={frame} />}
         </motion.div>
         <div className="mt-3 font-display text-xl font-extrabold leading-tight [text-shadow:0_2px_10px_rgba(0,0,0,.6)]">{me.displayName}</div>
         <div className="mt-1.5 h-8">
@@ -285,7 +301,14 @@ export default function ShopPage() {
             <button onClick={() => mutate()} className="btn-game mt-4">Дахин оролдох</button>
           </div>
         ) : tab === "frames" ? (
-          grid(byPrice.filter((i) => i.itemType === "AVATAR_FRAME"))
+          <div className="space-y-8">
+            {grid(byPrice.filter((i) => i.itemType === "AVATAR_FRAME" && !isPairFrame(i.value)))}
+            <section>
+              <h2 className="font-display text-xl font-bold leading-tight">Хоёр хүнд</h2>
+              <p className="mb-3 mt-0.5 text-sm text-muted-foreground">Нэг нь авахад хоёуланд нь орно</p>
+              {grid(byPrice.filter((i) => i.itemType === "AVATAR_FRAME" && isPairFrame(i.value)))}
+            </section>
+          </div>
         ) : tab === "titles" ? (
           <ul className="space-y-2.5">{byPrice.filter((i) => i.itemType === "TITLE").map(card)}</ul>
         ) : tab === "power" ? (
@@ -325,7 +348,7 @@ export default function ShopPage() {
             <div className="mx-auto max-w-xl">
               <div className="flex items-center gap-3.5">
                 <motion.span key={picked.id} initial={{ scale: 0.6, rotate: -12 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 420, damping: 14 }} className="flex h-16 w-16 flex-shrink-0 items-center justify-center">
-                  {picked.itemType === "AVATAR_FRAME" ? <UserAvatar user={me} size={48} linkToProfile={false} frameValue={picked.value} /> : <ItemArt item={picked} size={58} />}
+                  {isPairFrame(picked.value) ? duo(picked.value, 32) : picked.itemType === "AVATAR_FRAME" ? <UserAvatar user={me} size={48} linkToProfile={false} frameValue={picked.value} /> : <ItemArt item={picked} size={58} />}
                 </motion.span>
                 <div className="min-w-0 flex-1">
                   <div className="font-bold leading-tight">
@@ -339,7 +362,8 @@ export default function ShopPage() {
               </div>
 
               <div className="mt-3 flex gap-2.5">
-                {mine(picked).length > 0 &&
+                {needsPair(picked) && <Link href="/pair" className="btn-game btn-pink flex-1 text-center">Эхлээд хостой болоорой</Link>}
+                {!needsPair(picked) && mine(picked).length > 0 &&
                   (isCosmetic(picked) ? (
                     <button onClick={() => wear(picked, !worn(picked))} disabled={busy} className={`flex-1 ${worn(picked) ? "btn-game-outline" : "btn-game"}`}>{worn(picked) ? "Тайлах" : "Зүүх"}</button>
                   ) : picked.itemType === "XP_BOOST" ? (
@@ -349,7 +373,7 @@ export default function ShopPage() {
                   ) : (
                     <button onClick={choosePerson} disabled={busy} className="btn-game flex-1">Хэнд?</button>
                   ))}
-                {!(isCosmetic(picked) && mine(picked).length > 0) && (
+                {!needsPair(picked) && !(isCosmetic(picked) && mine(picked).length > 0) && (
                   <button onClick={() => buy(picked)} disabled={coins < picked.price || busy} className="btn-game btn-gold inline-flex flex-1 items-center justify-center gap-2">
                     <Coins size={18} aria-hidden="true" />
                     {coins < picked.price ? `${(picked.price - coins).toLocaleString("en-US")} дутуу` : `${mine(picked).length > 0 ? "Дахиад" : "Авах"} ${picked.price.toLocaleString("en-US")}`}

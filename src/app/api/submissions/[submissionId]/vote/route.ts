@@ -5,6 +5,7 @@ import { isLobbyMember } from "@/lib/access";
 import { checkAchievements } from "@/lib/achievements";
 import { keepAlive } from "@/lib/keep-alive";
 import { createNotification } from "@/lib/notifications";
+import { isInPair } from "@/lib/pair";
 import {
   announceVerdict,
   applyVerdict,
@@ -37,16 +38,16 @@ export async function POST(
 
   const target = await prisma.questSubmission.findUnique({
     where: { id: submissionId },
-    select: { userId: true, questId: true, quest: { select: { lobbyId: true } } },
+    select: { userId: true, questId: true, quest: { select: { lobbyId: true, pairId: true } } },
   });
   if (!target) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
 
-  const { lobbyId } = target.quest;
-  if (!lobbyId) {
+  const { lobbyId, pairId } = target.quest;
+  if (!lobbyId && !pairId) {
     return NextResponse.json({ error: "Нийтийн quest-д санал хураалт байхгүй" }, { status: 400 });
   }
-  if (!(await isLobbyMember(user.id, lobbyId))) {
-    return NextResponse.json({ error: "Чи энэ багт байхгүй байна" }, { status: 403 });
+  if (pairId ? !(await isInPair(user.id, pairId)) : !(await isLobbyMember(user.id, lobbyId!))) {
+    return NextResponse.json({ error: pairId ? "Энэ болзоо чинийх биш" : "Чи энэ багт байхгүй байна" }, { status: 403 });
   }
   if (target.userId === user.id) {
     return NextResponse.json({ error: "Өөрийнхөө илгээлтэд санал өгөх боломжгүй" }, { status: 400 });
@@ -97,9 +98,10 @@ export async function POST(
         select: { approveCount: true, rejectCount: true },
       });
 
-      const eligibleVoters = await tx.lobbyMember.count({
+      // On a date there is one other person
+      const eligibleVoters = lobbyId ? await tx.lobbyMember.count({
         where: { lobbyId, userId: { not: sub.userId } },
-      });
+      }) : 1;
       const outcome = await applyVerdict(tx, sub, statusFromVotes(counts, eligibleVoters));
       return { outcome, changed: !!existingVote };
     });

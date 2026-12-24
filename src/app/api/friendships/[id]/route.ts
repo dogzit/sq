@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { checkAchievements } from "@/lib/achievements";
 import { keepAlive } from "@/lib/keep-alive";
 import { createNotification } from "@/lib/notifications";
+import { endPairBetween } from "@/lib/pair";
 
 // PATCH — accept/decline a pending request
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -56,6 +57,9 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     return NextResponse.json({ error: "Эрх алга" }, { status: 403 });
   }
 
-  await prisma.friendship.delete({ where: { id } });
+  await prisma.$transaction(async (tx) => {
+    await endPairBetween(tx, friendship.requesterId, friendship.addresseeId);
+    await tx.friendship.delete({ where: { id } });
+  });
   return NextResponse.json({ ok: true });
 }

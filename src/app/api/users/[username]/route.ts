@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { isBlockedBy } from "@/lib/blocks";
 import { VISIBLE } from "@/lib/legal";
 import { ageFromBirthDate } from "@/lib/mongolia-time";
+import { shownPartner } from "@/lib/pair";
 import { isCamping } from "@/lib/safe-mode";
 import { liveStreak } from "@/lib/streak";
 
@@ -85,8 +86,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
 
   // Last 6 approved submissions for showcase
   const recentSubmissions = !close ? [] : await prisma.questSubmission.findMany({
-    // Photos of personal quests are shown to their owner only
-    where: { userId: user.id, vetoStatus: "APPROVED", ...(me.id !== user.id && { quest: { forUserId: null } }) },
+    // Photos of personal quests and dates are shown to their owner only
+    where: { userId: user.id, vetoStatus: "APPROVED", ...(me.id !== user.id && { quest: { forUserId: null, pairId: null } }) },
     orderBy: { createdAt: "desc" },
     take: 6,
     select: {
@@ -109,6 +110,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
 
   return NextResponse.json({
     user,
+    partner: close ? await shownPartner(user.id) : null,
     isSelf: me.id === user.id,
     limited: !close,
     blocked,

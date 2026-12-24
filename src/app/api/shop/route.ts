@@ -3,6 +3,9 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { checkAchievements } from "@/lib/achievements";
 import { keepAlive } from "@/lib/keep-alive";
+import { createNotification } from "@/lib/notifications";
+import { activePair, otherOf } from "@/lib/pair";
+import { isPairFrame } from "@/lib/pair-content";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -46,12 +49,17 @@ export async function POST(request: Request) {
   const item = await prisma.shopItem.findUnique({ where: { id: shopItemId } });
   if (!item) return NextResponse.json({ error: "Бараа олдсонгүй" }, { status: 404 });
 
+  // A frame for two is one frame in two halves: whoever pays, both get it
+  const pair = isPairFrame(item.value) ? await activePair(user.id) : null;
+  if (isPairFrame(item.value) && !pair) return NextResponse.json({ error: "Энэ хүрээ хос хүмүүст зориулагдсан" }, { status: 409 });
+  const partnerId = pair && otherOf(pair, user.id);
+
   // Atomic purchase: conditional deduct (prevents stale-read double-spend),
   // duplicate cosmetic block, then create the purchase row.
   try {
     const purchase = await prisma.$transaction(async (tx) => {
-      // One purchase at a time per user, or two taps could both pass the ownership check.
-      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${user.id} FOR UPDATE`;
+      // One purchase at a time per user, or two taps could both pass the ownership check. A frame for two locks both.
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" IN (${user.id}, ${partnerId ?? user.id}) ORDER BY "id" FOR UPDATE`;
       // Cosmetics (TITLE, AVATAR_FRAME) are owned forever — block duplicate purchases.
       if (item.itemType === "TITLE" || item.itemType === "AVATAR_FRAME") {
         const existing = await tx.userShopItem.findFirst({
@@ -65,11 +73,17 @@ export async function POST(request: Request) {
         data: { coins: { decrement: item.price } },
       });
       if (charge.count === 0) throw new Error("INSUFFICIENT_COINS");
+      if (partnerId && !(await tx.userShopItem.count({ where: { userId: partnerId, shopItemId: item.id } }))) {
+        await tx.userShopItem.create({ data: { userId: partnerId, shopItemId: item.id } });
+      }
       return tx.userShopItem.create({
         data: { userId: user.id, shopItemId: item.id },
         include: { item: true },
       });
     });
+    if (partnerId) {
+      createNotification({ userId: partnerId, type: "pair_gift", title: `${item.iconEmoji} Чамд бэлэг ирлээ`, body: `${user.displayName} та хоёрт «${item.name}» хүрээ авчээ. Дэлгүүрийн цүнхнээсээ зүүгээрэй`, fromUserId: user.id }).catch(() => {});
+    }
     keepAlive(checkAchievements(user.id, { coinsSpent: item.price }));
     return NextResponse.json({ purchase }, { status: 201 });
   } catch (e: any) {

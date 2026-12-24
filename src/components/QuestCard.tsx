@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Clock, Globe, Hourglass, Sparkles, Timer, Users, X, Zap } from "lucide-react";
+import { Check, Clock, Globe, Heart, Hourglass, Sparkles, Timer, Users, X, Zap } from "lucide-react";
 import PillarIcon from "@/components/PillarIcon";
 import { DIFFICULTY_BOLTS, DIFFICULTY_MN, PILLAR_INFO, pillarOf } from "@/lib/pillars";
 
@@ -97,8 +97,8 @@ export default function QuestCard({ quest }: { quest: any }) {
                 <Clock size={13} aria-hidden="true" /> {formatTimeLeft(quest.expiresAt)}
               </span>
               {quest.lobby !== undefined && <span className="inline-flex min-w-0 items-center gap-1">
-                {quest.forUserId ? <Sparkles size={13} aria-hidden="true" /> : quest.lobby?.name ? <Users size={13} aria-hidden="true" /> : <Globe size={13} aria-hidden="true" />}
-                <span className="max-w-32 truncate">{quest.forUserId ? "Зөвхөн чамд" : quest.lobby?.name ?? "Нийтийн"}</span>
+                {quest.pairId ? <Heart size={13} fill="currentColor" aria-hidden="true" /> : quest.forUserId ? <Sparkles size={13} aria-hidden="true" /> : quest.lobby?.name ? <Users size={13} aria-hidden="true" /> : <Globe size={13} aria-hidden="true" />}
+                <span className="max-w-32 truncate">{quest.pairId ? "Та хоёрын болзоо" : quest.forUserId ? "Зөвхөн чамд" : quest.lobby?.name ?? "Нийтийн"}</span>
               </span>}
             </div>
             {(status || votesToCast > 0 || quest.questType === "EMERGENCY") && (

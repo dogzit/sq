@@ -17,6 +17,7 @@ export function notificationHref(
     case "game_declined":
     case "game_ended":
       return matchId ? `/games/${matchId}` : "/games";
+    case "pair_date":
     case "vote_needed":
     case "vote_approve":
     case "vote_reject":
@@ -37,8 +38,16 @@ export function notificationHref(
     case "friend_request":
     case "friend_accepted":
       return username ? `/users/${username}` : "/profile";
+    case "pair_ask":
+    case "pair_accepted":
+    case "pair_match":
+    case "pair_note":
+    case "pair_spot":
+    case "pair_day":
+      return "/pair";
     case "buff_received":
     case "debuff_received":
+    case "pair_gift":
       return "/shop";
     case "achievement_unlocked":
       return "/achievements";

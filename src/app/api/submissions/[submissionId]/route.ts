@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isOurCloudinaryUrl } from "@/lib/media-url";
-import { VOTE_WINDOW_MS, lockSubmission } from "@/lib/submissions";
+import { PAIR_VOTE_WINDOW_MS, VOTE_WINDOW_MS, lockSubmission } from "@/lib/submissions";
 
 const MAX_EXTRA = 9;
 
@@ -100,7 +100,7 @@ export async function PATCH(
               ...data,
               approveCount: 0,
               rejectCount: 0,
-              vetoDeadline: new Date(Date.now() + VOTE_WINDOW_MS),
+              vetoDeadline: new Date(Date.now() + (locked.quest.pairId ? PAIR_VOTE_WINDOW_MS : VOTE_WINDOW_MS)),
               revision: { increment: 1 },
             }
           : data,

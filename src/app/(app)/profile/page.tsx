@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Camera, ChevronRight, CircleHelp, History, Images, LogOut, Medal, PencilLine, Play, Sparkles, Tent, Trophy, Users } from "lucide-react";
+import { Camera, ChevronRight, CircleHelp, Heart, History, Images, LogOut, Medal, PencilLine, Play, Sparkles, Tent, Trophy, Users } from "lucide-react";
 import MediaThumb from "@/components/MediaThumb";
 import TopBar from "@/components/TopBar";
 import Sheet from "@/components/Sheet";
@@ -29,6 +29,7 @@ type SuggestedUser = Person & { friendship: FriendshipState };
 
 const LINKS = [
   { href: "/plus", label: "Plus ба багийн пасс", icon: Sparkles },
+  { href: "/pair", label: "Хос", icon: Heart },
   { href: "/achievements", label: "Медаль", icon: Medal },
   { href: "/leaderboard", label: "Чансаа", icon: Trophy },
   { href: "/feed", label: "Найзуудын долоо хоног", icon: Users },

@@ -40,8 +40,8 @@ export async function GET(request: Request) {
       where: {
         userId: { in: friendIds },
         vetoStatus: "APPROVED",
-        // A personal quest can come from a low mood, so its photo stays with its owner
-        quest: { forUserId: null },
+        // A personal quest can come from a low mood, so its photo stays with its owner. A date belongs to two.
+        quest: { forUserId: null, pairId: null },
         createdAt: range,
       },
       orderBy: { createdAt: "desc" },

@@ -87,6 +87,8 @@ model User {
   blockedBy              Block[]             @relation("Blocked")
   seasonResults          SeasonResult[]
   pastQuests             PastQuest[]
+  pairsAsked             Pair[]              @relation("PairAsker")
+  pairsAnswered          Pair[]              @relation("PairPartner")
 
   @@index([xp(sort: Desc)])
   @@index([coins(sort: Desc)])
@@ -210,6 +212,67 @@ enum ReportStatus {
 
 /// Neither side can find, invite or challenge the other or see their place on the map.
 /// The blocker also stops seeing the messages, comments and photos of the blocked.
+/// Two friends who play as a couple. Nobody else sees it unless both of them say so.
+model Pair {
+  id            String      @id @default(cuid())
+  askerId       String
+  partnerId     String
+  createdAt     DateTime    @default(now())
+  /// Null while the question waits for an answer
+  startedAt     DateTime?
+  /// Set when one of them ends it, or when the answer was no
+  endedAt       DateTime?
+  /// The day they met. Null = count from the day they became a pair.
+  metOn         DateTime?   @db.Date
+  petKind       String      @default("fox")
+  petName       String?
+  askerShows    Boolean     @default(false)
+  partnerShows  Boolean     @default(false)
+  /// Rough place, "47.92,106.92", about one kilometre wide. Only for the distance between the two, and only for two hours.
+  askerSpot     String?
+  askerSpotAt   DateTime?
+  partnerSpot   String?
+  partnerSpotAt DateTime?
+  asker         User        @relation("PairAsker", fields: [askerId], references: [id], onDelete: Cascade)
+  partner       User        @relation("PairPartner", fields: [partnerId], references: [id], onDelete: Cascade)
+  days          PairDay[]
+  swipes        PairSwipe[]
+
+  @@index([askerId, endedAt])
+  @@index([partnerId, endedAt])
+}
+
+/// What the two did for each other on one Mongolian day
+model PairDay {
+  pairId         String
+  day            DateTime @db.Date
+  question       String
+  askerAnswer    String?
+  partnerAnswer  String?
+  askerNote      String?
+  partnerNote    String?
+  askerSticker   String?
+  partnerSticker String?
+  /// The pet grows on a day when both are true
+  askerFed       Boolean  @default(false)
+  partnerFed     Boolean  @default(false)
+  pair           Pair     @relation(fields: [pairId], references: [id], onDelete: Cascade)
+
+  @@id([pairId, day])
+}
+
+/// A date idea one of the two liked or passed on
+model PairSwipe {
+  pairId    String
+  userId    String
+  ideaId    String
+  liked     Boolean
+  createdAt DateTime @default(now())
+  pair      Pair     @relation(fields: [pairId], references: [id], onDelete: Cascade)
+
+  @@id([pairId, userId, ideaId])
+}
+
 model Block {
   blockerId String
   blockedId String
@@ -336,11 +399,17 @@ model Quest {
   /// Set on a personal quest: only this user sees it.
   forUserId     String?
   forUser       User?             @relation("PersonalQuests", fields: [forUserId], references: [id], onDelete: Cascade)
+  /// Set on a date of two people: only they see it. No relation on purpose: when the pair is gone,
+  /// its dates have to stay private, not turn into public quests or take the photos with them.
+  pairId        String?
+  /// Which idea of `src/lib/pair-content.ts` the date came from
+  ideaId        String?
   lobby         Lobby?            @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
   submissions   QuestSubmission[]
   template      QuestTemplate?
 
   @@index([forUserId, expiresAt])
+  @@index([pairId, createdAt])
   @@index([lobbyId, status])
   @@index([questType, status, expiresAt])
 }
@@ -874,6 +943,8 @@ model PastQuest {
   title          String
   pillar         QuestPillar?
   minutes        Int
+  /// The pair it was a date of, if it was one
+  pairId         String?
   /// Null for a public or a personal quest
   teamName       String?
   caption        String?

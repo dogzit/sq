@@ -1,5 +1,6 @@
 import useSWR, { type SWRConfiguration } from "swr";
 import type { BossState } from "@/lib/boss";
+import type { PairState, SingleState } from "@/lib/pair";
 import type { DayWeather } from "@/lib/weather";
 
 /** BossState after JSON: dates are strings. */
@@ -52,6 +53,17 @@ export function useQuests(lobbyId?: string) {
     isError: error,
     mutate,
   };
+}
+
+/** What JSON makes of a type: dates become strings. */
+type Json<T> = T extends Date ? string : T extends (infer U)[] ? Json<U>[] : T extends object ? { [K in keyof T]: Json<T[K]> } : T;
+export type PairView = Json<PairState>;
+export type SingleView = Json<SingleState>;
+
+/** The pair of this user, or what they need to become one. */
+export function usePair() {
+  const { data, error, isLoading, mutate } = useSWR<{ pair: PairView | null; single: SingleView | null }>("/api/pair", fetcher, defaultConfig);
+  return { pair: data?.pair ?? null, single: data?.single ?? null, isLoading, isError: error, mutate };
 }
 
 /** People this user has blocked. */

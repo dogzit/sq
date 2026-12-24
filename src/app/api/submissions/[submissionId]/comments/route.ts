@@ -19,7 +19,7 @@ export async function GET(
 
   const submission = await prisma.questSubmission.findUnique({
     where: { id: submissionId },
-    select: { quest: { select: { lobbyId: true, forUserId: true } } },
+    select: { quest: { select: { lobbyId: true, forUserId: true, pairId: true } } },
   });
   if (!submission || !(await canAccessQuest(user, submission.quest))) {
     return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
@@ -55,7 +55,7 @@ export async function POST(
 
   const submission = await prisma.questSubmission.findUnique({
     where: { id: submissionId },
-    select: { id: true, userId: true, quest: { select: { id: true, title: true, lobbyId: true, forUserId: true } } },
+    select: { id: true, userId: true, quest: { select: { id: true, title: true, lobbyId: true, forUserId: true, pairId: true } } },
   });
   if (!submission || !(await canAccessQuest(user, submission.quest))) {
     return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });

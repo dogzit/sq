@@ -3,10 +3,12 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { blockedByMe } from "@/lib/blocks";
 import { canAccessQuest, isLobbyMember } from "@/lib/access";
+import { activePair, otherOf, sideOf, touchToday } from "@/lib/pair";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { isOurCloudinaryUrl } from "@/lib/media-url";
-import { notifyLobbyMembers } from "@/lib/notifications";
+import { createNotification, notifyLobbyMembers } from "@/lib/notifications";
 import {
+  PAIR_VOTE_WINDOW_MS,
   VOTE_WINDOW_MS,
   announceVerdict,
   applyVerdict,
@@ -53,6 +55,8 @@ export async function POST(req: NextRequest) {
   if (quest.lobbyId && !(await isLobbyMember(user.id, quest.lobbyId))) {
     return NextResponse.json({ error: "Чи энэ багт байхгүй байна" }, { status: 403 });
   }
+  const pair = quest.pairId ? await activePair(user.id) : null;
+  if (quest.pairId && pair?.id !== quest.pairId) return NextResponse.json({ error: "Quest олдсонгүй эсвэл идэвхгүй" }, { status: 404 });
   if (quest.expiresAt <= new Date()) {
     return NextResponse.json({ error: "Quest-ийн хугацаа дууссан" }, { status: 410 });
   }
@@ -92,6 +96,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ submission, pending: true }, { status: 201 });
     }
 
+    if (pair) {
+      const submission = await prisma.questSubmission.create({
+        data: { ...data, vetoStatus: "PENDING", vetoDeadline: new Date(Date.now() + PAIR_VOTE_WINDOW_MS) },
+      });
+      await touchToday(pair, sideOf(pair, user.id));
+      createNotification({
+        userId: otherOf(pair, user.id),
+        type: "vote_needed",
+        title: "📸 Болзооны зураг ирлээ",
+        body: `${user.displayName} "${quest.title}" болзооны ${isVideo ? "бичлэгээ" : "зургаа"} илгээлээ. Баталж өгөөрэй`,
+        metadata: { questId, submissionId: submission.id },
+        fromUserId: user.id,
+      }).catch(() => {});
+      return NextResponse.json({ submission, pending: true }, { status: 201 });
+    }
+
     // Global quest: nobody votes, so the reward is paid with the submission itself.
     // The unique (userId, questId) row is written first, so a second request cannot be paid.
     const { submission, outcome } = await prisma.$transaction(async (tx) => {
@@ -120,7 +140,7 @@ export async function GET(request: Request) {
   const questId = searchParams.get("questId");
 
   if (questId) {
-    const quest = await prisma.quest.findUnique({ where: { id: questId }, select: { lobbyId: true, forUserId: true } });
+    const quest = await prisma.quest.findUnique({ where: { id: questId }, select: { lobbyId: true, forUserId: true, pairId: true } });
     if (!quest || !(await canAccessQuest(user, quest))) {
       return NextResponse.json({ error: "Quest олдсонгүй" }, { status: 404 });
     }

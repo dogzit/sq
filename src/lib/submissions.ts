@@ -6,6 +6,8 @@ import { createNotification } from "@/lib/notifications";
 import { keepAlive } from "@/lib/keep-alive";
 
 export const VOTE_WINDOW_MS = 3 * 60 * 60 * 1000;
+/** A date has one voter, who may be at school or asleep. */
+export const PAIR_VOTE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 type Status = "PENDING" | "APPROVED" | "REJECTED";
 type Outcome = {
@@ -151,11 +153,11 @@ export function expiredVotePercentage(approveCount: number, rejectCount: number)
 
 /** Settle submissions whose vote window has closed. Safe to run at the same time as votes. */
 export async function resolveExpiredSubmissions(
-  { lobbyIds, ...scope }: { questId?: string; userId?: string; lobbyIds?: string[] } = {},
+  { lobbyIds, pairId, ...scope }: { questId?: string; userId?: string; lobbyIds?: string[]; pairId?: string } = {},
   limit = 25,
 ): Promise<number> {
   const due = await prisma.questSubmission.findMany({
-    where: { ...scope, ...(lobbyIds && { quest: { lobbyId: { in: lobbyIds } } }), vetoStatus: "PENDING", vetoDeadline: { lt: new Date() } },
+    where: { ...scope, ...(lobbyIds && { quest: { lobbyId: { in: lobbyIds } } }), ...(pairId && { quest: { pairId } }), vetoStatus: "PENDING", vetoDeadline: { lt: new Date() } },
     select: { id: true },
     orderBy: { vetoDeadline: "asc" },
     take: limit,

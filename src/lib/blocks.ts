@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { endPairBetween } from "@/lib/pair";
 
 /** True when `userId` has blocked `otherId`. */
 export async function isBlockedBy(userId: string, otherId: string): Promise<boolean> {
@@ -27,17 +28,18 @@ export async function blockedEitherWay(userId: string): Promise<string[]> {
   return [...new Set(rows.map((r) => (r.blockerId === userId ? r.blockedId : r.blockerId)))];
 }
 
-/** Block someone and end what connects the two: the friendship, open invitations and open challenges. */
+/** Block someone and end what connects the two: being a pair, the friendship, open invitations and open challenges. */
 export async function blockUser(blockerId: string, blockedId: string): Promise<void> {
   const pair = (a: string, b: string) => ({ OR: [{ [a]: blockerId, [b]: blockedId }, { [a]: blockedId, [b]: blockerId }] });
-  await prisma.$transaction([
-    prisma.block.upsert({
+  await prisma.$transaction(async (tx) => {
+    await tx.block.upsert({
       where: { blockerId_blockedId: { blockerId, blockedId } },
       update: {},
       create: { blockerId, blockedId },
-    }),
-    prisma.friendship.deleteMany({ where: pair("requesterId", "addresseeId") }),
-    prisma.lobbyInvite.deleteMany({ where: { status: "PENDING", ...pair("senderId", "receiverId") } }),
-    prisma.gameMatch.updateMany({ where: { status: "PENDING", ...pair("hostId", "guestId") }, data: { status: "CANCELLED", endedAt: new Date() } }),
-  ]);
+    });
+    await endPairBetween(tx, blockerId, blockedId);
+    await tx.friendship.deleteMany({ where: pair("requesterId", "addresseeId") });
+    await tx.lobbyInvite.deleteMany({ where: { status: "PENDING", ...pair("senderId", "receiverId") } });
+    await tx.gameMatch.updateMany({ where: { status: "PENDING", ...pair("hostId", "guestId") }, data: { status: "CANCELLED", endedAt: new Date() } });
+  });
 }

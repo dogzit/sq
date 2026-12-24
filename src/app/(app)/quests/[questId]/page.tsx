@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import TopBar from "@/components/TopBar";
 import { motion } from "framer-motion";
-import { Camera, Check, Clock, Coins, Dices, Hourglass, ImagePlus, Pencil, Send, Sparkles, Timer, Trash2, Users, Globe, X, Zap } from "lucide-react";
+import { Camera, Check, Clock, Coins, Dices, Heart, Hourglass, ImagePlus, Pencil, Send, Sparkles, Timer, Trash2, Users, Globe, X, Zap } from "lucide-react";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
 import DiceSheet from "@/components/DiceSheet";
 import PillarIcon from "@/components/PillarIcon";
@@ -34,6 +34,7 @@ interface Quest {
   expiresAt: string;
   lobbyId: string | null;
   forUserId: string | null;
+  pairId: string | null;
   coinReward: number;
   bonusClass: "TANK" | "MAGE" | "CLOWN" | null;
   pillar: string | null;
@@ -287,7 +288,7 @@ export default function QuestDetailPage() {
       clearPreview();
       setCaption("");
       if (data.pending) {
-        toast.success("Илгээлээ! Одоо найзууд чинь батална.");
+        toast.success(quest?.pairId ? "Илгээлээ! Одоо хос чинь батална." : "Илгээлээ! Одоо найзууд чинь батална.");
       } else {
         toast.success(quest?.forUserId ? "Хийчихлээ! Энэ мөч чинийх" : `Quest биелэгдлээ! +${data.submission.xpAwarded} XP`);
       }
@@ -557,8 +558,8 @@ export default function QuestDetailPage() {
             </div>
             <p className="relative mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-semibold">
               <span className="inline-flex items-center gap-1">
-                {quest.forUserId ? <Sparkles size={15} aria-hidden="true" /> : quest.lobbyId ? <Users size={15} aria-hidden="true" /> : <Globe size={15} aria-hidden="true" />}
-                {quest.forUserId ? "Зөвхөн чамд. XP байхгүй, дурсамж үлдэнэ" : quest.lobbyId ? "Багийн quest" : "Нийтийн quest"}
+                {quest.pairId ? <Heart size={15} fill="currentColor" aria-hidden="true" /> : quest.forUserId ? <Sparkles size={15} aria-hidden="true" /> : quest.lobbyId ? <Users size={15} aria-hidden="true" /> : <Globe size={15} aria-hidden="true" />}
+                {quest.pairId ? "Та хоёрын болзоо. Зургийг өөр хэн ч харахгүй" : quest.forUserId ? "Зөвхөн чамд. XP байхгүй, дурсамж үлдэнэ" : quest.lobbyId ? "Багийн quest" : "Нийтийн quest"}
               </span>
               {quest.bonusClass && <span>{CLASS_INFO[quest.bonusClass].emoji} {CLASS_INFO[quest.bonusClass].mn} бол XP +25%</span>}
             </p>
@@ -638,7 +639,7 @@ export default function QuestDetailPage() {
                       disabled={uploading}
                       className="btn-game flex-1 text-sm disabled:opacity-40"
                     >
-                      {uploading ? "Илгээж байна..." : "Найзууддаа илгээх"}
+                      {uploading ? "Илгээж байна..." : quest.pairId ? "Хосдоо илгээх" : "Найзууддаа илгээх"}
                     </button>
                     <button
                       onClick={clearPreview}
@@ -682,7 +683,7 @@ export default function QuestDetailPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <h3 className="text-[15px] font-bold">
-                    {mySubmission.vetoStatus === "APPROVED" ? `Батлагдлаа! +${mySubmission.xpAwarded} XP` : mySubmission.vetoStatus === "REJECTED" ? "Найзууд чинь татгалзсан" : "Найзуудын санал хүлээж байна"}
+                    {mySubmission.vetoStatus === "APPROVED" ? `Батлагдлаа! +${mySubmission.xpAwarded} XP` : mySubmission.vetoStatus === "REJECTED" ? (quest.pairId ? "Хос чинь татгалзсан" : "Найзууд чинь татгалзсан") : quest.pairId ? "Хосынхоо хариуг хүлээж байна" : "Найзуудын санал хүлээж байна"}
                   </h3>
                   {mySubmission.vetoStatus === "PENDING" && (
                     <p className="text-[13px] text-muted-foreground tnum">
@@ -800,10 +801,10 @@ export default function QuestDetailPage() {
               {submissions.map((sub) => {
                 const isMine = sub.user.id === currentUserId;
                 const myVote = sub.votes.find((v) => v.voterId === currentUserId);
-                // Same rule as the server: lobby quests only, while the vote window is open
+                // Same rule as the server: lobby quests and dates only, while the vote window is open
                 const canVote =
                   !isMine &&
-                  !!quest.lobbyId &&
+                  !!(quest.lobbyId || quest.pairId) &&
                   !!sub.vetoDeadline &&
                   new Date(sub.vetoDeadline).getTime() > loadedAt;
                 const allUrls = [sub.mediaUrl, ...(sub.extraMediaUrls ?? [])];

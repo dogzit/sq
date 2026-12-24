@@ -45,6 +45,8 @@ export async function fillDailyQuests(lobbyId: string, { ai, more = 0, ctx }: { 
 }
 
 export const PUBLIC_PER_DAY = 3;
+/** A quest for everybody: of no team, no single person and no pair. */
+export const PUBLIC = { lobbyId: null, forUserId: null, pairId: null };
 
 /**
  * Three quests a day for everybody, so that somebody without a team has something to do as well.
@@ -53,7 +55,7 @@ export const PUBLIC_PER_DAY = 3;
 export async function fillPublicQuests(ctx?: DayContext): Promise<number> {
   const now = new Date();
   const recent = await prisma.quest.findMany({
-    where: { lobbyId: null, forUserId: null, createdAt: { gte: new Date(now.getTime() - RECENT_DAYS * 24 * 60 * 60 * 1000) } },
+    where: { ...PUBLIC, createdAt: { gte: new Date(now.getTime() - RECENT_DAYS * 24 * 60 * 60 * 1000) } },
     select: { title: true, createdAt: true, isAiGenerated: true },
   });
   const today = recent.filter((q) => q.isAiGenerated && q.createdAt >= mongoliaStartOfDay(now)).length;

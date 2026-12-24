@@ -31,7 +31,7 @@ export default function TopBar({ title, showBack, rightAction, overlay }: TopBar
           <button
             onClick={() => router.back()}
             aria-label="Буцах"
-            className="press -ml-3 flex h-11 w-11 flex-shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
+            className={`press -ml-3 flex h-11 w-11 flex-shrink-0 items-center justify-center ${overlay ? "" : "text-muted-foreground hover:text-foreground"}`}
           >
             <ArrowLeft size={22} aria-hidden="true" />
           </button>

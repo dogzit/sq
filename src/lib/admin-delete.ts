@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import type { Tx } from "@/lib/economy";
 import { refundBet } from "@/lib/games";
 import { removeMember } from "@/lib/lobbies";
+import { endPairOf } from "@/lib/pair";
 
 // Most relations cascade in the database. These helpers clear the few that do not.
 
@@ -49,6 +50,7 @@ export async function deleteUser(id: string, adminId: string): Promise<void> {
       if (flip.count > 0) await refundBet(tx, m.hostId, m.guestId, m.betAmount);
     }
 
+    await endPairOf(id, tx);
     await tx.lobby.updateMany({ where: { ownerId: id }, data: { ownerId: adminId } });
     await tx.lobbyInvite.deleteMany({ where: { OR: [{ senderId: id }, { receiverId: id }] } });
     await dropAlbumPhotos(tx, { userId: id });

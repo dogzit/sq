@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { PencilLine, Play, Tent } from "lucide-react";
 import MediaThumb from "@/components/MediaThumb";
 import TopBar from "@/components/TopBar";
+import PairAvatars, { type Person } from "@/components/pair/PairAvatars";
 import PlayerCard from "@/components/PlayerCard";
 import SafetyMenu from "@/components/SafetyMenu";
 import UserAvatar from "@/components/UserAvatar";
@@ -30,6 +32,8 @@ interface ProfileData {
     isProfileComplete: boolean;
     _count: { submissions: number; achievements: number };
   };
+  /** Only when both of them show it */
+  partner: (Person & { days: number }) | null;
   isSelf: boolean;
   /** Not a friend or a lobby mate, so the photos are hidden */
   limited: boolean;
@@ -217,6 +221,16 @@ export default function PublicProfilePage() {
               <button onClick={sendRequest} disabled={busy} className="btn-game flex-1">Найз болох</button>
             )}
           </div>
+        )}
+
+        {data.partner && (
+          <Link href={isSelf ? "/pair" : `/users/${data.partner.username}`} className="press flex items-center gap-4 rounded-2xl bg-secondary p-4">
+            <PairAvatars left={user} right={data.partner} size={52} />
+            <span className="min-w-0">
+              <span className="block truncate font-bold leading-snug">Хос: {data.partner.displayName}</span>
+              <span className="block text-sm text-muted-foreground tnum">{data.partner.days} хоног</span>
+            </span>
+          </Link>
         )}
 
         <section>

@@ -10,6 +10,7 @@ import { Check, ChevronRight, Coins, Dumbbell, Flame, Gift, Vote } from "lucide-
 import TopBar from "@/components/TopBar";
 import BossStage from "@/components/boss/BossStage";
 import CountUp from "@/components/CountUp";
+import PairCard from "@/components/pair/PairCard";
 import PulseCard from "@/components/PulseCard";
 import PushPermissionPrompt from "@/components/PushPermissionPrompt";
 import QuestCard, { questRank, sortQuestsByDoneLast } from "@/components/QuestCard";
@@ -210,6 +211,8 @@ export default function DashboardPage() {
 
       <div className="mx-auto max-w-2xl space-y-7 px-4 py-5">
         {user ? <PlayerBar user={user} /> : <div className="skeleton-shimmer h-[3.1rem] rounded-2xl" />}
+
+        <PairCard />
 
         {votes > 0 && (
           <Link
