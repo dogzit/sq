@@ -17,6 +17,7 @@ export const GRACE_DAYS = 14;
 /** Who runs the service. Empty until the owner sets them, and then nothing is shown. */
 export const OPERATOR_NAME = process.env.NEXT_PUBLIC_OPERATOR_NAME || "";
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "";
+export const CONTACT_PHONE = process.env.NEXT_PUBLIC_CONTACT_PHONE || "";
 
 export const RELATIONS = ["Ээж", "Аав", "Асран хамгаалагч"] as const;
 

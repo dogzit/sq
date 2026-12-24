@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, ShieldCheck, X } from "lucide-react";
-import { CONTACT_EMAIL, OPERATOR_NAME, RELATIONS } from "@/lib/legal";
+import { CONTACT_EMAIL, CONTACT_PHONE, OPERATOR_NAME, RELATIONS } from "@/lib/legal";
 import { ApiError, fetchJson } from "@/lib/swr";
 
 interface Consent {
@@ -91,7 +91,7 @@ export default function ParentAnswer() {
             </ul>
             <p className="mt-6 leading-relaxed">
               Дэлгэрэнгүй: <Link href="/privacy" target="_blank" className="font-semibold underline underline-offset-4">нууцлалын бодлого</Link>, <Link href="/terms" target="_blank" className="font-semibold underline underline-offset-4">үйлчилгээний нөхцөл</Link>.
-              {CONTACT_EMAIL && <> Асуулт: <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline underline-offset-4">{CONTACT_EMAIL}</a>.</>}
+              {CONTACT_EMAIL && <> Асуулт: <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline underline-offset-4">{CONTACT_EMAIL}</a>{CONTACT_PHONE && <>, <a href={`tel:${CONTACT_PHONE.replace(/[^+\d]/g, "")}`} className="font-semibold underline underline-offset-4 tnum">{CONTACT_PHONE}</a></>}.</>}
             </p>
 
             <form onSubmit={(e) => { e.preventDefault(); answer("grant"); }} className="mt-9 space-y-5 rounded-3xl bg-[#161422] p-5">

@@ -1,4 +1,4 @@
-import { ADULT_AGE, CONTACT_EMAIL, GRACE_DAYS, MIN_AGE, OPERATOR_NAME } from "@/lib/legal";
+import { ADULT_AGE, CONTACT_EMAIL, CONTACT_PHONE, GRACE_DAYS, MIN_AGE, OPERATOR_NAME } from "@/lib/legal";
 
 // Every line has to be true for the code as it is. When a feature starts to store something new or
 // sends data to another company, change the text here and raise LEGAL_VERSION in legal.ts.
@@ -11,13 +11,12 @@ export interface LegalSection {
   rows?: [string, string][];
 }
 
-const contact: LegalSection[] = OPERATOR_NAME || CONTACT_EMAIL
+const contact: LegalSection[] = OPERATOR_NAME || CONTACT_EMAIL || CONTACT_PHONE
   ? [{
       id: "contact",
       title: "Холбоо барих",
-      text: [
-        `${OPERATOR_NAME ? `SIDEQUEST-ийг ${OPERATOR_NAME} хариуцан ажиллуулдаг. ` : ""}${CONTACT_EMAIL ? `Асуулт, хүсэлт, гомдлоо ${CONTACT_EMAIL} хаягаар бичээрэй.` : ""}`.trim(),
-      ],
+      text: ["Асуулт, хүсэлт, гомдлоо доорх хаягаар явуулаарай. Мэдээллээ харах, засуулах, устгуулах хүсэлтийг ч эндээс хүлээж авна."],
+      rows: ([["Хариуцагч", OPERATOR_NAME], ["Имэйл", CONTACT_EMAIL], ["Утас", CONTACT_PHONE]] as [string, string][]).filter(([, value]) => value),
     }]
   : [];
 

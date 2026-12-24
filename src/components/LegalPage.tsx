@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { LEGAL_DATE } from "@/lib/legal";
+import { CONTACT_EMAIL, CONTACT_PHONE, LEGAL_DATE } from "@/lib/legal";
 import type { LegalSection } from "@/lib/legal-text";
 
 /** Terms and privacy policy: plain reading pages, open to everyone. */
@@ -36,7 +36,13 @@ export default function LegalPage({ title, lead, sections, other }: {
                 {s.rows.map(([name, about]) => (
                   <div key={name} className="border-b border-[#2A263C] py-3.5 last:border-0">
                     <dt className="font-bold leading-snug">{name}</dt>
-                    <dd className="mt-1 leading-relaxed text-[#C9C4DC]">{about}</dd>
+                    <dd className="mt-1 leading-relaxed text-[#C9C4DC]">
+                      {about === CONTACT_EMAIL && about ? (
+                        <a href={`mailto:${about}`} className="inline-flex min-h-11 items-center underline underline-offset-4">{about}</a>
+                      ) : about === CONTACT_PHONE && about ? (
+                        <a href={`tel:${about.replace(/[^+\d]/g, "")}`} className="inline-flex min-h-11 items-center underline underline-offset-4 tnum">{about}</a>
+                      ) : about}
+                    </dd>
                   </div>
                 ))}
               </dl>
