@@ -1,12 +1,9 @@
 import type { Metadata } from "next";
-import { unstable_cache } from "next/cache";
 import Landing from "@/components/landing/Landing";
-import { getImpact } from "@/lib/impact";
+import { cachedImpact } from "@/lib/impact-cache";
 import { COPY, readLang } from "@/lib/landing-copy";
 
 type Props = { searchParams: Promise<{ lang?: string | string[] }> };
-
-const cachedImpact = unstable_cache(() => getImpact(), ["impact-2"], { revalidate: 3600 });
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const t = COPY[readLang((await searchParams).lang)];

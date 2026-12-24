@@ -3,7 +3,7 @@ import { generateQuests, keepGood, rewardFor, withCare } from "@/lib/ai-quest";
 import { bossMaxHp } from "@/lib/boss";
 import { bossOfWeek, BOSSES } from "@/lib/bosses";
 import { CLASS_QUESTS } from "@/lib/class-quests";
-import { MIN_GROUP, weeksToShow } from "@/lib/impact";
+import { MIN_GROUP, weeksToShow, whoStayed } from "@/lib/impact";
 import { toCsv, weeklyRows } from "@/lib/impact-export";
 import { mongoliaWeekKey, weekBounds } from "@/lib/mongolia-time";
 import { quotaWindow } from "@/lib/personal-quest";
@@ -211,21 +211,23 @@ describe("impact export", () => {
     pillar: "KIND" as const,
     minutes: 30,
     team: "10Б" as string | null,
+    season: null,
     ...over,
   });
-  const pulse = (week: string, n: number) => ({ week, _avg: { connected: 3.26, outsideDays: 4 }, _count: { _all: n } });
+  const pulse = (week: string, n: number, screen = 0) => ({ week, _avg: { connected: 3.26, outsideDays: 4, screenHours: 5.04 }, _count: { _all: n, screenHours: screen } });
 
   it("counts per week, and hides survey averages of small groups", () => {
     const rows = weeklyRows(
       [sub("a", "2026-12-21T01:00:00Z"), sub("a", "2026-12-22T01:00:00Z", { team: null }), sub("b", "2026-12-15T01:00:00Z")],
-      [pulse("2026-12-21", MIN_GROUP), pulse("2026-12-14", MIN_GROUP - 1)],
+      [pulse("2026-12-21", MIN_GROUP, MIN_GROUP - 1), pulse("2026-12-14", MIN_GROUP - 1), pulse("2026-12-07", MIN_GROUP + 3, MIN_GROUP)],
     );
     expect(rows).toMatchObject([
+      { week: "2026-12-07", approved_quests: 0, screen_answers: 5, avg_screen_hours_a_day: 5 },
       { week: "2026-12-14", approved_quests: 1, survey_answers: 4, avg_felt_connected_1_to_5: "", avg_days_outside: "" },
-      { week: "2026-12-21", approved_quests: 2, active_people: 1, approved_by_a_friend: 1, estimated_hours: 1, kind: 2, avg_felt_connected_1_to_5: 3.3 },
+      { week: "2026-12-21", approved_quests: 2, active_people: 1, approved_by_a_friend: 1, estimated_hours: 1, kind: 2, avg_felt_connected_1_to_5: 3.3, screen_answers: 4, avg_screen_hours_a_day: "" },
     ]);
     const lines = toCsv(rows).trim().split("\n");
-    expect(lines).toHaveLength(3);
+    expect(lines).toHaveLength(4);
     expect(new Set(lines.map((l) => l.split(",").length)).size).toBe(1);
   });
 });
@@ -239,6 +241,33 @@ describe("deleting files", () => {
     for (const url of [`${base}/image/upload/v12/other/a.jpg`, "https://res.cloudinary.com/theirs/image/upload/sidequest/a.jpg", "not a url"]) {
       expect(mediaOf(url)).toBeNull();
     }
+  });
+});
+
+describe("people who kept going", () => {
+  const start = Date.parse("2026-06-06T04:00:00Z");
+  const quest = (userId: string, day: number, season: number | null = 1) => ({ userId, at: new Date(start + day * 24 * 3600 * 1000), season });
+  const after = (day: number) => new Date(start + day * 24 * 3600 * 1000);
+  const sorted = (...quests: ReturnType<typeof quest>[]) => quests.sort((a, b) => a.at.getTime() - b.at.getTime());
+
+  it("counts whoever did a quest again four weeks later, and only after eight weeks", () => {
+    const first = ["a", "b", "c", "d", "e", "f"].map((id) => quest(id, 0));
+    const done = sorted(...first, quest("a", 1), quest("a", 28), quest("b", 27), quest("c", 80), quest("d", 200, null));
+    expect(whoStayed(done, 1, after(55))).toEqual([{ season: 1, people: 0, stayed: null, ready: "2026-08-01" }]);
+    expect(whoStayed(done, 1, after(56))).toEqual([{ season: 1, people: 6, stayed: 3, ready: null }]);
+  });
+
+  it("puts everybody into the season of their very first quest, and says nothing about small groups", () => {
+    const old = ["a", "b", "c", "d", "e"].map((id) => quest(id, 0));
+    const fresh = ["v", "w", "x", "y"].map((id, i) => quest(id, 100 + i, null));
+    const done = sorted(...old, quest("a", 130, null), ...fresh);
+    expect(whoStayed(done, 2, after(400))).toEqual([
+      { season: 1, people: 5, stayed: 1, ready: null },
+      { season: 2, people: 4, stayed: null, ready: null },
+    ]);
+    // The fifth one makes the day of the first number known
+    expect(whoStayed(sorted(...done, quest("z", 110, null)), 2, after(120))[1]).toEqual({ season: 2, people: 0, stayed: null, ready: "2026-11-19" });
+    expect(whoStayed([], 1, after(0))).toEqual([{ season: 1, people: 0, stayed: null, ready: null }]);
   });
 });
 

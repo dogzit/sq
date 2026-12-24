@@ -13,7 +13,7 @@ export async function GET() {
 
   const [done, pulses] = await Promise.all([
     doneQuests(),
-    prisma.pulseCheck.groupBy({ by: ["week"], _avg: { connected: true, outsideDays: true }, _count: { _all: true } }),
+    prisma.pulseCheck.groupBy({ by: ["week"], _avg: { connected: true, outsideDays: true, screenHours: true }, _count: { _all: true, screenHours: true } }),
   ]);
 
   return new NextResponse(toCsv(weeklyRows(done, pulses)), {

@@ -1711,8 +1711,11 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect(await db.userShopItem.count({ where: { id: won } })).toBe(1); // nobody can win it again
       expect(await db.friendship.count({ where: { requesterId: a.id } })).toBe(1);
 
-      // The public numbers do not fall because the game started again
-      expect(await getImpact()).toEqual(before);
+      // The public numbers do not fall because the game started again. The season that ended got its last day, and a new one began.
+      const { staying, ...after } = await getImpact();
+      expect({ ...after, staying: null }).toEqual({ ...before, staying: null });
+      const ended = before.staying.at(-1)!;
+      expect(staying.slice(-2)).toEqual([{ ...ended, to: before.updatedAt }, { season: ended.season + 1, people: 0, stayed: null, ready: null, from: before.updatedAt, to: null }]);
       expect((await call(a, city)).data).toEqual(lights);
 
       const mine = (await call(a, history)).data;
@@ -2139,6 +2142,52 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect((await call(a, POST, { body: { connected: 6, outsideDays: 1 } })).status).toBe(400);
       for (const connected of [2, 5]) await call(a, POST, { body: { connected, outsideDays: 1 } });
       expect(await db.pulseCheck.findMany({ where: { userId: a.id } })).toMatchObject([{ connected: 5 }]);
+    });
+
+    it("compares the first answer of a person with a newer one, four weeks later at the earliest", async () => {
+      const { getImpact } = await import("@/lib/impact");
+      await db.pulseCheck.deleteMany();
+      type Answer = [week: string, connected: number, outsideDays: number, screenHours: number | null];
+      const person = async (...answers: Answer[]) => {
+        const { id: userId } = await makeUser();
+        await db.pulseCheck.createMany({ data: answers.map(([week, connected, outsideDays, screenHours]) => ({ userId, week, connected, outsideDays, screenHours })) });
+      };
+      for (let i = 0; i < 4; i++) await person(["2026-01-05", 2, 1, 8], ["2026-01-12", 5, 7, null], ["2026-02-02", 3, 4, 5]);
+      await person(["2026-01-05", 1, 7, 6], ["2026-01-26", 5, 0, 1]); // three weeks are too short
+      await person(["2026-01-05", 1, 1, null]);
+      const soon = { people: 4, first: null, last: null };
+      expect((await getImpact()).change).toEqual({ screen: soon, connected: soon, outside: soon });
+
+      // The fifth one never told the hours of the phone
+      await person(["2026-01-05", 3, 2, null], ["2026-03-02", 5, 6, null]);
+      expect((await getImpact()).change).toEqual({ screen: soon, connected: { people: 5, first: 2.2, last: 3.4 }, outside: { people: 5, first: 1.2, last: 4.4 } });
+      await db.pulseCheck.deleteMany();
+    });
+
+    it("asks for the hours of the phone every four weeks, after the two questions of the week", async () => {
+      const { GET, POST } = await import("@/app/api/pulse/route");
+      const { mongoliaWeekKey } = await import("@/lib/mongolia-time");
+      const a = await makeUser();
+      const ago = (weeks: number) => mongoliaWeekKey(fromNow(-weeks * 7 * 24 * HOUR));
+      const state = async () => {
+        const { answered, askScreen, lastScreen } = (await call(a, GET)).data;
+        return { answered, askScreen, lastScreen };
+      };
+      expect(await state()).toEqual({ answered: false, askScreen: true, lastScreen: null });
+      expect((await call(a, POST, { body: { screenHours: 5 } })).status).toBe(409);
+      expect((await call(a, POST, { body: { connected: 4, outsideDays: 2 } })).status).toBe(200);
+      for (const screenHours of [0, 9, 2.5]) expect((await call(a, POST, { body: { screenHours } })).status).toBe(400);
+      expect(await state()).toEqual({ answered: true, askScreen: true, lastScreen: null });
+      expect((await call(a, POST, { body: { screenHours: 5 } })).status).toBe(200);
+      expect(await state()).toEqual({ answered: true, askScreen: false, lastScreen: 5 });
+      // Answering the two questions again does not lose the hours
+      await call(a, POST, { body: { connected: 5, outsideDays: 3 } });
+      expect(await db.pulseCheck.findMany({ where: { userId: a.id } })).toMatchObject([{ connected: 5, outsideDays: 3, screenHours: 5 }]);
+
+      await db.pulseCheck.updateMany({ where: { userId: a.id }, data: { week: ago(3) } });
+      expect(await state()).toEqual({ answered: false, askScreen: false, lastScreen: 5 });
+      await db.pulseCheck.updateMany({ where: { userId: a.id }, data: { week: ago(4) } });
+      expect(await state()).toEqual({ answered: false, askScreen: true, lastScreen: 5 });
     });
 
     it("gives a lobby its daily quests once, even when the job runs twice", async () => {

@@ -2,7 +2,7 @@ import { mongoliaWeekKey } from "@/lib/mongolia-time";
 import { PILLARS, type Pillar } from "@/lib/pillars";
 import { MIN_GROUP, type DoneQuest } from "@/lib/impact";
 
-type Pulse = { week: string; _avg: { connected: number | null; outsideDays: number | null }; _count: { _all: number } };
+type Pulse = { week: string; _avg: { connected: number | null; outsideDays: number | null; screenHours: number | null }; _count: { _all: number; screenHours: number } };
 
 /** One row per week with activity. Survey averages stay empty until MIN_GROUP people answered. */
 export function weeklyRows(done: DoneQuest[], pulses: Pulse[]) {
@@ -34,6 +34,8 @@ export function weeklyRows(done: DoneQuest[], pulses: Pulse[]) {
       survey_answers: p?._count._all ?? 0,
       avg_felt_connected_1_to_5: enough ? round(p._avg.connected) : "",
       avg_days_outside: enough ? round(p._avg.outsideDays) : "",
+      screen_answers: p?._count.screenHours ?? 0,
+      avg_screen_hours_a_day: p && p._count.screenHours >= MIN_GROUP ? round(p._avg.screenHours) : "",
     };
   });
 }
@@ -41,7 +43,7 @@ export function weeklyRows(done: DoneQuest[], pulses: Pulse[]) {
 const COLUMNS = [
   "week", "approved_quests", "active_people", "approved_by_a_friend", "estimated_hours",
   "move", "create", "connect", "kind", "explore",
-  "survey_answers", "avg_felt_connected_1_to_5", "avg_days_outside",
+  "survey_answers", "avg_felt_connected_1_to_5", "avg_days_outside", "screen_answers", "avg_screen_hours_a_day",
 ] as const;
 
 export function toCsv(rows: ReturnType<typeof weeklyRows>): string {

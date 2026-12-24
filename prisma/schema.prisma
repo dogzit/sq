@@ -920,6 +920,8 @@ model PulseCheck {
   connected   Int
   /// 0 to 7
   outsideDays Int
+  /// Hours a day on the phone, as the phone itself counts them. 1 to 8, where 8 is "8 or more". Asked every four weeks and may be skipped.
+  screenHours Int?
   userId      String
   createdAt   DateTime @default(now())
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)

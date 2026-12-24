@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { unstable_cache } from "next/cache";
 import { ArrowLeft } from "lucide-react";
 import CityOfLights from "@/components/city/CityOfLights";
+import { BeforeAfter, Stayed } from "@/components/landing/Evidence";
 import { PillarBars, PulseLine, WeeklyColumns } from "@/components/landing/ImpactCharts";
 import { nextCityStep } from "@/lib/city-rules";
-import { getImpact, MIN_GROUP } from "@/lib/impact";
+import { MIN_GROUP } from "@/lib/impact";
+import { cachedImpact } from "@/lib/impact-cache";
 import { readLang, type Lang } from "@/lib/landing-copy";
 
 type Props = { searchParams: Promise<{ lang?: string | string[] }> };
 
-const cachedImpact = unstable_cache(() => getImpact(), ["impact-2"], { revalidate: 3600 });
+/** With fewer people than this, a handful of answers moves an average. */
+const SMALL_GROUP = 30;
 
 const TEXT = {
   mn: {
@@ -29,8 +31,21 @@ const TEXT = {
     goal: "Хамтын зорилго: 1,000 сайн үйл",
     goalNote: "«Тусал» чиглэлийн батлагдсан quest бүр энэ хотод, Улаанбаатарт, нэг цонх асаана. Зураг өөрөө график: асаалттай цонх бүр хийгдсэн нэг quest.",
     goalNext: (name: string, at: string) => `Дараа нь гэрэлтэх газар: ${name}, ${at} дахь цонхонд`,
-    pulse: "Мэдрэмж",
-    pulseNone: `Долоо хоног бүр хоёр асуулт асуудаг: найз, гэр бүлтэйгээ хэр ойр байсан, хэдэн өдөр гадаа гарсан. ${MIN_GROUP}-аас олон хүн хариулсан үед л дундажийг энд гаргана. Одоогоор хүрэлцээгүй байна.`,
+    stay: "Хэн үргэлжлүүлсэн бэ?",
+    stayNote: "Эхний quest-ээс нь 4 долоо хоног ба түүнээс олон өнгөрсний дараа дахин quest хийсэн хүн. Эхэлснээс нь 8 долоо хоног болсон хүнийг л тоолно: тэгэхээр хүн бүрт эргэж ирэх хугацаа байсан.",
+    stayBuilt: "1, 2-р улирлын хооронд аппыг бүхэлд нь шинэчилсэн.",
+    staySeason: (n: number) => `${n}-р улиралд эхэлсэн`,
+    stayWhen: (from: string, to: string | null) => (to ? `${from} – ${to}` : `Эхэлсэн өдөр: ${from}`),
+    stayValue: (stayed: number, people: number) => `${people} хүнээс ${stayed}`,
+    stayWait: (ready: string | null) => (ready ? `Эхний тоо гарах өдөр: ${ready}` : `${MIN_GROUP} хүн эхэлснээс 8 долоо хоногийн дараа эхний тоо гарна.`),
+    change: "4 долоо хоногт юу өөрчлөгдөв?",
+    changeNote: "Апп долоо хоног бүр хоёр асуулт, 4 долоо хоног тутам утасны өөрийнх нь тоолсон цагийг асуудаг. Хүн бүрийг зөвхөн өөртэй нь харьцуулна: эхний хариулт, дараа нь 4 долоо хоног ба түүнээс хойших хамгийн сүүлийн хариулт.",
+    changeWait: `${MIN_GROUP} хүн хоёр дахь хариултаа өгмөгц дундаж нь гарна.`,
+    changeSmall: `${SMALL_GROUP}-аас цөөн хүний дундаж хэдхэн хариултаас болж хэлбэлзэнэ. Баталгаа биш, дохио гэж уншаарай.`,
+    changeRule: "Юуг юутай харьцуулахаа 2026 оны 12-р сарын 24-ний өдөр, хоёр дахь хариулт нэг ч ирээгүй байхад тогтоосон. Аппыг орхисон хүн хоёр дахь хариулт өгөхгүй тул энд ороогүй.",
+    measures: { screen: "Өдөрт утсаа харсан цаг", connected: "Найз, гэр бүлтэйгээ ойр байсан мэдрэмж", outside: "Долоо хоногт гадаа гарсан өдөр" },
+    words: { first: "Эхэнд", now: "Одоо", people: (n: number) => `${n} хүн`, so: (n: number) => `${MIN_GROUP} хүнээс ${n}` },
+    pulse: "Долоо хоногийн дундаж",
     connected: "Найз, гэр бүлтэйгээ ойр байсан мэдрэмж (1-5)",
     outside: "Долоо хоногт гадаа гарсан өдөр (0-7)",
     pulseNote: "Нэргүй хариултын дундаж. Апп үүнийг шалтгаалсан гэсэн баталгаа биш, зөвхөн хэрэглэгчдийн хандлага.",
@@ -64,8 +79,21 @@ const TEXT = {
     goal: "One shared goal: 1,000 good deeds",
     goalNote: "Every approved quest in the direction \"Be kind\" lights one window of this city, Ulaanbaatar. The picture is the chart: each lit window is one finished quest.",
     goalNext: (name: string, at: string) => `Next to light up: ${name}, at window ${at}`,
-    pulse: "How it feels",
-    pulseNone: `Once a week the app asks two questions: how close people felt to friends and family, and on how many days they went outside. An average appears here only when at least ${MIN_GROUP} people have answered. There are not enough answers yet.`,
+    stay: "Who kept going?",
+    stayNote: "People who did another quest four weeks or more after their first one. Only people who started at least eight weeks ago are counted, so everybody had time to come back.",
+    stayBuilt: "The app was rebuilt between seasons 1 and 2.",
+    staySeason: (n: number) => `Started in season ${n}`,
+    stayWhen: (from: string, to: string | null) => (to ? `${from} to ${to}` : `Since ${from}`),
+    stayValue: (stayed: number, people: number) => `${stayed} of ${people}`,
+    stayWait: (ready: string | null) => (ready ? `First number on ${ready}` : `The first number comes eight weeks after ${MIN_GROUP} people have started.`),
+    change: "What changes in four weeks?",
+    changeNote: "Every week the app asks two questions, and every four weeks it asks for the hours that the phone itself has counted. Each person is compared only with themselves: their first answer, and their newest one at least four weeks later.",
+    changeWait: `An average appears as soon as ${MIN_GROUP} people have given a second answer.`,
+    changeSmall: `With fewer than ${SMALL_GROUP} people, a few answers can move an average. Read it as a hint, not as proof.`,
+    changeRule: "We fixed what to compare on 24 December 2026, before anyone had given a second answer. People who left the app give no second answer, so they are missing here.",
+    measures: { screen: "Hours a day on the phone", connected: "Felt close to friends and family", outside: "Days outside per week" },
+    words: { first: "First", now: "Now", people: (n: number) => `${n} people`, so: (n: number) => `${n} of ${MIN_GROUP} people` },
+    pulse: "Averages week by week",
     connected: "Felt close to friends and family (1-5)",
     outside: "Days outside per week (0-7)",
     pulseNote: "Averages of anonymous answers. They show how users feel, not proof that the app caused it.",
@@ -97,6 +125,9 @@ export default async function ImpactPage({ searchParams }: Props) {
   const home = lang === "en" ? "/?lang=en" : "/";
   const next = data && nextCityStep(data.pillars.KIND);
   const sorted = data ? Object.values(data.pillars).reduce((a, b) => a + b, 0) : 0;
+  const changes = data ? Object.values(data.change) : [];
+  const waiting = changes.some((c) => c.first === null);
+  const small = changes.some((c) => c.first !== null && c.people < SMALL_GROUP);
 
   return (
     <main lang={lang} className="dark min-h-dvh bg-[#0B0A12] text-[#F1EFF9]">
@@ -167,19 +198,49 @@ export default async function ImpactPage({ searchParams }: Props) {
             </section>
 
             <section className="mt-16">
-              <h2 className="font-display text-2xl font-bold">{t.pulse}</h2>
-              {data.pulse.length === 0 ? (
-                <p className="mt-3 max-w-xl leading-relaxed text-[#C9C4DC]">{t.pulseNone}</p>
-              ) : (
-                <>
-                  <p className="mb-6 mt-1 text-sm text-[#A09AB8]">{t.pulseNote}</p>
-                  <div className="grid gap-8 sm:grid-cols-2">
-                    <PulseLine label={t.connected} min={1} max={5} points={data.pulse.map((p) => ({ week: p.week, value: p.connected, answers: p.answers }))} />
-                    <PulseLine label={t.outside} min={0} max={7} points={data.pulse.map((p) => ({ week: p.week, value: p.outsideDays, answers: p.answers }))} />
-                  </div>
-                </>
-              )}
+              <h2 className="font-display text-2xl font-bold">{t.stay}</h2>
+              <p className="mt-1 max-w-xl text-sm leading-relaxed text-[#A09AB8]">{t.stayNote}</p>
+              <ul className="mt-3">
+                {data.staying.map(({ season, people, stayed, ready, from, to }) => (
+                  <Stayed
+                    key={season}
+                    label={t.staySeason(season)}
+                    when={from ? t.stayWhen(from, to) : ""}
+                    people={people}
+                    stayed={stayed}
+                    value={t.stayValue(stayed ?? 0, people)}
+                    wait={t.stayWait(ready)}
+                  />
+                ))}
+              </ul>
+              {data.staying.length > 1 && <p className="mt-4 text-sm text-[#A09AB8]">{t.stayBuilt}</p>}
             </section>
+
+            <section className="mt-16">
+              <h2 className="font-display text-2xl font-bold [text-wrap:balance]">{t.change}</h2>
+              <p className="mt-1 max-w-xl text-sm leading-relaxed text-[#A09AB8]">{t.changeNote}</p>
+              <ul className="mt-3">
+                <BeforeAfter label={t.measures.screen} change={data.change.screen} min={1} max={8} least={MIN_GROUP} words={t.words} />
+                <BeforeAfter label={t.measures.connected} change={data.change.connected} min={1} max={5} least={MIN_GROUP} words={t.words} />
+                <BeforeAfter label={t.measures.outside} change={data.change.outside} min={0} max={7} least={MIN_GROUP} words={t.words} />
+              </ul>
+              <div className="mt-4 max-w-xl space-y-2 text-sm leading-relaxed text-[#A09AB8]">
+                {waiting && <p>{t.changeWait}</p>}
+                {small && <p>{t.changeSmall}</p>}
+                <p>{t.changeRule}</p>
+              </div>
+            </section>
+
+            {data.pulse.length > 0 && (
+              <section className="mt-16">
+                <h2 className="font-display text-2xl font-bold">{t.pulse}</h2>
+                <p className="mb-6 mt-1 text-sm text-[#A09AB8]">{t.pulseNote}</p>
+                <div className="grid gap-8 sm:grid-cols-2">
+                  <PulseLine label={t.connected} min={1} max={5} points={data.pulse.map((p) => ({ week: p.week, value: p.connected, answers: p.answers }))} />
+                  <PulseLine label={t.outside} min={0} max={7} points={data.pulse.map((p) => ({ week: p.week, value: p.outsideDays, answers: p.answers }))} />
+                </div>
+              </section>
+            )}
 
             <section className="mt-16">
               <h2 className="font-display text-2xl font-bold">{t.methodTitle}</h2>
