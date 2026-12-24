@@ -5,6 +5,7 @@ import { fitWidth, thumb } from "@/lib/media-url";
 import { CITY_STEPS } from "@/lib/city-rules";
 import { PRIZES } from "@/lib/contest-rules";
 import { EVENTS } from "@/lib/events";
+import { INVITE_FRAME } from "@/lib/invite-rules";
 import { effectPercent, FRAME_COLORS, SHOP_ITEMS, timeLeft } from "@/lib/shop-catalog";
 import { TRIVIA_BANK } from "@/lib/trivia-bank";
 
@@ -34,8 +35,8 @@ describe("what the seed puts in the database", () => {
   it("has a Mongolian text and a fair price for every shop item", () => {
     expect(unique(SHOP_ITEMS.map((i) => i.name))).toBe(true);
     expect(SHOP_ITEMS.filter((i) => !mongolian(i.name) || !mongolian(i.description))).toEqual([]);
-    // Only what an event, a contest or the city gives has no price
-    const given = [...EVENTS.flatMap((e) => e.rewards.map((r) => r.value)), ...Object.values(PRIZES), ...CITY_STEPS.flatMap((s) => s.prize?.value ?? [])];
+    // Only what an event, a contest, the city or a friend gives has no price
+    const given = [INVITE_FRAME, ...EVENTS.flatMap((e) => e.rewards.map((r) => r.value)), ...Object.values(PRIZES), ...CITY_STEPS.flatMap((s) => s.prize?.value ?? [])];
     expect(SHOP_ITEMS.filter((i) => i.price <= 0).map((i) => i.value).sort()).toEqual(given.sort());
   });
 

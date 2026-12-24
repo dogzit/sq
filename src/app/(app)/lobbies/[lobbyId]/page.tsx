@@ -245,7 +245,7 @@ export default function LobbyDetailPage() {
                   </span>
                   <Copy size={18} className="flex-shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>
-                <button onClick={() => shareTeam(team)} aria-label="Урих холбоос илгээх" className="btn-game flex w-14 items-center justify-center !px-0">
+                <button onClick={() => shareTeam(team, user?.id)} aria-label="Урих холбоос илгээх" className="btn-game flex w-14 items-center justify-center !px-0">
                   <Share2 size={21} aria-hidden="true" />
                 </button>
                 <button

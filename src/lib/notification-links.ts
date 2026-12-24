@@ -41,6 +41,7 @@ export function notificationHref(
       return lobbyId ? `/lobbies/${lobbyId}` : "/lobbies";
     case "friend_request":
     case "friend_accepted":
+    case "invite_friend":
       return username ? `/users/${username}` : "/profile";
     case "pair_ask":
     case "pair_accepted":
@@ -52,6 +53,7 @@ export function notificationHref(
     case "buff_received":
     case "debuff_received":
     case "pair_gift":
+    case "invite_prize":
       return "/shop";
     case "achievement_unlocked":
       return "/achievements";

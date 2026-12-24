@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { INVITE_MARK } from "@/lib/invite-rules";
 
 const never = () => () => {};
 
@@ -11,5 +12,11 @@ export function useJoinCode(): string {
   );
 }
 
-/** "?join=ABC234" for a link to the other form, or nothing. */
-export const joinQuery = (code: string) => (code ? `?join=${code}` : "");
+/** The mark of the friend who sent that link, or nothing. It stays in the address as well. */
+export function useInviteMark(): string {
+  return useSyncExternalStore(
+    never,
+    () => new URLSearchParams(window.location.search).get("by")?.match(INVITE_MARK)?.[0] ?? "",
+    () => "",
+  );
+}

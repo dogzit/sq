@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/auth";
 import { sendOtpEmail } from "@/lib/email";
 import { isUniqueViolation } from "@/lib/db-errors";
+import { inviterOf } from "@/lib/invites";
 import { LEGAL_VERSION, isMinor } from "@/lib/legal";
 import { OTP_TTL_MS, generateOtp, normalizeEmail } from "@/lib/otp";
 import { rateLimit, rateLimitByIp } from "@/lib/rate-limit";
@@ -28,6 +29,7 @@ export async function POST(request: Request) {
       guardianEmail: isMinor(birthDate) ? parsed.data.guardianEmail : null,
       termsVersion: LEGAL_VERSION,
       joinCode: parsed.data.joinCode ?? null,
+      invitedById: await inviterOf(parsed.data.joinCode, parsed.data.by),
     };
 
     const perEmail = await rateLimit(`register:${email}`, { maxRequests: 5, windowMs: 15 * 60_000 });

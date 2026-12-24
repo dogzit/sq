@@ -50,6 +50,8 @@ model User {
   suspendedAt            DateTime?
   /// Code of the team whose link brought them here. Used and cleared as soon as they may play.
   joinCode               String?
+  /// Whose link brought them here. Forgotten as soon as both have their frame, see src/lib/invites.ts
+  invitedById            String?
   /// Morning and evening reminders on the phone
   reminders              Boolean             @default(true)
   sentEffects            ActiveEffect[]      @relation("EffectCaster")
@@ -94,7 +96,10 @@ model User {
   pairsAsked             Pair[]              @relation("PairAsker")
   pairsAnswered          Pair[]              @relation("PairPartner")
   removedFrom            LobbyRemoval[]
+  invitedBy              User?               @relation("Invites", fields: [invitedById], references: [id], onDelete: SetNull)
+  invited                User[]              @relation("Invites")
 
+  @@index([invitedById])
   @@index([xp(sort: Desc)])
   @@index([coins(sort: Desc)])
   @@index([email])
@@ -130,6 +135,8 @@ model PendingSignup {
   guardianEmail String?
   /// Code of the team whose link brought them here
   joinCode      String?
+  /// Id of the player who sent that link
+  invitedById   String?
   termsVersion  Int?
   expiresAt     DateTime
   createdAt     DateTime  @default(now())

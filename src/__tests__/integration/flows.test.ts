@@ -430,6 +430,76 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect(await isIn(old.id)).toBe(1);
     });
 
+    it("gives a new player and the friend who sent the link the same frame, once, after the first team quest", async () => {
+      const { POST: register } = await import("@/app/api/auth/register/route");
+      const { POST: verify } = await import("@/app/api/auth/otp/verify/route");
+      const { POST: send } = await import("@/app/api/submissions/route");
+      const { POST: vote } = await import("@/app/api/submissions/[submissionId]/vote/route");
+      const { GET: shop, POST: buy } = await import("@/app/api/shop/route");
+      const { INVITE_FRAME, inviteMark } = await import("@/lib/invite-rules");
+      const { inviterOf } = await import("@/lib/invites");
+      const { generateLobbyCode } = await import("@/lib/utils");
+      await stock([INVITE_FRAME]);
+      const [owner, inviter, stranger] = [await makeUser(), await makeUser(), await makeUser()];
+      const team = await makeLobby([owner, inviter]);
+      const { code } = await db.lobby.update({ where: { id: team.id }, data: { code: generateLobbyCode() } });
+      const stamp = Date.now().toString(36);
+      const signUp = async (name: string, by?: string) => {
+        const email = `${name}${stamp}@test.local`;
+        await call(null, register, { body: { email, username: `${name}${stamp}`, displayName: name, password: "secret123", agree: true, birthDate: "2000-05-01", joinCode: code, by } });
+        await call(null, verify, { body: { email, code: mail.otp.get(email) } });
+        return db.user.findUniqueOrThrow({ where: { email } });
+      };
+      const done = async (who: User, lobbyId: string | null, voters: User[] = [owner, inviter]) => {
+        const quest = await makeQuest(lobbyId);
+        const { submission } = (await call(who, send, { body: { questId: quest.id, mediaUrl: shot() } })).data;
+        if (lobbyId) for (const voter of voters) await call(voter, vote, { body: { verdict: "APPROVE" }, params: { submissionId: submission.id } });
+        expect((await db.questSubmission.findUniqueOrThrow({ where: { id: submission.id } })).vetoStatus).toBe("APPROVED");
+      };
+      const news = async (u: { id: string }) => (await db.notification.findMany({ where: { userId: u.id, type: { startsWith: "invite_" } }, orderBy: { createdAt: "asc" } })).map((x) => [x.type, x.title]);
+
+      // Only a member of a team of friends can be the one who sent the link
+      expect(await inviterOf(code, inviteMark(stranger.id))).toBeNull();
+      expect((await signUp("nobody", "<script>")).invitedById).toBeNull();
+      expect((await signUp("plain")).invitedById).toBeNull();
+      for (const kind of ["FAMILY", "CLASSROOM"] as const) {
+        await db.lobby.update({ where: { id: team.id }, data: { kind } });
+        expect(await inviterOf(code, inviteMark(inviter.id))).toBeNull();
+      }
+      await db.lobby.update({ where: { id: team.id }, data: { kind: "TEAM" } });
+
+      // It is on the shelf for everybody, and nobody can buy it
+      const { items } = (await call(stranger, shop)).data as { items: { id: string; value: string }[] };
+      const item = items.find((i) => i.value === INVITE_FRAME)!;
+      expect((await call(stranger, buy, { body: { shopItemId: item.id } })).status).toBe(409);
+
+      const friend = await signUp("tuya", inviteMark(inviter.id));
+      expect(friend.invitedById).toBe(inviter.id);
+      await done(friend, null); // alone, so it does not count yet
+      expect([await bag(friend), await bag(inviter)]).toEqual([[], []]);
+      await done(friend, team.id);
+      await vi.waitFor(async () => expect(await news(inviter)).toEqual([["invite_prize", "🧶 tuya эхний quest-ээ хийлээ"]]));
+      expect(await news(friend)).toEqual([["invite_prize", "🧶 «Найзын бугуйвч» чинийх боллоо"]]);
+      expect([await bag(friend), await bag(inviter), await bag(owner)]).toEqual([[INVITE_FRAME], [INVITE_FRAME], []]);
+      expect((await db.user.findUniqueOrThrow({ where: { id: friend.id } })).invitedById).toBeNull();
+      await done(friend, team.id);
+
+      // The second friend gets it too, the inviter has it already
+      const second = await signUp("anu", inviteMark(inviter.id));
+      await done(second, team.id, [owner, inviter, friend]);
+      await vi.waitFor(async () => expect(await news(inviter)).toHaveLength(2));
+      expect((await news(inviter))[1]).toEqual(["invite_friend", "🧶 anu эхний quest-ээ хийлээ"]);
+      expect([await bag(second), await bag(inviter)]).toEqual([[INVITE_FRAME], [INVITE_FRAME]]);
+
+      // Who sent the link may be gone before the code from the email is typed
+      const gone = await makeUser();
+      await db.lobbyMember.create({ data: { lobbyId: team.id, userId: gone.id } });
+      const email = `late${stamp}@test.local`;
+      await call(null, register, { body: { email, username: `late${stamp}`, displayName: "late", password: "secret123", agree: true, birthDate: "2000-05-01", joinCode: code, by: inviteMark(gone.id) } });
+      await db.user.delete({ where: { id: gone.id } });
+      expect((await call(null, verify, { body: { email, code: mail.otp.get(email) } })).status).toBe(200);
+    });
+
     it("asks older accounts for the terms, and gives children 14 days for the parent", async () => {
       const { POST: consent } = await import("@/app/api/auth/consent/route");
       const { GET: quests } = await import("@/app/api/quests/route");

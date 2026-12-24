@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { INVITE_MARK } from "@/lib/invite-rules";
 import { ADULT_AGE, MIN_AGE } from "@/lib/legal";
 import { ageFromBirthDate } from "@/lib/mongolia-time";
 
@@ -25,10 +26,13 @@ export const consentSchema = z.object({ agree, birthDate: birthDate.optional(), 
 
 /** The code in a team's link. A broken one must not stop a sign-up. */
 const joinCode = z.string().trim().toUpperCase().regex(/^[A-Z2-9]{6}$/).optional().catch(undefined);
+/** The mark of the friend who sent the link, see invite-rules.ts */
+const by = z.string().regex(INVITE_MARK).optional().catch(undefined);
 
 export const registerSchema = z.object({
   agree,
   joinCode,
+  by,
   birthDate,
   guardianEmail,
   email: z.string().email("Имэйл буруу байна"),

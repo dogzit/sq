@@ -14,6 +14,7 @@ import TitleTag from "@/components/TitleTag";
 import TopBar from "@/components/TopBar";
 import UserAvatar from "@/components/UserAvatar";
 import { buzz } from "@/lib/haptics";
+import { INVITE_FRAME } from "@/lib/invite-rules";
 import { isPairFrame, pairFrameBase, pairFrameHalf } from "@/lib/pair-content";
 import { effectPercent, timeLeft, type ItemType, type Rarity } from "@/lib/shop-catalog";
 import { ApiError, fetchJson, usePair, useShop, useUser } from "@/lib/swr";
@@ -112,8 +113,9 @@ export default function ShopPage() {
     />
   );
   const needsPair = (item: ShopItem) => isPairFrame(item.value) && !pair;
-  /** Won in an event, never sold */
+  /** Won in an event or got with a friend, never sold */
   const toWin = (item: ShopItem) => item.price === 0 && mine(item).length === 0;
+  const byFriend = (item: ShopItem) => item.value === INVITE_FRAME;
 
   /** Send one request, show its error, and read the shop and the coins again. True when it worked. */
   async function send(url: string, body: unknown, done: string): Promise<boolean> {
@@ -199,7 +201,7 @@ export default function ShopPage() {
             {isCosmetic(item) && count > 0 ? (
               <span className="inline-flex items-center gap-1 text-[#C8FF3D]"><Check size={15} strokeWidth={3} aria-hidden="true" /> {worn(item) ? "Зүүсэн" : "Чинийх"}</span>
             ) : toWin(item) ? (
-              <span className="inline-flex items-center gap-1 text-[#FFC83D]"><Gift size={15} aria-hidden="true" /> Event</span>
+              <span className="inline-flex items-center gap-1 text-[#FFC83D]"><Gift size={15} aria-hidden="true" /> {byFriend(item) ? "Найзаа урь" : "Event"}</span>
             ) : (
               <span className={`inline-flex items-center gap-1 ${coins >= item.price ? "text-[#FFC83D]" : "text-white/70"}`}><Coins size={15} aria-hidden="true" /> <span className="tnum">{item.price.toLocaleString("en-US")}</span></span>
             )}
@@ -377,7 +379,7 @@ export default function ShopPage() {
                   ) : (
                     <button onClick={choosePerson} disabled={busy} className="btn-game flex-1">Хэнд?</button>
                   ))}
-                {toWin(picked) && <Link href="/event" className="btn-game btn-gold flex-1 text-center">Quest хийж авна</Link>}
+                {toWin(picked) && <Link href={byFriend(picked) ? "/lobbies" : "/event"} className="btn-game btn-gold flex-1 text-center">{byFriend(picked) ? "Багтаа найзаа урих" : "Quest хийж авна"}</Link>}
                 {!toWin(picked) && !needsPair(picked) && !(isCosmetic(picked) && mine(picked).length > 0) && (
                   <button onClick={() => buy(picked)} disabled={coins < picked.price || busy} className="btn-game btn-gold inline-flex flex-1 items-center justify-center gap-2">
                     <Coins size={18} aria-hidden="true" />

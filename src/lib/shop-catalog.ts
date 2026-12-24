@@ -83,6 +83,7 @@ export const SHOP_ITEMS: CatalogItem[] = [
   { name: "Шинэ жил 2027", description: "Гэрэлт гирлянд, цасан хүн, нэг бэлэг. Дахиж гарахгүй", price: 0, itemType: "AVATAR_FRAME", value: "newyear-2027", iconEmoji: "🎄", rarity: "LEGENDARY" },
   { name: "Аварга", description: "Алтан лавр, хөх хадаг, цом. Ангиудын тэмцээнд түрүүлсэн", price: 0, itemType: "AVATAR_FRAME", value: "champion", iconEmoji: "🏆", rarity: "LEGENDARY" },
   { name: "Гэрэлт хот", description: "Чамайг тойрсон бяцхан хот. 1,000 цонхыг хамт асаасан", price: 0, itemType: "AVATAR_FRAME", value: "city-lights", iconEmoji: "🌃", rarity: "LEGENDARY" },
+  { name: "Найзын бугуйвч", description: "Гараар сүлжсэн, дөрвөн үсэгтэй. Урьсан найзтайгаа хоёулаа авна", price: 0, itemType: "AVATAR_FRAME", value: "friend-bracelet", iconEmoji: "🧶", rarity: "EPIC" },
   { name: "Нарны аймаг", description: "Гараг бүр өөрийн замаар эргэнэ", price: 4500, itemType: "AVATAR_FRAME", value: "cosmic-rainbow", iconEmoji: "🪐", rarity: "LEGENDARY" },
 ];
 
@@ -121,6 +122,7 @@ export const FRAME_COLORS: Record<string, string> = {
   "newyear-2027": "#2FBF71",
   "champion": "#FFC83D",
   "city-lights": "#FFB84D",
+  "friend-bracelet": "#FF5C9E",
   "pair-heart-l": "#FF3D8B",
   "pair-heart-r": "#FF6BA6",
   "pair-sky-l": "#FFC83D",

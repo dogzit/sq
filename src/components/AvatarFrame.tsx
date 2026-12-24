@@ -938,6 +938,60 @@ const FRAMES: Record<string, { back?: (id: string) => ReactNode; front: (id: str
       </>
     ),
   },
+  // Only for two people of whom one brought the other: a woven friendship bracelet with letter beads
+  "friend-bracelet": {
+    front: () => {
+      const threads = ["#FF3D8B", "#C8FF3D", "#8E6BFF", "#FFC83D", "#3DD9FF"];
+      const chevron = (a: number, w: number) => `M${at(53, a)} L${at(46.5, a + 5.5)} L${at(40, a)} L${at(40, a + w)} L${at(46.5, a + 5.5 + w)} L${at(53, a + w)}Z`;
+      const letters = [
+        "M-2.100 -2.800 V2.800 M2.100 -2.800 V2.800 M-2.100 0 H2.100",
+        "M-2.400 2.800 L0 -2.800 L2.400 2.800 M-1.400 1 H1.400",
+        "M-2.100 -1.900 V2.900 L2.100 -1.900 V2.900 M-1.300 -3.900 Q0 -2.900 1.300 -3.900",
+        "M-1.900 -2.100 C-.2 -3.700 2.400 -2.500 1.600 -.9 C1.300 -.2 .5 0 -.5 0 C.7 0 2.300 .4 2 1.600 C1.600 3.300 -1 3.100 -2.100 1.900",
+      ];
+      return (
+        <>
+          <circle r="46.500" fill="none" stroke={INK} strokeWidth="16" />
+          {range(40).map((i) => <path key={i} d={chevron(i * 9, 7.8)} fill={threads[i % 5]} />)}
+          <circle r="50.500" fill="none" stroke="#fff" strokeOpacity=".28" strokeWidth="1.200" />
+          {/* The ends of the threads, tied in a knot */}
+          <g transform="translate(0 47)">
+            <g className="frame-sway">
+              {[-13, -9, -5, 5, 9, 13].map((x, i) => (
+                <g key={x}>
+                  <path d={`M${n2(x / 6)} 2 Q${n2(x * 0.4)} 11 ${x} ${n2(13.5 - Math.abs(x) * 0.2)}`} fill="none" stroke={INK} strokeWidth="4.200" strokeLinecap="round" />
+                  <path d={`M${n2(x / 6)} 2 Q${n2(x * 0.4)} 11 ${x} ${n2(13.5 - Math.abs(x) * 0.2)}`} fill="none" stroke={threads[i % 5]} strokeWidth="2.200" strokeLinecap="round" />
+                </g>
+              ))}
+              <circle cx="-9" cy="12.500" r="3" fill="#FFC83D" {...ink} strokeWidth="1.400" />
+              <circle cx="9" cy="12.500" r="3" fill="#FF7AB2" {...ink} strokeWidth="1.400" />
+            </g>
+            <path d="M-8 -3 C-9 -8 9 -8 8 -3 C10 1 7 7 0 7 C-7 7 -10 1 -8 -3Z" fill="#8E6BFF" {...ink} />
+            <path d="M-5.500 -2.500 C-2 1.500 2 1.500 5.500 -2.500 M-5 2.500 C-2 5 2 5 5 2.500" fill="none" stroke="#D9CCFF" strokeWidth="1.300" strokeLinecap="round" />
+          </g>
+          {/* НАЙЗ, one letter on each bead */}
+          {letters.map((d, i) => (
+            <g key={d} transform={place(47, -27 + i * 18, -27 + i * 18)}>
+              <g className="frame-bob" style={{ animationDelay: `${-i * 0.4}s` }}>
+                <rect x="-6.600" y="-6.600" width="13.200" height="13.200" rx="3.400" fill="#fff" {...ink} />
+                <path d="M-4.600 5 H4.600" stroke="#D8D2EA" strokeWidth="1.400" strokeLinecap="round" />
+                <path d={d} fill="none" stroke={INK} strokeWidth="1.700" strokeLinecap="round" strokeLinejoin="round" transform="translate(0 -.5)" />
+              </g>
+            </g>
+          ))}
+          {[[-45, "#FF3D8B"], [45, "#C8FF3D"]].map(([deg, fill]) => (
+            <g key={deg} transform={place(47, Number(deg))}>
+              <circle r="6" fill={String(fill)} {...ink} />
+              <circle cx="-2" cy="-2.200" r="1.500" fill="#fff" opacity=".85" />
+            </g>
+          ))}
+          <Spark r={62} deg={-70} size={5} fill="#FFF3B8" />
+          <Spark r={63} deg={64} size={6} i={1} />
+          <Spark r={60} deg={128} size={4} fill="#FFF3B8" i={2} />
+        </>
+      );
+    },
+  },
   // Only for people who lit five windows, once the whole city is lit. A small planet with the houses of Ulaanbaatar.
   "city-lights": {
     back: (id) => (

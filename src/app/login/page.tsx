@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import AuthScreen, { Field } from "@/components/auth/AuthScreen";
 import OpenInBrowser from "@/components/auth/OpenInBrowser";
 import { pageAfterLogin } from "@/lib/after-login";
-import { joinQuery, useJoinCode } from "@/lib/join-code";
+import { joinQuery } from "@/lib/invite-rules";
+import { useInviteMark, useJoinCode } from "@/lib/join-code";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -15,6 +16,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const join = useJoinCode();
+  const by = useInviteMark();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,7 +58,7 @@ export default function LoginPage() {
       footer={
         <>
           Бүртгэлгүй юу?{" "}
-          <Link href={`/register${joinQuery(join)}`} className="inline-flex min-h-11 items-center font-bold text-[#C8FF3D]">Бүртгүүлэх</Link>
+          <Link href={`/register${joinQuery(join, by)}`} className="inline-flex min-h-11 items-center font-bold text-[#C8FF3D]">Бүртгүүлэх</Link>
         </>
       }
     >

@@ -6,6 +6,7 @@ import { cityGrew } from "@/lib/city";
 import { announceBossDefeat } from "@/lib/boss";
 import { grantEventRewards } from "@/lib/event-quests";
 import { eventById } from "@/lib/events";
+import { inviteKept } from "@/lib/invites";
 import { createNotification } from "@/lib/notifications";
 import { keepAlive } from "@/lib/keep-alive";
 import { deleteMedia, listSubmissionMedia } from "@/lib/user-media";
@@ -165,7 +166,10 @@ export function announceVerdict(outcome: Outcome): void {
       },
     }),
   );
-  if (lobbyId) keepAlive(announceBossDefeat(lobbyId));
+  if (lobbyId) {
+    keepAlive(announceBossDefeat(lobbyId));
+    keepAlive(inviteKept(userId));
+  }
   const event = eventById(outcome.eventId);
   if (event) keepAlive(grantEventRewards(userId, event));
   if (outcome.kind) keepAlive(cityGrew(userId));

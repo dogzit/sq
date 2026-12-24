@@ -51,6 +51,8 @@ export async function POST(request: Request) {
 
       // Create user + delete pending in one transaction
       const user = await prisma.$transaction(async (tx) => {
+        // Who sent the link may have left since then
+        const inviter = pending.invitedById && (await tx.user.findUnique({ where: { id: pending.invitedById }, select: { id: true } }));
         const newUser = await tx.user.create({
           data: {
             email: pending.email,
@@ -62,6 +64,7 @@ export async function POST(request: Request) {
             termsVersion: pending.termsVersion,
             termsAcceptedAt: pending.termsVersion ? pending.createdAt : null,
             joinCode: pending.joinCode,
+            invitedById: inviter ? inviter.id : null,
           },
         });
         await tx.pendingSignup.delete({ where: { id: pending.id } });

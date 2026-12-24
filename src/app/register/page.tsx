@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import AuthScreen, { Field } from "@/components/auth/AuthScreen";
 import ConsentFields, { EMPTY_CONSENT, type ConsentForm } from "@/components/auth/ConsentFields";
 import OpenInBrowser from "@/components/auth/OpenInBrowser";
-import { joinQuery, useJoinCode } from "@/lib/join-code";
+import { joinQuery } from "@/lib/invite-rules";
+import { useInviteMark, useJoinCode } from "@/lib/join-code";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -15,6 +16,7 @@ export default function RegisterPage() {
   const [consent, setConsent] = useState<ConsentForm>(EMPTY_CONSENT);
   const [loading, setLoading] = useState(false);
   const join = useJoinCode();
+  const by = useInviteMark();
 
   function update(field: string, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -28,7 +30,7 @@ export default function RegisterPage() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, ...consent, guardianEmail: consent.guardianEmail || undefined, joinCode: join || undefined }),
+        body: JSON.stringify({ ...form, ...consent, guardianEmail: consent.guardianEmail || undefined, joinCode: join || undefined, by: by || undefined }),
       });
 
       const data = await res.json();
@@ -60,7 +62,7 @@ export default function RegisterPage() {
       footer={
         <>
           Бүртгэлтэй юу?{" "}
-          <Link href={`/login${joinQuery(join)}`} className="inline-flex min-h-11 items-center font-bold text-[#C8FF3D]">Нэвтрэх</Link>
+          <Link href={`/login${joinQuery(join, by)}`} className="inline-flex min-h-11 items-center font-bold text-[#C8FF3D]">Нэвтрэх</Link>
         </>
       }
     >

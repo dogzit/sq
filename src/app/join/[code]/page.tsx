@@ -5,15 +5,18 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import AuthScreen from "@/components/auth/AuthScreen";
 import OpenInBrowser from "@/components/auth/OpenInBrowser";
+import InvitePrize from "@/components/InvitePrize";
 import { isLobbyMember } from "@/lib/access";
 import { getSessionUser } from "@/lib/auth";
 import { OLDEST_BY_CODE } from "@/lib/classroom-rules";
+import { INVITE_MARK, joinQuery } from "@/lib/invite-rules";
+import { inviterOf } from "@/lib/invites";
 import { lobbyByCode } from "@/lib/lobbies";
 import { ageFromBirthDate } from "@/lib/mongolia-time";
 import { rateLimitByIp } from "@/lib/rate-limit";
 import JoinButton from "./JoinButton";
 
-type Props = { params: Promise<{ code: string }> };
+type Props = { params: Promise<{ code: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 /** The page and its preview both ask. A whole class behind one school address scans the same poster. */
 const findTeam = cache(async (code: string) => {
@@ -31,8 +34,8 @@ export async function generateMetadata({ params }: Props, parent: ResolvingMetad
 }
 
 /** Opened from a link or a QR code. Shows the name of the team and how many people it has, and nobody's name or face. */
-export default async function JoinPage({ params }: Props) {
-  const { code } = await params;
+export default async function JoinPage({ params, searchParams }: Props) {
+  const [{ code }, { by }] = await Promise.all([params, searchParams]);
   const [team, user] = await Promise.all([findTeam(code), getSessionUser()]);
 
   if (!team) {
@@ -48,6 +51,8 @@ export default async function JoinPage({ params }: Props) {
   const full = team._count.members >= team.maxMembers;
   const inClass = team.kind === "CLASSROOM";
   const family = team.kind === "FAMILY";
+  // Only a new player who comes from a friend. Somebody with an account is not new any more.
+  const mark = !user && typeof by === "string" && INVITE_MARK.test(by) && (await inviterOf(upper, by)) ? by : "";
   const tooOld = inClass && !!user && (ageFromBirthDate(user.birthDate) ?? 0) > OLDEST_BY_CODE;
   return (
     <AuthScreen
@@ -60,7 +65,7 @@ export default async function JoinPage({ params }: Props) {
       footer={!user && !full && !tooOld && (
         <>
           Бүртгэлтэй юу?{" "}
-          <Link href={`/login?join=${upper}`} className="inline-flex min-h-11 items-center font-bold text-[#C8FF3D]">Нэвтрээд нэгдэх</Link>
+          <Link href={`/login${joinQuery(upper, mark)}`} className="inline-flex min-h-11 items-center font-bold text-[#C8FF3D]">Нэвтрээд нэгдэх</Link>
         </>
       )}
     >
@@ -82,7 +87,14 @@ export default async function JoinPage({ params }: Props) {
       ) : user ? (
         <JoinButton code={upper} />
       ) : (
-        <Link href={`/register?join=${upper}`} className="btn-game block w-full !py-4 text-center text-base">Бүртгүүлээд нэгдэх</Link>
+        <>
+          {mark && (
+            <InvitePrize faces={[{ displayName: "Чи" }, { displayName: "Найз" }]} className="mb-5 bg-[#221F33]">
+              Багийнхаа эхний quest-ийг хиймэгц чи, чамайг урьсан найз хоёулаа ижил бугуйвчтай болно.
+            </InvitePrize>
+          )}
+          <Link href={`/register${joinQuery(upper, mark)}`} className="btn-game block w-full !py-4 text-center text-base">Бүртгүүлээд нэгдэх</Link>
+        </>
       )}
     </AuthScreen>
   );

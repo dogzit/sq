@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { checkAchievements } from "@/lib/achievements";
 import { eventOfItem, shownEvent } from "@/lib/events";
+import { INVITE_FRAME } from "@/lib/invite-rules";
 import { keepAlive } from "@/lib/keep-alive";
 import { createNotification } from "@/lib/notifications";
 import { activePair, otherOf } from "@/lib/pair";
@@ -30,9 +31,9 @@ export async function GET() {
     }),
   ]);
 
-  // The reward of an event is on the shelf only while people can still win it
+  // The reward of an event is on the shelf only while people can still win it. A friend can be brought every day.
   const event = shownEvent();
-  const onShelf = (item: (typeof items)[number]) => item.price > 0 || (event && eventOfItem(item.value)?.id === event.id) || purchased.some((p) => p.shopItemId === item.id);
+  const onShelf = (item: (typeof items)[number]) => item.price > 0 || item.value === INVITE_FRAME || (event && eventOfItem(item.value)?.id === event.id) || purchased.some((p) => p.shopItemId === item.id);
 
   return NextResponse.json({
     items: items.filter(onShelf),
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
 
   const item = await prisma.shopItem.findUnique({ where: { id: shopItemId } });
   if (!item) return NextResponse.json({ error: "Бараа олдсонгүй" }, { status: 404 });
-  if (item.price <= 0) return NextResponse.json({ error: "Үүнийг зарахгүй. Event, тэмцээнээр л авна" }, { status: 409 });
+  if (item.price <= 0) return NextResponse.json({ error: "Үүнийг зарахгүй. Event, тэмцээн, урилгаар л авна" }, { status: 409 });
 
   // A frame for two is one frame in two halves: whoever pays, both get it
   const pair = isPairFrame(item.value) ? await activePair(user.id) : null;
