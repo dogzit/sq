@@ -7,6 +7,14 @@
     {
       "path": "/api/cron/ai-daily-quests",
       "schedule": "0 23 * * *"
+    },
+    {
+      "path": "/api/cron/reminders/morning",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/cron/reminders/evening",
+      "schedule": "0 12 * * *"
     }
   ],
   "headers": [

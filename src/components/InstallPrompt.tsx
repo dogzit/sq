@@ -1,64 +1,85 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Download } from "lucide-react";
+import { Download, ExternalLink } from "lucide-react";
 import BottomPrompt from "@/components/BottomPrompt";
+import InstallGuide from "@/components/InstallGuide";
+import { chromeLink, isStandalone, useBrowser } from "@/lib/device";
+import { isSnoozed, snooze } from "@/lib/snooze";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+const LATER = "pwa-install-dismissed";
+
+/** Offers the app on the home screen: with one tap in Chrome, with a short guide on an iPhone. */
 export default function InstallPrompt() {
+  const browser = useBrowser();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [show, setShow] = useState(false);
-  const [isInstalled, setIsInstalled] = useState(false);
+  const [guide, setGuide] = useState(false);
 
   useEffect(() => {
-    if (window.matchMedia("(display-mode: standalone)").matches) {
-      setIsInstalled(true);
-      return;
+    if (isStandalone() || isSnoozed(LATER)) return;
+    if (browser) {
+      // Not in the first seconds, when people look around
+      const t = setTimeout(() => setShow(true), 3500);
+      return () => clearTimeout(t);
     }
-
-    const dismissed = localStorage.getItem("pwa-install-dismissed");
-    if (dismissed) {
-      const dismissedAt = parseInt(dismissed);
-      if (Date.now() - dismissedAt < 7 * 24 * 60 * 60 * 1000) return;
-    }
-
     const handler = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
       setShow(true);
     };
-
     window.addEventListener("beforeinstallprompt", handler);
     return () => window.removeEventListener("beforeinstallprompt", handler);
-  }, []);
+  }, [browser]);
 
   async function handleInstall() {
+    if (browser === "in-app-android") {
+      window.location.href = chromeLink(window.location.href);
+      return;
+    }
+    if (browser) {
+      // Whoever opened the guide knows the way. Asking again tomorrow would only annoy.
+      snooze(LATER);
+      setShow(false);
+      setGuide(true);
+      return;
+    }
     if (!deferredPrompt) return;
     deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === "accepted") setIsInstalled(true);
+    await deferredPrompt.userChoice;
     setDeferredPrompt(null);
     setShow(false);
   }
 
   function dismiss() {
-    localStorage.setItem("pwa-install-dismissed", Date.now().toString());
+    snooze(LATER);
     setShow(false);
   }
 
+  const inApp = browser === "in-app-ios" || browser === "in-app-android";
   return (
-    <BottomPrompt
-      open={show && !isInstalled}
-      icon={<Download size={24} aria-hidden="true" />}
-      title="Утсандаа суулгах уу?"
-      text="Дэлгэц дээрээс шууд нээгдэнэ. Дэлгүүрээс татах шаардлагагүй."
-      action="Суулгах"
-      onAction={handleInstall}
-      onLater={dismiss}
-    />
+    <>
+      <BottomPrompt
+        open={show}
+        icon={inApp ? <ExternalLink size={24} aria-hidden="true" /> : <Download size={24} aria-hidden="true" />}
+        title={inApp ? (browser === "in-app-ios" ? "Safari-аар нээгээрэй" : "Chrome-оор нээгээрэй") : "Утсандаа суулгах уу?"}
+        text={
+          inApp
+            ? "Чи өөр апп дотор байна. Энд мэдэгдэл ирэхгүй, нэвтрэлт чинь үлдэхгүй байж магадгүй."
+            : browser === "ios"
+              ? "Дэлгэц дээрээс шууд нээгдэж, мэдэгдэл ирдэг болно. 20 секунд."
+              : "Дэлгэц дээрээс шууд нээгдэнэ. Дэлгүүрээс татах шаардлагагүй."
+        }
+        action={browser === "in-app-android" ? "Нээх" : browser ? "Яаж?" : "Суулгах"}
+        onAction={handleInstall}
+        onLater={dismiss}
+      />
+      <InstallGuide open={guide} onClose={() => setGuide(false)} browser={browser} />
+    </>
   );
 }

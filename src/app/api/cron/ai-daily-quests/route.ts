@@ -6,6 +6,7 @@ import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { isCronRequest } from "@/lib/cron-auth";
 import { rateLimit } from "@/lib/rate-limit";
+import { remindMorning } from "@/lib/reminders";
 import { resolveExpiredSubmissions } from "@/lib/submissions";
 
 // Vercel Cron — өдөр бүр өглөө 07:00 UTC+8 (Mongolia)
@@ -38,71 +39,10 @@ export async function POST() {
 
 async function generateAndInsert(evenIfDone: boolean) {
   try {
-    const startedAt = new Date();
-
-    await prisma.quest.updateMany({
-      where: {
-        status: "ACTIVE",
-        expiresAt: { lt: startedAt },
-      },
-      data: { status: "EXPIRED" },
-    });
-    await resolveExpiredSubmissions({}, 100);
-
-    const ctx = await getDayContext(startedAt);
-    const publicQuests = await fillPublicQuests(ctx);
-
-    const found = await prisma.lobby.findMany({
-      where: { isActive: true, members: { some: {} } },
-      select: { id: true, members: { select: { user: { select: { lastActiveAt: true } } } } },
-    });
-    // The groups that play the most come first, so a long list never costs them their AI quests
-    const lobbies = found
-      .map((l) => ({ id: l.id, seen: Math.max(0, ...l.members.map((m) => m.user.lastActiveAt.getTime())) }))
-      .sort((a, b) => b.seen - a.seen);
-
-    if (lobbies.length === 0) {
-      return NextResponse.json({
-        success: true,
-        lobbies: 0,
-        generated: 0,
-        inserted: 0,
-        publicQuests,
-        message: "Quest шаардлагатай баг алга",
-      });
-    }
-
-    const done = { inserted: 0, withAi: 0, fromPool: 0, failed: 0 };
-    const queue = lobbies.values();
-
-    const worker = async () => {
-      // All workers read from one queue
-      for (const lobby of queue) {
-        const ai = Date.now() - startedAt.getTime() < AI_UNTIL_MS && startedAt.getTime() - lobby.seen < DORMANT_MS;
-        try {
-          // The job can be started twice in the same moment
-          const claim = evenIfDone || (await rateLimit(`daily-quests:${lobby.id}`, { maxRequests: 1, windowMs: 10 * 60_000 })).success;
-          if (!claim) continue;
-          const count = await fillDailyQuests(lobby.id, { ai, ctx, more: evenIfDone ? QUESTS_PER_LOBBY : 0 });
-          done.inserted += count;
-          if (count > 0) done[ai ? "withAi" : "fromPool"]++;
-        } catch (err) {
-          // One broken lobby must not take the morning from the others
-          done.failed++;
-          console.error("Daily quests failed for lobby", lobby.id, err instanceof Error ? err.message : err);
-        }
-      }
-    };
-    await Promise.all(Array.from({ length: WORKERS }, worker));
-
-    return NextResponse.json({
-      success: true,
-      lobbies: lobbies.length,
-      requestedPerLobby: QUESTS_PER_LOBBY,
-      publicQuests,
-      ...done,
-      elapsedMs: Date.now() - startedAt.getTime(),
-    });
+    const answer = await writeQuests(evenIfDone);
+    // Only the morning job wakes people up, not an admin who presses the button
+    const reminded = evenIfDone ? 0 : await remindMorning().catch((e) => (console.error("Morning reminder failed:", e), 0));
+    return NextResponse.json({ ...answer, reminded });
   } catch (err) {
     console.error("AI daily quests cron failed:", err);
     return NextResponse.json(
@@ -110,4 +50,72 @@ async function generateAndInsert(evenIfDone: boolean) {
       { status: 500 },
     );
   }
+}
+
+async function writeQuests(evenIfDone: boolean) {
+  const startedAt = new Date();
+
+  await prisma.quest.updateMany({
+    where: {
+      status: "ACTIVE",
+      expiresAt: { lt: startedAt },
+    },
+    data: { status: "EXPIRED" },
+  });
+  await resolveExpiredSubmissions({}, 100);
+
+  const ctx = await getDayContext(startedAt);
+  const publicQuests = await fillPublicQuests(ctx);
+
+  const found = await prisma.lobby.findMany({
+    where: { isActive: true, members: { some: {} } },
+    select: { id: true, members: { select: { user: { select: { lastActiveAt: true } } } } },
+  });
+  // The groups that play the most come first, so a long list never costs them their AI quests
+  const lobbies = found
+    .map((l) => ({ id: l.id, seen: Math.max(0, ...l.members.map((m) => m.user.lastActiveAt.getTime())) }))
+    .sort((a, b) => b.seen - a.seen);
+
+  if (lobbies.length === 0) {
+    return {
+      success: true,
+      lobbies: 0,
+      generated: 0,
+      inserted: 0,
+      publicQuests,
+      message: "Quest шаардлагатай баг алга",
+    };
+  }
+
+  const done = { inserted: 0, withAi: 0, fromPool: 0, failed: 0 };
+  const queue = lobbies.values();
+
+  const worker = async () => {
+    // All workers read from one queue
+    for (const lobby of queue) {
+      const ai = Date.now() - startedAt.getTime() < AI_UNTIL_MS && startedAt.getTime() - lobby.seen < DORMANT_MS;
+      try {
+        // The job can be started twice in the same moment
+        const claim = evenIfDone || (await rateLimit(`daily-quests:${lobby.id}`, { maxRequests: 1, windowMs: 10 * 60_000 })).success;
+        if (!claim) continue;
+        const count = await fillDailyQuests(lobby.id, { ai, ctx, more: evenIfDone ? QUESTS_PER_LOBBY : 0 });
+        done.inserted += count;
+        if (count > 0) done[ai ? "withAi" : "fromPool"]++;
+      } catch (err) {
+        // One broken lobby must not take the morning from the others
+        done.failed++;
+        console.error("Daily quests failed for lobby", lobby.id, err instanceof Error ? err.message : err);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: WORKERS }, worker));
+
+  return {
+    success: true,
+    lobbies: lobbies.length,
+    requestedPerLobby: QUESTS_PER_LOBBY,
+    publicQuests,
+    ...done,
+    elapsedMs: Date.now() - startedAt.getTime(),
+  };
 }

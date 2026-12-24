@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isLobbyMember } from "@/lib/access";
+import { circleOf, mayMeet } from "@/lib/contact";
 import { VISIBLE } from "@/lib/legal";
 import { liveStreak } from "@/lib/streak";
 
@@ -48,14 +49,23 @@ export async function GET(request: Request) {
   }
 
   // Global leaderboard
-  const users = await prisma.user.findMany({
-    where: VISIBLE,
-    select: PLAYER,
-    orderBy: [{ xp: "desc" }, { createdAt: "asc" }],
-    take: 50,
-  });
+  const [users, circle] = await Promise.all([
+    prisma.user.findMany({
+      where: VISIBLE,
+      select: { ...PLAYER, birthDate: true },
+      orderBy: [{ xp: "desc" }, { createdAt: "asc" }],
+      take: 50,
+    }),
+    circleOf(user.id),
+  ]);
+  const known = new Set([user.id, ...circle]);
 
   return NextResponse.json({
-    leaderboard: users.map((u, i) => ({ rank: i + 1, ...shown(u) })),
+    // An adult and a minor who do not know each other see the name, not the face
+    leaderboard: users.map(({ birthDate, ...u }, i) => ({
+      rank: i + 1,
+      ...shown(u),
+      avatarUrl: user.isAdmin || known.has(u.id) || mayMeet(user.birthDate, birthDate) ? u.avatarUrl : null,
+    })),
   });
 }

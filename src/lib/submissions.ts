@@ -4,10 +4,23 @@ import { checkAchievements } from "@/lib/achievements";
 import { announceBossDefeat } from "@/lib/boss";
 import { createNotification } from "@/lib/notifications";
 import { keepAlive } from "@/lib/keep-alive";
+import { deleteMedia, listSubmissionMedia } from "@/lib/user-media";
 
 export const VOTE_WINDOW_MS = 3 * 60 * 60 * 1000;
 /** A date has one voter, who may be at school or asleep. */
 export const PAIR_VOTE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * One more photo after the others said no, while the quest is open.
+ * A photo that an admin rejected has no deadline, and that verdict is final.
+ */
+export function canRetry(
+  sub: { vetoStatus: string; vetoDeadline: Date | null; retried: boolean },
+  quest: { status: string; expiresAt: Date },
+  now = new Date(),
+): boolean {
+  return sub.vetoStatus === "REJECTED" && !!sub.vetoDeadline && !sub.retried && quest.status === "ACTIVE" && quest.expiresAt > now;
+}
 
 type Status = "PENDING" | "APPROVED" | "REJECTED";
 type Outcome = {
@@ -19,6 +32,8 @@ type Outcome = {
   personal: boolean;
   /** Base XP of the quest, which is also the damage it does to the lobby's boss. */
   questXp: number;
+  /** The quest is still open, so a rejected photo may be replaced once. */
+  retry: boolean;
   status: Status;
   /** False when the submission already had this status. */
   changed: boolean;
@@ -35,6 +50,8 @@ export async function lockSubmission(tx: Tx, id: string) {
 }
 
 type Locked = NonNullable<Awaited<ReturnType<typeof lockSubmission>>>;
+
+const deadlineOf = (opts: { vetoDeadline?: Date | null }) => (opts.vetoDeadline === undefined ? {} : { vetoDeadline: opts.vetoDeadline });
 
 /**
  * Move a locked submission to a new status. Rewards follow the status:
@@ -54,9 +71,10 @@ export async function applyVerdict(
     lobbyId: sub.quest.lobbyId,
     personal: !!sub.quest.forUserId,
     questXp: sub.quest.xpReward,
+    retry: canRetry({ ...sub, vetoStatus: status, ...deadlineOf(opts) }, sub.quest),
     status,
   };
-  const deadline = opts.vetoDeadline === undefined ? {} : { vetoDeadline: opts.vetoDeadline };
+  const deadline = deadlineOf(opts);
 
   if (sub.vetoStatus === status) {
     if (opts.vetoDeadline !== undefined) {
@@ -108,7 +126,7 @@ export function announceVerdict(outcome: Outcome): void {
         userId,
         type: "submission_rejected",
         title: "Quest татгалзагдлаа",
-        body: "Найзууд чинь нотолгоог чинь хүлээж авсангүй. Дахиад оролдоорой",
+        body: outcome.retry ? "Нотолгоог чинь хүлээж авсангүй. Нэг удаа шинэ зураг илгээж болно" : "Нотолгоог чинь хүлээж авсангүй. Дараагийн quest дээр амжилт!",
         metadata: { submissionId, questId },
       }),
     );
@@ -193,7 +211,8 @@ export function statusFromVotes(
 
 /** An admin takes a photo down. It frees the quest for a new one, so its reward goes back too. */
 export async function deleteSubmission(id: string): Promise<boolean> {
-  return prisma.$transaction(async (tx) => {
+  const media = await listSubmissionMedia({ id });
+  const deleted = await prisma.$transaction(async (tx) => {
     const sub = await lockSubmission(tx, id);
     if (!sub) return false;
     if (sub.vetoStatus === "APPROVED") await revertReward(tx, sub);
@@ -201,4 +220,6 @@ export async function deleteSubmission(id: string): Promise<boolean> {
     await tx.questSubmission.delete({ where: { id } });
     return true;
   });
+  if (deleted) keepAlive(deleteMedia(media));
+  return deleted;
 }

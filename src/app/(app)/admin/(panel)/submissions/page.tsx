@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import Image from "next/image";
 import { toast } from "sonner";
+import { askConfirm } from "@/components/Confirm";
 import { Play } from "lucide-react";
 import { DeleteButton, Empty } from "@/components/admin/ui";
 import { SkeletonList } from "@/components/Skeleton";
@@ -68,7 +69,7 @@ export default function AdminSubmissionsPage() {
   }
 
   async function remove(id: string) {
-    if (!confirm("Энэ зургийг устгах уу? Олгосон XP, coin буцаагдана.")) return;
+    if (!(await askConfirm({ title: "Энэ зургийг устгах уу?", text: "Файл нь бүрмөсөн устаж, олгосон XP, coin буцаагдана.", yes: "Устгах", danger: true }))) return;
     setActing(id);
     try {
       const r = await fetch("/api/admin/submissions", {

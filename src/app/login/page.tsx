@@ -5,12 +5,15 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import AuthScreen, { Field } from "@/components/auth/AuthScreen";
+import OpenInBrowser from "@/components/auth/OpenInBrowser";
+import { joinQuery, useJoinCode } from "@/lib/join-code";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const join = useJoinCode();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -32,12 +35,12 @@ export default function LoginPage() {
 
       if (data.needsVerification) {
         toast.info("Email баталгаажуулах код илгээлээ");
-        router.push(`/verify?email=${encodeURIComponent(data.email)}`);
+        router.push(`/verify?email=${encodeURIComponent(data.email)}${join && `&join=${join}`}`);
         return;
       }
 
       toast.success("Тавтай морил!");
-      router.push("/dashboard");
+      router.push(join ? `/join/${join}` : "/dashboard");
     } catch {
       toast.error("Сүлжээний алдаа гарлаа");
     } finally {
@@ -52,10 +55,11 @@ export default function LoginPage() {
       footer={
         <>
           Бүртгэлгүй юу?{" "}
-          <Link href="/register" className="inline-flex min-h-11 items-center font-bold text-[#C8FF3D]">Бүртгүүлэх</Link>
+          <Link href={`/register${joinQuery(join)}`} className="inline-flex min-h-11 items-center font-bold text-[#C8FF3D]">Бүртгүүлэх</Link>
         </>
       }
     >
+      <OpenInBrowser />
       <form onSubmit={handleSubmit} className="space-y-4">
         <Field label="Имэйл" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" placeholder="ner@email.com" />
         <Field label="Нууц үг" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />

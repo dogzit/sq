@@ -6,12 +6,15 @@ import Link from "next/link";
 import { toast } from "sonner";
 import AuthScreen, { Field } from "@/components/auth/AuthScreen";
 import ConsentFields, { EMPTY_CONSENT, type ConsentForm } from "@/components/auth/ConsentFields";
+import OpenInBrowser from "@/components/auth/OpenInBrowser";
+import { joinQuery, useJoinCode } from "@/lib/join-code";
 
 export default function RegisterPage() {
   const router = useRouter();
   const [form, setForm] = useState({ email: "", username: "", displayName: "", password: "" });
   const [consent, setConsent] = useState<ConsentForm>(EMPTY_CONSENT);
   const [loading, setLoading] = useState(false);
+  const join = useJoinCode();
 
   function update(field: string, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -25,7 +28,7 @@ export default function RegisterPage() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, ...consent, guardianEmail: consent.guardianEmail || undefined }),
+        body: JSON.stringify({ ...form, ...consent, guardianEmail: consent.guardianEmail || undefined, joinCode: join || undefined }),
       });
 
       const data = await res.json();
@@ -53,14 +56,15 @@ export default function RegisterPage() {
   return (
     <AuthScreen
       title="Тоглогчоо үүсгэ"
-      lead="Нэг минут. Дараа нь найзуудаа дуудна."
+      lead={join ? "Нэг минут. Дараа нь найзынхаа багт шууд орно." : "Нэг минут. Дараа нь найзуудаа дуудна."}
       footer={
         <>
           Бүртгэлтэй юу?{" "}
-          <Link href="/login" className="inline-flex min-h-11 items-center font-bold text-[#C8FF3D]">Нэвтрэх</Link>
+          <Link href={`/login${joinQuery(join)}`} className="inline-flex min-h-11 items-center font-bold text-[#C8FF3D]">Нэвтрэх</Link>
         </>
       }
     >
+      <OpenInBrowser />
       <form onSubmit={handleSubmit} className="space-y-4">
         <Field label="Чамайг юу гэж дууддаг вэ?" value={form.displayName} onChange={(e) => update("displayName", e.target.value)} required autoComplete="nickname" placeholder="Тэмүүлэн" />
         <Field label="Хэрэглэгчийн нэр" value={form.username} onChange={(e) => update("username", e.target.value)} required autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="temuulen_07" hint="Латин үсэг, тоо, доогуур зураас. Найзууд чинь үүгээр олно." />

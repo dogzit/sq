@@ -4,8 +4,9 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import TopBar from "@/components/TopBar";
 import { motion } from "framer-motion";
-import { Camera, Check, Clock, Coins, Dices, Heart, Hourglass, ImagePlus, Pencil, Send, Sparkles, Timer, Trash2, Users, Globe, X, Zap } from "lucide-react";
+import { Camera, Check, Clock, Coins, Dices, Heart, Hourglass, ImagePlus, Pencil, Sparkles, Timer, Trash2, Users, Globe, X, Zap } from "lucide-react";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
+import { askConfirm } from "@/components/Confirm";
 import DiceSheet from "@/components/DiceSheet";
 import PillarIcon from "@/components/PillarIcon";
 import { Difficulty, formatTimeLeft, splitLeadingEmoji } from "@/components/QuestCard";
@@ -18,12 +19,16 @@ import { fitWidth } from "@/lib/media-url";
 import { verifyTakenToday } from "@/lib/photo-date";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 import MediaThumb from "@/components/MediaThumb";
+import SubmissionComments, { type SubmissionComment } from "@/components/quest/SubmissionComments";
 import SafetyMenu from "@/components/SafetyMenu";
 import UserAvatar from "@/components/UserAvatar";
 import Link from "next/link";
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 const MAX_PHOTOS = 10; // including the primary one
+const MB = 1024 * 1024;
+/** Cloudinary makes videos smaller while they arrive, and it does that up to 40 MB */
+const MAX_VIDEO_MB = 40;
 
 interface Quest {
   id: string;
@@ -42,13 +47,6 @@ interface Quest {
   isOpen: boolean;
 }
 
-interface SubmissionComment {
-  id: string;
-  body: string;
-  createdAt: string;
-  user: { id: string; username: string; displayName: string; avatarUrl: string | null };
-}
-
 interface Submission {
   id: string;
   mediaUrl: string;
@@ -57,6 +55,8 @@ interface Submission {
   caption: string | null;
   vetoStatus: string;
   vetoDeadline: string | null;
+  /** The others said no, and one more photo may be sent */
+  canRetry: boolean;
   xpAwarded: number;
   approveCount: number;
   rejectCount: number;
@@ -110,8 +110,6 @@ export default function QuestDetailPage() {
   const [editPicked, setEditPicked] = useState<PickedItem[]>([]); // new files to add
   const [editSaving, setEditSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
-  const [commentSubmitting, setCommentSubmitting] = useState<string | null>(null);
   const { user: currentUser } = useUser();
   const currentUserId = currentUser?.id || null;
 
@@ -152,9 +150,8 @@ export default function QuestDetailPage() {
     const isImage = file.type.startsWith("image/");
     const isVideo = file.type.startsWith("video/");
     if (!isImage && !isVideo) { toast.error("Зураг эсвэл видео сонгоно уу"); return null; }
-    const maxSize = isVideo ? 80 * 1024 * 1024 : 10 * 1024 * 1024;
-    if (file.size > maxSize) {
-      toast.error(isVideo ? "Видео 80MB-аас бага байх ёстой" : "Зураг 10MB-аас бага байх ёстой");
+    if (file.size > (isVideo ? MAX_VIDEO_MB : 10) * MB) {
+      toast.error(isVideo ? `Видео ${MAX_VIDEO_MB}MB-аас том байна. Богинохныг нь аваад үзээрэй` : "Зураг 10MB-аас бага байх ёстой");
       return null;
     }
     return { type: isVideo ? "VIDEO" : "IMAGE" };
@@ -233,7 +230,7 @@ export default function QuestDetailPage() {
     const signRes = await fetch("/api/cloudinary/sign", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ resourceType, shrink: true }),
+      body: JSON.stringify({ resourceType }),
     });
     const signData = await signRes.json();
     if (!signRes.ok) throw new Error(signData.error || "Cloudinary signature авч чадсангүй");
@@ -405,7 +402,7 @@ export default function QuestDetailPage() {
 
   async function deleteSubmission() {
     if (!mySubmission) return;
-    if (!confirm("Нотолгоогоо устгах уу?")) return;
+    if (!(await askConfirm({ title: "Нотолгоогоо устгах уу?", text: "Зураг бүрмөсөн устна. Хугацаа нь дуусаагүй бол дахин илгээж болно.", yes: "Устгах", danger: true }))) return;
     setDeleting(true);
     try {
       const res = await fetch(`/api/submissions/${mySubmission.id}`, { method: "DELETE" });
@@ -444,30 +441,6 @@ export default function QuestDetailPage() {
       toast.error("Сүлжээний алдаа");
     } finally {
       setRerolling(false);
-    }
-  }
-
-  async function submitComment(submissionId: string) {
-    const body = (commentDrafts[submissionId] || "").trim();
-    if (!body) return;
-    setCommentSubmitting(submissionId);
-    try {
-      const res = await fetch(`/api/submissions/${submissionId}/comments`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error || "Сэтгэгдэл илгээж чадсангүй");
-        return;
-      }
-      setCommentDrafts((prev) => ({ ...prev, [submissionId]: "" }));
-      loadSubmissions();
-    } catch {
-      toast.error("Сүлжээний алдаа");
-    } finally {
-      setCommentSubmitting(null);
     }
   }
 
@@ -574,7 +547,46 @@ export default function QuestDetailPage() {
           </AnimatedItem>
         )}
 
-        {!mySubmission && quest.isOpen && (
+        {mySubmission && !editing && (
+          <AnimatedItem>
+            <div className="game-card p-4">
+              <div className="flex items-center gap-3">
+                <span
+                  className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl ${
+                    mySubmission.vetoStatus === "APPROVED" ? "bg-neon-green text-[#00291A]" : mySubmission.vetoStatus === "REJECTED" ? "bg-neon-red text-[#2A0006]" : "bg-neon-gold text-[#241800]"
+                  }`}
+                >
+                  {mySubmission.vetoStatus === "APPROVED" ? <Check size={24} strokeWidth={3} aria-hidden="true" /> : mySubmission.vetoStatus === "REJECTED" ? <X size={24} strokeWidth={3} aria-hidden="true" /> : <Hourglass size={22} aria-hidden="true" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-[15px] font-bold">
+                    {mySubmission.vetoStatus === "APPROVED" ? `Батлагдлаа! +${mySubmission.xpAwarded} XP` : mySubmission.vetoStatus === "REJECTED" ? (quest.pairId ? "Хос чинь татгалзсан" : "Найзууд чинь татгалзсан") : quest.pairId ? "Хосынхоо хариуг хүлээж байна" : "Найзуудын санал хүлээж байна"}
+                  </h3>
+                  {mySubmission.vetoStatus === "PENDING" && (
+                    <p className="text-[13px] text-muted-foreground tnum">
+                      {mySubmission.approveCount} баталсан, {mySubmission.rejectCount} татгалзсан
+                    </p>
+                  )}
+                  {mySubmission.canRetry && (
+                    <p className="text-[13px] leading-snug text-muted-foreground">Хийсэн нь илүү тод харагдах зураг аваарай. Нэг л удаа дахин илгээж болно.</p>
+                  )}
+                </div>
+              </div>
+              {mySubmission.vetoStatus === "PENDING" && (
+                <div className="mt-3 flex gap-2">
+                  <button onClick={startEditing} className="btn-game-outline inline-flex flex-1 items-center justify-center gap-1.5">
+                    <Pencil size={16} aria-hidden="true" /> Засах
+                  </button>
+                  <button onClick={deleteSubmission} disabled={deleting} className="btn-game-outline inline-flex items-center justify-center gap-1.5 text-destructive">
+                    <Trash2 size={16} aria-hidden="true" /> {deleting ? "..." : "Устгах"}
+                  </button>
+                </div>
+              )}
+            </div>
+          </AnimatedItem>
+        )}
+
+        {(!mySubmission || mySubmission.canRetry) && quest.isOpen && (
           <AnimatedItem>
             <div id="submit" className="scroll-mt-20 space-y-4">
               <input
@@ -654,52 +666,16 @@ export default function QuestDetailPage() {
               ) : (
                 <div className="text-center">
                   <button onClick={() => fileRef.current?.click()} className="btn-game flex w-full items-center justify-center gap-2.5 !py-4 text-base">
-                    <Camera size={24} strokeWidth={2.4} aria-hidden="true" /> Хийсэн! Баталъя
+                    <Camera size={24} strokeWidth={2.4} aria-hidden="true" /> {mySubmission ? "Шинэ зураг илгээх" : "Хийсэн! Баталъя"}
                   </button>
                   <p className="mt-3 text-[13px] leading-snug text-muted-foreground">
-                    Зөвхөн өнөөдөр авсан зураг эсвэл видео. Зураг 10MB, видео 80MB хүртэл.
+                    Зөвхөн өнөөдөр авсан зураг эсвэл видео. Зураг 10MB, видео {MAX_VIDEO_MB}MB хүртэл.
                   </p>
-                  {quest.lobbyId && (
+                  {quest.lobbyId && !mySubmission && (
                     <button onClick={() => setDice(true)} className="press mt-1 inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-semibold text-muted-foreground disabled:opacity-50">
                       <Dices size={18} aria-hidden="true" /> Өөр quest-ээр солих
                     </button>
                   )}
-                </div>
-              )}
-            </div>
-          </AnimatedItem>
-        )}
-
-        {mySubmission && !editing && (
-          <AnimatedItem>
-            <div className="game-card p-4">
-              <div className="flex items-center gap-3">
-                <span
-                  className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl ${
-                    mySubmission.vetoStatus === "APPROVED" ? "bg-neon-green text-[#00291A]" : mySubmission.vetoStatus === "REJECTED" ? "bg-neon-red text-[#2A0006]" : "bg-neon-gold text-[#241800]"
-                  }`}
-                >
-                  {mySubmission.vetoStatus === "APPROVED" ? <Check size={24} strokeWidth={3} aria-hidden="true" /> : mySubmission.vetoStatus === "REJECTED" ? <X size={24} strokeWidth={3} aria-hidden="true" /> : <Hourglass size={22} aria-hidden="true" />}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-[15px] font-bold">
-                    {mySubmission.vetoStatus === "APPROVED" ? `Батлагдлаа! +${mySubmission.xpAwarded} XP` : mySubmission.vetoStatus === "REJECTED" ? (quest.pairId ? "Хос чинь татгалзсан" : "Найзууд чинь татгалзсан") : quest.pairId ? "Хосынхоо хариуг хүлээж байна" : "Найзуудын санал хүлээж байна"}
-                  </h3>
-                  {mySubmission.vetoStatus === "PENDING" && (
-                    <p className="text-[13px] text-muted-foreground tnum">
-                      {mySubmission.approveCount} баталсан, {mySubmission.rejectCount} татгалзсан
-                    </p>
-                  )}
-                </div>
-              </div>
-              {mySubmission.vetoStatus === "PENDING" && (
-                <div className="mt-3 flex gap-2">
-                  <button onClick={startEditing} className="btn-game-outline inline-flex flex-1 items-center justify-center gap-1.5">
-                    <Pencil size={16} aria-hidden="true" /> Засах
-                  </button>
-                  <button onClick={deleteSubmission} disabled={deleting} className="btn-game-outline inline-flex items-center justify-center gap-1.5 text-destructive">
-                    <Trash2 size={16} aria-hidden="true" /> {deleting ? "..." : "Устгах"}
-                  </button>
                 </div>
               )}
             </div>
@@ -919,56 +895,7 @@ export default function QuestDetailPage() {
                       </div>
                     )}
 
-                    {/* Comments */}
-                    <div className="mt-3 space-y-2.5">
-                      {sub.comments.length > 0 && (
-                        <div className="space-y-2">
-                          {sub.comments.map((c) => (
-                            <div key={c.id} className="flex items-start gap-2">
-                              <UserAvatar user={c.user} size={28} />
-                              <div className="flex-1 min-w-0">
-                                <div className="text-xs">
-                                  <span className="font-semibold">{c.user.displayName}</span>
-                                  <span className="text-muted-foreground/70 ml-2">
-                                    {clock(c.createdAt)}
-                                  </span>
-                                </div>
-                                <div className="text-sm break-words whitespace-pre-wrap">{c.body}</div>
-                              </div>
-                              {c.user.id !== currentUserId && <SafetyMenu kind="COMMENT" subjectId={c.id} person={c.user} onBlocked={loadSubmissions} className="-mr-2 -mt-2 h-11 w-9" />}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      <div className="flex gap-2">
-                        <input
-                          value={commentDrafts[sub.id] || ""}
-                          onChange={(e) =>
-                            setCommentDrafts((prev) => ({ ...prev, [sub.id]: e.target.value }))
-                          }
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" && !e.shiftKey) {
-                              e.preventDefault();
-                              submitComment(sub.id);
-                            }
-                          }}
-                          placeholder="Сэтгэгдэл бичих..."
-                          maxLength={300}
-                          disabled={commentSubmitting === sub.id}
-                          aria-label="Сэтгэгдэл"
-                          className="min-h-11 min-w-0 flex-1 bg-secondary border border-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-volt/40 placeholder:text-muted-foreground/50"
-                        />
-                        <button
-                          onClick={() => submitComment(sub.id)}
-                          disabled={commentSubmitting === sub.id || !(commentDrafts[sub.id] || "").trim()}
-                          aria-label="Сэтгэгдэл илгээх"
-                          className="press flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-volt text-ink disabled:bg-secondary disabled:text-muted-foreground"
-                        >
-                          <Send size={18} aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
+                    <SubmissionComments submissionId={sub.id} comments={sub.comments} myId={currentUserId} ownPhoto={isMine} onChange={loadSubmissions} />
                   </article>
                 );
               })}

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { askConfirm } from "@/components/Confirm";
 import { Skull, Sparkles } from "lucide-react";
 import type { AdminEffect } from "@/lib/admin/types";
 import { SkeletonList } from "@/components/Skeleton";
@@ -37,7 +38,7 @@ export default function AdminEffectsPage() {
   }, [load]);
 
   async function revoke(id: string) {
-    if (!confirm("Энэ ид шидийг зогсоох уу?")) return;
+    if (!(await askConfirm({ title: "Энэ ид шидийг зогсоох уу?", yes: "Зогсоох", danger: true }))) return;
     setActing(id);
     try {
       const r = await fetch("/api/admin/effects", {

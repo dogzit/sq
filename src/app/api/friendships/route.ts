@@ -2,9 +2,15 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isBlocked } from "@/lib/blocks";
+import { canReach } from "@/lib/contact";
 import { checkAchievements } from "@/lib/achievements";
 import { keepAlive } from "@/lib/keep-alive";
 import { createNotification } from "@/lib/notifications";
+import { rateLimit } from "@/lib/rate-limit";
+
+const DAY = 24 * 60 * 60 * 1000;
+/** After a no, the same person can ask again this many days later. */
+const QUIET_DAYS = 30;
 
 // GET — list current user's friendships
 // ?status=ACCEPTED → friends, ?status=PENDING → incoming + outgoing requests
@@ -54,7 +60,9 @@ export async function POST(request: Request) {
 
   const addressee = await prisma.user.findUnique({ where: { id: addresseeId } });
   if (!addressee) return NextResponse.json({ error: "Хэрэглэгч олдсонгүй" }, { status: 404 });
-  if (await isBlocked(user.id, addresseeId)) return NextResponse.json({ error: "Хүсэлт илгээх боломжгүй" }, { status: 403 });
+  // The same words for a block and for the age rule, so that neither is given away
+  const refused = () => NextResponse.json({ error: "Энэ хүнд хүсэлт илгээх боломжгүй" }, { status: 403 });
+  if ((await isBlocked(user.id, addresseeId)) || !(await canReach(user, addressee))) return refused();
 
   // Check existing in either direction
   const existing = await prisma.friendship.findFirst({
@@ -89,9 +97,20 @@ export async function POST(request: Request) {
       }
       return NextResponse.json({ error: "Хүсэлт илгээгдсэн байна" }, { status: 409 });
     }
-    if (existing.status === "BLOCKED") {
-      return NextResponse.json({ error: "Хүсэлт илгээх боломжгүй" }, { status: 403 });
+    if (existing.status === "BLOCKED") return refused();
+    if (existing.requesterId === user.id && existing.updatedAt.getTime() > Date.now() - QUIET_DAYS * DAY) {
+      return NextResponse.json({ error: "Одоогоор хүсэлт явуулах боломжгүй. Дараа дахин оролдоорой" }, { status: 409 });
     }
+  }
+
+  const perDay = await rateLimit(`friend-ask:${user.id}`, { maxRequests: 20, windowMs: DAY });
+  // Asking and taking it back again and again would send a message every time
+  const perPerson = perDay.success && (await rateLimit(`friend-ask:${user.id}:${addresseeId}`, { maxRequests: 3, windowMs: 7 * DAY }));
+  if (!perPerson || !perPerson.success) {
+    return NextResponse.json({ error: "Өнөөдөр олон хүсэлт явуулсан байна. Маргааш дахин оролдоорой" }, { status: 429 });
+  }
+
+  if (existing) {
     // DECLINED — reuse the row for a new request from whoever asks this time,
     // so a pair never ends up with two rows
     {
@@ -105,6 +124,7 @@ export async function POST(request: Request) {
         title: "Найзын хүсэлт",
         body: `${user.displayName} чамтай найз болъё гэж байна`,
         metadata: { friendshipId: updated.id, userId: user.id, username: user.username },
+        fromUserId: user.id,
       }).catch(() => {});
       return NextResponse.json({ friendship: updated });
     }
@@ -120,6 +140,7 @@ export async function POST(request: Request) {
     title: "Найзын хүсэлт",
     body: `${user.displayName} чамтай найз болъё гэж байна`,
     metadata: { friendshipId: friendship.id, userId: user.id, username: user.username },
+    fromUserId: user.id,
   }).catch(() => {});
 
   return NextResponse.json({ friendship }, { status: 201 });

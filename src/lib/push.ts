@@ -20,6 +20,10 @@ export interface PushPayload {
   url?: string;
   type?: string;
   metadata?: Record<string, unknown>;
+  /** A new message with the same tag takes the place of the old one on the screen */
+  tag?: string;
+  /** How long the push service keeps it for a phone that is off. Default: four weeks */
+  ttlSeconds?: number;
 }
 
 /**
@@ -47,6 +51,7 @@ export async function sendPushToUsers(userIds: string[], payload: PushPayload) {
     url: payload.url || "/notifications",
     type: payload.type,
     metadata: payload.metadata,
+    tag: payload.tag,
   });
 
   const deadIds: string[] = [];
@@ -60,7 +65,8 @@ export async function sendPushToUsers(userIds: string[], payload: PushPayload) {
             endpoint: s.endpoint,
             keys: { p256dh: s.p256dh, auth: s.auth },
           },
-          body
+          body,
+          { TTL: payload.ttlSeconds }
         );
         usedIds.push(s.id);
       } catch (err: unknown) {

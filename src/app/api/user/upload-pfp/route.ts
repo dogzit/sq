@@ -30,6 +30,8 @@ export async function POST(req: NextRequest) {
         folder: "sidequest/avatars",
         public_id: `pfp_${user.id}`,
         overwrite: true,
+        // The old picture has the same name and must not stay in the copies around the world
+        invalidate: true,
         transformation: [
           { width: 400, height: 400, crop: "fill", gravity: "face" },
           { quality: "auto", fetch_format: "auto" },

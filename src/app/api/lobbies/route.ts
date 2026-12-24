@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { checkAchievements } from "@/lib/achievements";
 import { keepAlive } from "@/lib/keep-alive";
-import { generateLobbyCode } from "@/lib/utils";
+import { freshCode } from "@/lib/lobbies";
 import { fillDailyQuests } from "@/lib/quests";
 import { rateLimit } from "@/lib/rate-limit";
 import { lobbyCreateSchema } from "@/lib/validations";
@@ -44,15 +44,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Өдөрт 5-аас олон баг үүсгэхгүй. Маргааш дахин оролдоно уу" }, { status: 429 });
   }
 
-  let code = generateLobbyCode();
-  while (await prisma.lobby.findUnique({ where: { code } })) {
-    code = generateLobbyCode();
-  }
-
   const lobby = await prisma.lobby.create({
     data: {
       name,
-      code,
+      code: await freshCode(),
       ownerId: user.id,
       ...(maxMembers ? { maxMembers } : {}),
       members: {

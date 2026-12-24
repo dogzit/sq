@@ -56,6 +56,10 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   if (friendship.requesterId !== user.id && friendship.addresseeId !== user.id) {
     return NextResponse.json({ error: "Эрх алга" }, { status: 403 });
   }
+  // A no is remembered for a while. Whoever got it cannot erase it to ask again at once.
+  if (friendship.status === "DECLINED" && friendship.requesterId === user.id) {
+    return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
+  }
 
   await prisma.$transaction(async (tx) => {
     await endPairBetween(tx, friendship.requesterId, friendship.addresseeId);

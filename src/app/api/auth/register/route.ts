@@ -27,6 +27,7 @@ export async function POST(request: Request) {
       birthDate,
       guardianEmail: isMinor(birthDate) ? parsed.data.guardianEmail : null,
       termsVersion: LEGAL_VERSION,
+      joinCode: parsed.data.joinCode ?? null,
     };
 
     const perEmail = await rateLimit(`register:${email}`, { maxRequests: 5, windowMs: 15 * 60_000 });

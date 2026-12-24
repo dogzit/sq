@@ -6,9 +6,11 @@ import TopBar from "@/components/TopBar";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Brain, ChevronRight, Copy, Crown, LogOut, PenLine, Share2, Siren, Sparkles, UserPlus, X } from "lucide-react";
+import { Brain, ChevronRight, Copy, Crown, LogOut, PenLine, QrCode, Share2, Siren, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import BossStage from "@/components/boss/BossStage";
+import { askConfirm } from "@/components/Confirm";
+import InviteSheet, { copyText, shareTeam } from "@/components/InviteSheet";
 import QuestCard from "@/components/QuestCard";
 import LobbyChat from "@/components/LobbyChat";
 import TitleTag from "@/components/TitleTag";
@@ -64,7 +66,6 @@ export default function LobbyDetailPage() {
   const [tab, setTab] = useState<"members" | "chat" | "quests" | "trivia">("quests");
   const [generating, setGenerating] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
-  const [inviteUsername, setInviteUsername] = useState("");
 
   const lobbyId = params.lobbyId as string;
 
@@ -109,7 +110,7 @@ export default function LobbyDetailPage() {
   }
 
   async function startEmergency() {
-    if (!confirm("15 минутын яаралтай quest эхлүүлэх үү? Бүх гишүүнд мэдэгдэл, имэйл очно.")) return;
+    if (!(await askConfirm({ title: "Яаралтай quest эхлүүлэх үү?", text: "15 минут үргэлжилнэ. Бүх гишүүнд мэдэгдэл, имэйл очно.", yes: "Эхлүүлэх", danger: true }))) return;
     setBusy(true);
     if (await send("/api/quests/emergency", "POST", { lobbyId })) {
       toast.success("Яаралтай quest эхэллээ!");
@@ -129,7 +130,7 @@ export default function LobbyDetailPage() {
   }
 
   async function removeMember(userId: string, displayName: string) {
-    if (!confirm(`${displayName}-г багаас хасах уу? Энэ баг дахь XP нь устана.`)) return;
+    if (!(await askConfirm({ title: `${displayName}-г багаас хасах уу?`, text: "Энэ баг дахь XP нь устана. Хуучин кодоороо дахин орж чадахгүй, чи урьвал л буцаж ирнэ.", yes: "Хасах", danger: true }))) return;
     setBusy(true);
     if (await send(`/api/lobbies/${lobbyId}/members/${userId}`, "DELETE")) {
       toast.success("Гишүүнийг хаслаа");
@@ -139,10 +140,8 @@ export default function LobbyDetailPage() {
   }
 
   async function leave(myId: string, isLast: boolean) {
-    const question = isLast
-      ? "Чи сүүлийн гишүүн. Гарвал баг хаагдана. Гарах уу?"
-      : "Багаас гарах уу? Энэ баг дахь XP чинь устана.";
-    if (!confirm(question)) return;
+    const text = isLast ? "Чи сүүлийн гишүүн. Гарвал баг хаагдана." : "Энэ баг дахь XP чинь устана.";
+    if (!(await askConfirm({ title: "Багаас гарах уу?", text, yes: "Гарах", danger: true }))) return;
     setBusy(true);
     if (await send(`/api/lobbies/${lobbyId}/members/${myId}`, "DELETE")) {
       toast.success("Багаас гарлаа");
@@ -151,33 +150,6 @@ export default function LobbyDetailPage() {
       return;
     }
     setBusy(false);
-  }
-
-  async function sendInvite() {
-    const username = inviteUsername.trim().replace(/^@/, "");
-    if (!username) return;
-    if (await send("/api/lobbies/invite", "POST", { lobbyId, username })) {
-      toast.success(`@${username} руу урилга явлаа`);
-      setInviteUsername("");
-      setShowInvite(false);
-    }
-  }
-
-  async function copyCode() {
-    try {
-      await navigator.clipboard.writeText(lobby?.code || "");
-      toast.success("Код хуулагдлаа!");
-    } catch {
-      toast.error("Хуулж чадсангүй. Кодоо гараар бичээрэй");
-    }
-  }
-
-  /** The phone's own share sheet, or the clipboard where there is none. */
-  async function shareCode() {
-    if (!lobby) return;
-    const text = `SideQuest дээр "${lobby.name}" багт нэгдээрэй. Код: ${lobby.code}`;
-    if (!navigator.share) return copyCode();
-    await navigator.share({ text, url: `${window.location.origin}/lobbies` }).catch(() => {});
   }
 
   if (!lobby && error) {
@@ -231,40 +203,26 @@ export default function LobbyDetailPage() {
         {/* Invite Code */}
         <AnimatedItem>
           <div className="flex items-stretch gap-2.5">
-            <button onClick={copyCode} aria-label={`Код ${lobby.code}, хуулах`} className="press flex min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-secondary px-4 py-2.5">
+            <button onClick={() => copyText(lobby.code, "Код хуулагдлаа!")} aria-label={`Код ${lobby.code}, хуулах`} className="press flex min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-secondary px-4 py-2.5">
               <span className="text-left">
                 <span className="block text-xs text-muted-foreground">Багийн код</span>
                 <span className="block font-mono text-xl font-bold tracking-[0.18em]">{lobby.code}</span>
               </span>
               <Copy size={18} className="flex-shrink-0 text-muted-foreground" aria-hidden="true" />
             </button>
-            <button onClick={shareCode} aria-label="Код илгээх" className="btn-game flex w-14 items-center justify-center !px-0">
+            <button onClick={() => shareTeam(lobby)} aria-label="Урих холбоос илгээх" className="btn-game flex w-14 items-center justify-center !px-0">
               <Share2 size={21} aria-hidden="true" />
             </button>
             <button
-              onClick={() => setShowInvite(!showInvite)}
-              aria-expanded={showInvite}
-              aria-label="Нэрээр нь урих"
+              onClick={() => setShowInvite(true)}
+              aria-label="QR код, нэрээр урих"
               className="btn-game-outline flex w-14 items-center justify-center !px-0"
             >
-              <UserPlus size={21} aria-hidden="true" />
+              <QrCode size={21} aria-hidden="true" />
             </button>
           </div>
 
-          {showInvite && (
-            <form onSubmit={(e) => { e.preventDefault(); sendInvite(); }} className="mt-3 flex gap-2.5">
-              <input
-                autoFocus
-                value={inviteUsername}
-                onChange={(e) => setInviteUsername(e.target.value)}
-                placeholder="@username"
-                aria-label="Найзын username"
-                autoCapitalize="none"
-                className="min-w-0 flex-1 rounded-xl border border-border bg-secondary px-4 py-3 focus:outline-none focus:ring-2 focus:ring-volt/40 placeholder:text-muted-foreground"
-              />
-              <button type="submit" className="btn-game">Урих</button>
-            </form>
-          )}
+          <InviteSheet open={showInvite} onClose={() => setShowInvite(false)} team={lobby} canManage={canManage} onChange={load} />
         </AnimatedItem>
 
         {/* Tabs */}
@@ -370,7 +328,7 @@ export default function LobbyDetailPage() {
             </div>
           )}
 
-          {tab === "chat" && <LobbyChat lobbyId={lobby.id} />}
+          {tab === "chat" && <LobbyChat lobbyId={lobby.id} canManage={canManage} />}
 
           {tab === "quests" && (
             <div className="space-y-2.5">

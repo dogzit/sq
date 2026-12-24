@@ -4,11 +4,13 @@ import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import AuthScreen, { CodeInput } from "@/components/auth/AuthScreen";
+import { useJoinCode } from "@/lib/join-code";
 
 export default function VerifyPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const email = searchParams.get("email") || "";
+  const join = useJoinCode();
 
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
@@ -55,7 +57,7 @@ export default function VerifyPage() {
       }
 
       toast.success("Баталгаажлаа!");
-      router.push("/dashboard");
+      router.push(data.lobbyId ? `/lobbies/${data.lobbyId}` : join ? `/join/${join}` : "/dashboard");
     } catch {
       toast.error("Сүлжээний алдаа гарлаа");
     } finally {

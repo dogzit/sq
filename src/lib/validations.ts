@@ -23,8 +23,12 @@ export function guardianProblem(birth: Date, own: string, guardian: string | und
 
 export const consentSchema = z.object({ agree, birthDate: birthDate.optional(), guardianEmail });
 
+/** The code in a team's link. A broken one must not stop a sign-up. */
+const joinCode = z.string().trim().toUpperCase().regex(/^[A-Z2-9]{6}$/).optional().catch(undefined);
+
 export const registerSchema = z.object({
   agree,
+  joinCode,
   birthDate,
   guardianEmail,
   email: z.string().email("Имэйл буруу байна"),

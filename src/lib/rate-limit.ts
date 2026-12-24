@@ -32,7 +32,7 @@ export async function rateLimit(
  * A whole school can sit behind one IP address, so these limits only stop floods.
  * Guessing is stopped by the limits per account and per code.
  */
-export function rateLimitByIp(request: Request, endpoint: string, limit?: Limit) {
+export function rateLimitByIp(request: { headers: Headers }, endpoint: string, limit?: Limit) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
     || request.headers.get("x-real-ip")
     || "unknown";

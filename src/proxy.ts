@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { jwtVerify } from "jose";
 import { getJwtSecret } from "@/lib/jwt-secret";
-
+import { SESSION_COOKIE, renewedToken, verifyToken } from "@/lib/session-token";
 
 const publicPaths = [
   "/login",
   "/register",
   "/verify",
   "/forgot-password",
+  // The link of a team, opened by people who have no account yet
+  "/join/",
   "/help",
   "/impact",
   "/terms",
@@ -69,21 +70,25 @@ export default async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // Read outside the try: a missing secret is a server fault, not a bad token.
-  const secret = getJwtSecret();
-  try {
-    const { payload } = await jwtVerify(token, secret);
-    const headers = new Headers(request.headers);
-    headers.set("x-user-id", payload.userId as string);
-    headers.set("x-username", payload.username as string);
-    return NextResponse.next({ request: { headers } });
-  } catch {
+  // Read first: a missing secret is a server fault, not a bad token.
+  getJwtSecret();
+  const payload = await verifyToken(token);
+  if (!payload) {
     const response = pathname.startsWith("/api/")
       ? NextResponse.json({ error: "Unauthorized" }, { status: 401 })
       : NextResponse.redirect(new URL("/login", request.url));
     response.cookies.delete("token");
     return response;
   }
+
+  const headers = new Headers(request.headers);
+  headers.set("x-user-id", payload.userId);
+  headers.set("x-username", payload.username);
+  const response = NextResponse.next({ request: { headers } });
+  // Whoever keeps coming back stays signed in. Pages only: an API answer that signs out must have the last word.
+  const renewed = pathname.startsWith("/api/") ? null : await renewedToken(payload);
+  if (renewed) response.cookies.set("token", renewed, SESSION_COOKIE);
+  return response;
 }
 
 export const config = {

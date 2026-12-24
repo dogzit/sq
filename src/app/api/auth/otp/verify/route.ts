@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { askGuardian } from "@/lib/consent";
 import { keepAlive } from "@/lib/keep-alive";
+import { isMinor } from "@/lib/legal";
+import { joinWaiting } from "@/lib/lobbies";
 import { startSession } from "@/lib/auth";
 import { OTP_MAX_ATTEMPTS, consumeUserOtp, findUserByEmail, normalizeEmail } from "@/lib/otp";
 import { rateLimitByIp } from "@/lib/rate-limit";
@@ -59,6 +61,7 @@ export async function POST(request: Request) {
             birthDate: pending.birthDate,
             termsVersion: pending.termsVersion,
             termsAcceptedAt: pending.termsVersion ? pending.createdAt : null,
+            joinCode: pending.joinCode,
           },
         });
         await tx.pendingSignup.delete({ where: { id: pending.id } });
@@ -67,9 +70,12 @@ export async function POST(request: Request) {
 
       if (pending.guardianEmail) keepAlive(askGuardian(user, pending.guardianEmail));
       await startSession(user);
+      // Under 18 the team waits for the parent's answer (see /api/consent)
+      const team = isMinor(user.birthDate) ? null : await joinWaiting(user.id);
 
       return NextResponse.json({
         verified: true,
+        lobbyId: team?.id ?? null,
         user: {
           id: user.id,
           email: user.email,

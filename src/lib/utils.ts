@@ -6,12 +6,9 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function generateLobbyCode(): string {
+  // 32 letters, so five random bits pick one. Math.random() could be guessed from earlier codes.
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let i = 0; i < 6; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return code;
+  return Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) => chars[byte & 31]).join("");
 }
 
 // ── Leveling (quadratic curve) ──

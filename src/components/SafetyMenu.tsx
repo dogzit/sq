@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Ban, Flag, MoreHorizontal } from "lucide-react";
+import { Ban, Flag, MoreHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { mutate } from "swr";
 import Sheet from "@/components/Sheet";
@@ -21,11 +21,13 @@ const send = (url: string, body: object) =>
 const failed = (e: unknown) => void toast.error(e instanceof ApiError ? e.message : "Сүлжээ алга. Дахин оролдоно уу");
 
 /** The "..." button on other people's things: report it to the admins, or block the person. */
-export default function SafetyMenu({ kind, subjectId, person, onBlocked, className = "h-11 w-11" }: {
+export default function SafetyMenu({ kind, subjectId, person, onBlocked, onRemove, className = "h-11 w-11" }: {
   kind: "USER" | "MESSAGE" | "COMMENT" | "SUBMISSION";
   subjectId?: string;
   person: { id: string; displayName: string };
   onBlocked?: () => void;
+  /** Take the thing away for everybody. Only for people who may do that, like the leader of a team. */
+  onRemove?: () => void;
   className?: string;
 }) {
   const [view, setView] = useState<"menu" | "report" | "block" | null>(null);
@@ -71,6 +73,13 @@ export default function SafetyMenu({ kind, subjectId, person, onBlocked, classNa
       <Sheet open={view !== null} onClose={() => setView(null)} title={view === "report" ? "Юу болсон бэ?" : view === "block" ? `${person.displayName}-г блоклох уу?` : person.displayName}>
         {view === "menu" && (
           <ul>
+            {onRemove && (
+              <li className="border-b border-border">
+                <button onClick={() => { setView(null); onRemove(); }} className="flex min-h-14 w-full items-center gap-3.5 text-left font-semibold">
+                  <Trash2 size={21} aria-hidden="true" /> Устгах
+                </button>
+              </li>
+            )}
             <li className="border-b border-border">
               <button onClick={() => setView("report")} className="flex min-h-14 w-full items-center gap-3.5 text-left font-semibold">
                 <Flag size={21} aria-hidden="true" /> Админд мэдэгдэх

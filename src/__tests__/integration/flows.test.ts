@@ -47,6 +47,26 @@ vi.mock("@/lib/email", () => ({
   sendEmergencyQuestEmail: async (to: string[]) => void mail.emergency.push(to),
 }));
 
+// The files live at Cloudinary. The tests only note which ones would be deleted.
+const files = vi.hoisted(() => ({ gone: [] as string[], stored: [] as { public_id: string; created_at: string }[] }));
+vi.mock("@/lib/cloudinary", () => ({
+  default: {
+    uploader: { destroy: async (id: string) => void files.gone.push(id) },
+    api: { resources: async (o: { resource_type: string }) => ({ resources: o.resource_type === "image" ? files.stored : [] }) },
+    utils: { api_sign_request: () => "signature" },
+  },
+}));
+
+// What would arrive on the phones
+const phones = vi.hoisted(() => ({ got: [] as { to: string; title: string; body: string; url: string; ttl?: number }[] }));
+vi.mock("web-push", () => ({
+  default: {
+    setVapidDetails: () => {},
+    sendNotification: async (sub: { endpoint: string }, body: string, options: { TTL?: number }) =>
+      void phones.got.push({ ...JSON.parse(body), to: sub.endpoint.split("/").pop(), ttl: options.TTL }),
+  },
+}));
+
 // No forecast and no AI: quests come from the hand-written pool
 vi.mock("@/lib/weather", () => ({ getWeather: async () => null }));
 
@@ -131,7 +151,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
     handler: unknown,
     { body, params = {}, query = "" }: { body?: unknown; params?: object; query?: string } = {},
   ) {
-    const { createToken } = await import("@/lib/auth");
+    const { createToken } = await import("@/lib/session-token");
     jar.clear();
     if (user) {
       const token = { userId: user.id, username: user.username, sv: user.sessionVersion };
@@ -148,7 +168,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
 
   /** The same request several times at once, all signed in as one user. */
   async function parallel(user: User, times: number, handler: unknown, opts: Parameters<typeof call>[2]) {
-    const { createToken } = await import("@/lib/auth");
+    const { createToken } = await import("@/lib/session-token");
     jar.set("token", await createToken({ userId: user.id, username: user.username, sv: user.sessionVersion }));
     // Every request waits at its session check, then all continue together. They start one by one
     // because Vitest returns the real `next/headers` when a mocked module is imported in parallel.
@@ -167,7 +187,9 @@ describe.skipIf(!url)("routes against Postgres", () => {
     return results.map((r) => r.status).sort();
   }
 
-  const photo = "https://res.cloudinary.com/ours/image/upload/a.jpg";
+  /** Link of a photo that nobody has sent yet. A photo can be used once. */
+  const shot = (kind: "image" | "video" = "image") =>
+    `https://res.cloudinary.com/ours/${kind}/upload/v1/sidequest/submissions/t${Date.now().toString(36)}${n++}.${kind === "image" ? "jpg" : "mp4"}`;
   /** Date of birth of someone who turned `age` last month or so. */
   const birthday = (age: number) => {
     const d = new Date(Date.now() - 40 * 24 * HOUR);
@@ -254,7 +276,10 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect((await call(kid, quests)).status).toBe(200);
       await db.user.update({ where: { id: kid.id }, data: { isProfileComplete: true } });
       const { GET: search } = await import("@/app/api/users/route");
-      expect((await call(await makeUser(), search, { query: `?q=${name}` })).data.users).toHaveLength(1);
+      const classmate = await makeUser({ birthDate: new Date(birthday(14)) });
+      await db.guardianConsent.create({ data: { userId: classmate.id, email: parent, tokenHash: `h-${classmate.id}`, status: "GRANTED" } });
+      expect((await call(classmate, search, { query: `?q=${name}` })).data.users).toHaveLength(1);
+      expect((await call(await makeUser(), search, { query: `?q=${name}` })).data.users).toEqual([]); // an adult
       expect(await db.guardianConsent.findUnique({ where: { userId: kid.id } })).toMatchObject({ guardianName: "Дорж", termsVersion: LEGAL_VERSION });
 
       expect((await say({ action: "refuse" })).data.status).toBe("REFUSED");
@@ -264,6 +289,59 @@ describe.skipIf(!url)("routes against Postgres", () => {
       // After a no, another address does not help
       expect((await call(kid, again, { body: { agree: true, guardianEmail: `other-${parent}` } })).status).toBe(409);
       expect(mail.guardian.has(`other-${parent}`)).toBe(false);
+    });
+
+    it("lets a parent delete the account, but only after an answer", async () => {
+      const { POST: answer } = await import("@/app/api/consent/route");
+      const { askGuardian } = await import("@/lib/consent");
+      const kid = await makeUser({ birthDate: new Date(birthday(14)) });
+      await makeUser({ isAdmin: true });
+      const parent = `del-${kid.username}@test.local`;
+      expect(await askGuardian(kid, parent)).toBe("sent");
+      const say = (body: object) => call(null, answer, { body: { token: mail.guardian.get(parent), ...body } });
+      expect((await say({ action: "delete" })).status).toBe(409);
+      await say({ action: "refuse" });
+      expect((await say({ action: "delete" })).data).toEqual({ deleted: true });
+      expect(await db.user.count({ where: { id: kid.id } })).toBe(0);
+      expect((await say({ action: "view" })).status).toBe(404);
+    });
+
+    it("keeps the team of a link until the player may enter it", async () => {
+      const { POST: register } = await import("@/app/api/auth/register/route");
+      const { POST: verify } = await import("@/app/api/auth/otp/verify/route");
+      const { POST: answer } = await import("@/app/api/consent/route");
+      const { POST: join } = await import("@/app/api/lobbies/join/route");
+      const team = await makeLobby([await makeUser()]);
+      const { code } = await db.lobby.update({ where: { id: team.id }, data: { code: (await import("@/lib/utils")).generateLobbyCode() } });
+      const isIn = (userId: string) => db.lobbyMember.count({ where: { lobbyId: team.id, userId } });
+      const signUp = async (name: string, more: object) => {
+        const email = `${name}@test.local`;
+        await call(null, register, { body: { email, username: name, displayName: name, password: "secret123", agree: true, joinCode: code.toLowerCase(), ...more } });
+        const done = await call(null, verify, { body: { email, code: mail.otp.get(email) } });
+        return { ...done.data, user: await db.user.findUniqueOrThrow({ where: { email } }) };
+      };
+      const stamp = Date.now().toString(36);
+
+      const adult = await signUp(`ja${stamp}`, { birthDate: "2000-05-01" });
+      expect(adult.lobbyId).toBe(team.id);
+      expect(await isIn(adult.user.id)).toBe(1);
+      expect(adult.user.joinCode).toBeNull();
+
+      const parent = `jp${stamp}@test.local`;
+      const kid = await signUp(`jk${stamp}`, { birthDate: birthday(15), guardianEmail: parent });
+      expect(kid.lobbyId).toBeNull();
+      expect(await isIn(kid.user.id)).toBe(0);
+      await vi.waitFor(() => expect(mail.guardian.has(parent)).toBe(true));
+      await call(null, answer, { body: { token: mail.guardian.get(parent), action: "grant", name: "Дорж", relation: "Аав", adult: true } });
+      expect(await isIn(kid.user.id)).toBe(1);
+
+      // An account that has not agreed to the terms yet: the code waits as well
+      const old = await makeUser({ termsVersion: null });
+      expect((await call(old, join, { body: { code } })).data).toEqual({ waiting: true });
+      expect(await isIn(old.id)).toBe(0);
+      const { POST: consent } = await import("@/app/api/auth/consent/route");
+      await call(old, consent, { body: { agree: true } });
+      expect(await isIn(old.id)).toBe(1);
     });
 
     it("asks older accounts for the terms, and gives children 14 days for the parent", async () => {
@@ -340,7 +418,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
   describe("quests and votes", () => {
     const submit = async (user: User, questId: string) => {
       const { POST } = await import("@/app/api/submissions/route");
-      return call(user, POST, { body: { questId, mediaUrl: photo, mediaType: "IMAGE" } });
+      return call(user, POST, { body: { questId, mediaUrl: shot(), mediaType: "IMAGE" } });
     };
     const vote = async (user: User, submissionId: string, verdict: string) => {
       const { POST } = await import("@/app/api/submissions/[submissionId]/vote/route");
@@ -418,6 +496,102 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect((await submit(a, late.id)).status).toBe(410);
     });
 
+    it("gives one second try after a no, and none after an admin's no", async () => {
+      const { GET } = await import("@/app/api/submissions/route");
+      const [a, b] = [await makeUser(), await makeUser()];
+      const quest = await makeQuest((await makeLobby([a, b])).id);
+      const first = (await submit(a, quest.id)).data.submission;
+      const mine = async () => (await call(a, GET, { query: `?questId=${quest.id}` })).data.submissions[0];
+      expect((await submit(a, quest.id)).status).toBe(409); // still open
+      await vote(b, first.id, "REJECT");
+      expect(await mine()).toMatchObject({ vetoStatus: "REJECTED", canRetry: true });
+
+      const second = await submit(a, quest.id);
+      expect(second).toMatchObject({ status: 201, data: { pending: true, submission: { id: first.id, vetoStatus: "PENDING", rejectCount: 0, retried: true } } });
+      expect(await db.vetoVote.count({ where: { submissionId: first.id } })).toBe(0);
+      await vi.waitFor(() => expect(files.gone).toContain(first.mediaUrl.match(/sidequest\/.*(?=\.)/)[0]));
+      await vote(b, first.id, "REJECT");
+      expect((await mine()).canRetry).toBe(false);
+      expect((await submit(a, quest.id)).status).toBe(409);
+
+      const other = await makeQuest(quest.lobbyId);
+      const { id } = (await submit(a, other.id)).data.submission;
+      await db.questSubmission.update({ where: { id }, data: { vetoStatus: "REJECTED", vetoDeadline: null } });
+      expect((await submit(a, other.id)).status).toBe(409);
+    });
+
+    it("takes a photo once, and only from our own folder", async () => {
+      const { POST } = await import("@/app/api/submissions/route");
+      const { PATCH } = await import("@/app/api/submissions/[submissionId]/route");
+      const [a, b] = [await makeUser(), await makeUser()];
+      const { id: lobbyId } = await makeLobby([a, b]);
+      const send = async (user: User, body: object) => call(user, POST, { body: { questId: (await makeQuest(lobbyId)).id, ...body } });
+      const used = shot();
+      const sent = await send(a, { mediaUrl: used });
+      expect(sent.status).toBe(201);
+      expect((await send(b, { mediaUrl: used })).status).toBe(400);
+      expect((await send(b, { mediaUrl: shot(), extraMediaUrls: [used] })).status).toBe(400);
+      expect((await send(b, { mediaUrl: used.replace("/v1/", "/v2/") })).status).toBe(400);
+      expect((await send(b, { mediaUrl: used.replace("submissions/", "pfp/x") })).status).toBe(400);
+      expect((await send(b, { mediaUrl: used.replace("/ours/", "/theirs/") })).status).toBe(400);
+      // The kind of file is read from the link, whatever the browser says
+      expect((await send(b, { mediaUrl: shot("video"), mediaType: "IMAGE" })).data.submission.mediaType).toBe("VIDEO");
+
+      const params = { submissionId: sent.data.submission.id };
+      const other = (await send(b, { mediaUrl: shot() })).data.submission.mediaUrl;
+      expect((await call(a, PATCH, { params, body: { mediaUrl: other } })).status).toBe(400);
+      expect((await call(a, PATCH, { params, body: { mediaUrl: used, extraMediaUrls: [shot()] } })).data.mediaChanged).toBe(true);
+    });
+
+    it("deletes the files with the photo, but keeps one that a report is about", async () => {
+      const { DELETE } = await import("@/app/api/submissions/[submissionId]/route");
+      const { POST: report } = await import("@/app/api/reports/route");
+      const { PATCH: decide } = await import("@/app/api/admin/reports/route");
+      const [a, b, admin] = [await makeUser(), await makeUser(), await makeUser({ isAdmin: true })];
+      const lobby = await makeLobby([a, b]);
+      const fileOf = (sub: { mediaUrl: string }) => sub.mediaUrl.match(/sidequest\/.*(?=\.)/)![0];
+      const plain = (await submit(a, (await makeQuest(lobby.id)).id)).data.submission;
+      expect((await call(a, DELETE, { params: { submissionId: plain.id } })).status).toBe(200);
+      await vi.waitFor(() => expect(files.gone).toContain(fileOf(plain)));
+
+      const bad = (await submit(a, (await makeQuest(lobby.id)).id)).data.submission;
+      expect((await call(b, report, { body: { kind: "SUBMISSION", subjectId: bad.id, reason: "SEXUAL" } })).status).toBe(201);
+      await call(a, DELETE, { params: { submissionId: bad.id } });
+      await new Promise((r) => setTimeout(r, 100));
+      expect(files.gone).not.toContain(fileOf(bad));
+      const { id } = await db.report.findFirstOrThrow({ where: { targetId: a.id } });
+      expect((await call(admin, decide, { body: { id, action: "DISMISS" } })).status).toBe(200);
+      await vi.waitFor(() => expect(files.gone).toContain(fileOf(bad)));
+    });
+
+    it("sweeps forgotten files at night, on the live site only", async () => {
+      const { sweepMedia } = await import("@/lib/user-media");
+      const a = await makeUser();
+      const { mediaUrl } = (await submit(a, (await makeQuest(null)).id)).data.submission;
+      const shown = mediaUrl.match(/sidequest\/.*(?=\.)/)[0];
+      const old = new Date(Date.now() - 48 * HOUR).toISOString();
+      const lost = `sidequest/submissions/lost${n++}`;
+      files.stored = [
+        { public_id: shown, created_at: old },
+        { public_id: lost, created_at: old },
+        { public_id: "sidequest/submissions/uploading", created_at: new Date().toISOString() },
+      ];
+      expect(await sweepMedia()).toBe(0);
+      vi.stubEnv("VERCEL_ENV", "production");
+      expect(await sweepMedia()).toBe(1);
+      expect(files.gone).toContain(lost);
+      expect(files.gone).not.toContain(shown);
+
+      // A database that knows none of the files is the wrong one
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      files.stored = Array.from({ length: 60 }, (_, i) => ({ public_id: `sidequest/submissions/unknown${i}`, created_at: old }));
+      expect(await sweepMedia()).toBe(0);
+      expect(files.gone).not.toContain("sidequest/submissions/unknown0");
+      error.mockRestore();
+      vi.stubEnv("VERCEL_ENV", "");
+      files.stored = [];
+    });
+
     it("lets only the owner start an emergency quest, one at a time", async () => {
       const { POST } = await import("@/app/api/quests/emergency/route");
       const [a, b] = [await makeUser(), await makeUser()];
@@ -452,6 +626,64 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect(await db.lobby.findUnique({ where: { id: lobby.id } })).toMatchObject({ ownerId: b.id, isActive: true });
       expect((await remove(b, b)).status).toBe(200);
       expect(await db.lobby.findUnique({ where: { id: lobby.id } })).toMatchObject({ isActive: false });
+    });
+
+    it("keeps a removed member out until the leader invites them", async () => {
+      const { DELETE } = await import("@/app/api/lobbies/[lobbyId]/members/[userId]/route");
+      const { POST: join } = await import("@/app/api/lobbies/join/route");
+      const { POST: invite, PUT: respond } = await import("@/app/api/lobbies/invite/route");
+      const { POST: renew } = await import("@/app/api/lobbies/[lobbyId]/code/route");
+      const [a, b, c] = [await makeUser(), await makeUser(), await makeUser()];
+      const team = await makeLobby([a, b, c]);
+      const { generateLobbyCode } = await import("@/lib/utils");
+      const { code } = await db.lobby.update({ where: { id: team.id }, data: { code: generateLobbyCode() } });
+      const params = { lobbyId: team.id };
+      await call(a, DELETE, { params: { ...params, userId: c.id } });
+
+      expect((await call(c, join, { body: { code } })).status).toBe(403);
+      const ask = (who: User) => call(who, invite, { body: { lobbyId: team.id, username: c.username } });
+      expect((await ask(b)).status).toBe(403); // a member cannot undo it
+      const invited = await ask(a);
+      expect(invited.status).toBe(201);
+      expect((await call(c, respond, { body: { inviteId: invited.data.invite.id, action: "accept" } })).data.status).toBe("accepted");
+      // Leaving by oneself is no removal
+      await call(c, DELETE, { params: { ...params, userId: c.id } });
+      expect((await call(c, join, { body: { code: code.toLowerCase() } })).status).toBe(200);
+
+      expect((await call(b, renew, { params })).status).toBe(403);
+      const fresh = (await call(a, renew, { params })).data.code;
+      expect(fresh).not.toBe(code);
+      const late = await makeUser();
+      expect((await call(late, join, { body: { code } })).status).toBe(404);
+      expect((await call(late, join, { body: { code: fresh } })).status).toBe(200);
+    });
+
+    it("lets people take back their words, and a leader any message of the team", async () => {
+      const { POST: write } = await import("@/app/api/lobbies/[lobbyId]/messages/route");
+      const { DELETE: erase } = await import("@/app/api/lobbies/[lobbyId]/messages/[messageId]/route");
+      const { POST: comment } = await import("@/app/api/submissions/[submissionId]/comments/route");
+      const { DELETE: uncomment } = await import("@/app/api/submissions/[submissionId]/comments/[commentId]/route");
+      const { POST: submit } = await import("@/app/api/submissions/route");
+      const [a, b, c, stranger] = [await makeUser(), await makeUser(), await makeUser(), await makeUser()];
+      const team = await makeLobby([a, b, c]);
+      const say = async (who: User, more: object = {}) => (await call(who, write, { params: { lobbyId: team.id }, body: { body: "үг", ...more } })).data.message.id as string;
+      const drop = async (who: User, messageId: string) => (await call(who, erase, { params: { lobbyId: team.id, messageId } })).status;
+      const first = await say(b);
+      const answer = await say(c, { replyToId: first });
+      expect(await drop(stranger, first)).toBe(403);
+      expect(await drop(c, first)).toBe(404);
+      expect(await drop(b, first)).toBe(200);
+      expect(await db.lobbyMessage.findUnique({ where: { id: answer } })).toMatchObject({ replyToId: null });
+      expect(await drop(a, answer)).toBe(200);
+
+      const { submission } = (await call(b, submit, { body: { questId: (await makeQuest(team.id)).id, mediaUrl: shot() } })).data;
+      const params = { submissionId: submission.id };
+      const note = async (who: User) => (await call(who, comment, { params, body: { body: "сэтгэгдэл" } })).data.comment.id as string;
+      const gone = async (who: User, commentId: string) => (await call(who, uncomment, { params: { ...params, commentId } })).status;
+      const [mine, theirs] = [await note(c), await note(c)];
+      expect(await gone(a, mine)).toBe(404);
+      expect(await gone(c, mine)).toBe(200);
+      expect(await gone(b, theirs)).toBe(200); // it stands under the photo of b
     });
 
     it("shows positions only after both players cleared the fog", async () => {
@@ -634,12 +866,12 @@ describe.skipIf(!url)("routes against Postgres", () => {
       const { POST: submit } = await import("@/app/api/submissions/route");
       const [a, b] = [await makeUser(), await makeUser()];
       const quest = await makeQuest(null);
-      const sent = await call(a, submit, { body: { questId: quest.id, mediaUrl: photo } });
+      const sent = await call(a, submit, { body: { questId: quest.id, mediaUrl: shot() } });
       const body = { title: " Зун ", submissionIds: [sent.data.submission.id] };
 
       expect((await call(b, POST, { body })).status).toBe(400);
       const made = await call(a, POST, { body });
-      expect(made.data.album).toMatchObject({ title: "Зун", coverUrl: photo });
+      expect(made.data.album).toMatchObject({ title: "Зун", coverUrl: sent.data.submission.mediaUrl });
       expect((await call(a, POST, { body })).status).toBe(400);
       const params = { albumId: made.data.album.id };
       expect((await call(b, DELETE, { params })).status).toBe(404);
@@ -658,7 +890,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
 
       const lobby = await makeLobby([a, b]);
       const quest = await makeQuest(lobby.id);
-      const sent = await call(a, submit, { body: { questId: quest.id, mediaUrl: photo } });
+      const sent = await call(a, submit, { body: { questId: quest.id, mediaUrl: shot() } });
       await call(b, vote, { body: { verdict: "APPROVE" }, params: { submissionId: sent.data.submission.id } });
 
       const edit = await call(admin, PUT, { body: { type: "user", id: b.id, xp: 300 } });
@@ -685,10 +917,10 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect(await battle()).toMatchObject({ hp: 600, maxHp: 600, defeated: false });
 
       // A public quest pays its player but does not hurt the boss
-      await call(a, submit, { body: { questId: (await makeQuest(null)).id, mediaUrl: photo } });
+      await call(a, submit, { body: { questId: (await makeQuest(null)).id, mediaUrl: shot() } });
       for (let i = 0; i < 2; i++) {
         const quest = await makeQuest(lobby.id, { xpReward: 300 });
-        const sent = await call(a, submit, { body: { questId: quest.id, mediaUrl: photo } });
+        const sent = await call(a, submit, { body: { questId: quest.id, mediaUrl: shot() } });
         expect(await battle()).toMatchObject({ hp: 600 - i * 300 });
         expect((await call(a, POST, { body })).status).toBe(400); // still standing
         await call(b, vote, { body: { verdict: "APPROVE" }, params: { submissionId: sent.data.submission.id } });
@@ -719,7 +951,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
 
       const quest = await makeQuest(lobby.id, { xpReward: 700 });
       await db.questSubmission.create({
-        data: { questId: quest.id, userId: users[0].id, mediaUrl: photo, mediaType: "IMAGE", vetoStatus: "APPROVED", vetoDeadline: new Date(), createdAt: new Date(start.getTime() - 24 * HOUR) },
+        data: { questId: quest.id, userId: users[0].id, mediaUrl: shot(), mediaType: "IMAGE", vetoStatus: "APPROVED", vetoDeadline: new Date(), createdAt: new Date(start.getTime() - 24 * HOUR) },
       });
       expect((await battle()).unclaimed).toMatchObject({ week: lastWeek });
       const body = { lobbyId: lobby.id, week: lastWeek };
@@ -742,7 +974,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
       const lobby = await makeLobby([a, b]);
       const quest = await makeQuest(lobby.id, { title: "Ууланд гарах", pillar: "MOVE", minutes: 45 });
       const done = await db.questSubmission.create({
-        data: { questId: quest.id, userId: a.id, mediaUrl: photo, mediaType: "IMAGE", vetoStatus: "APPROVED", approveCount: 1, vetoDeadline: new Date(), xpAwarded: 100 },
+        data: { questId: quest.id, userId: a.id, mediaUrl: shot(), mediaType: "IMAGE", vetoStatus: "APPROVED", approveCount: 1, vetoDeadline: new Date(), xpAwarded: 100 },
       });
       await db.questTemplate.create({ data: { title: "t", description: "d", xpReward: 10, creatorId: a.id, status: "APPROVED", approvedQuestId: quest.id } });
       await db.vetoVote.create({ data: { submissionId: done.id, voterId: b.id, verdict: "APPROVE" } });
@@ -811,7 +1043,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect(quest).toMatchObject({ xpReward: 0, coinReward: 0, lobbyId: null });
       expect(quest.minutes).toBeLessThanOrEqual(10);
 
-      const body = { questId: quest.id, mediaUrl: photo };
+      const body = { questId: quest.id, mediaUrl: shot() };
       expect((await call(friend, one, { params: { questId: quest.id } })).status).toBe(404);
       expect((await call(friend, submit, { body })).status).not.toBe(201);
       expect((await call(a, submit, { body })).status).toBe(201);
@@ -957,6 +1189,63 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect((await call(b, ask, { body: { addresseeId: a.id } })).status).toBeLessThan(300);
     });
 
+    it("keeps an adult and a child who do not know each other apart", async () => {
+      const { GET: search } = await import("@/app/api/users/route");
+      const { GET: profile } = await import("@/app/api/users/[username]/route");
+      const { POST: ask } = await import("@/app/api/friendships/route");
+      const { POST: invite } = await import("@/app/api/lobbies/invite/route");
+      const { GET: ranking } = await import("@/app/api/leaderboard/route");
+      const face = "https://res.cloudinary.com/ours/image/upload/v1/sidequest/pfp/x.jpg";
+      const [adult, kid] = [
+        await makeUser({ isProfileComplete: true, avatarUrl: face, xp: 900_000 }),
+        await makeUser({ isProfileComplete: true, avatarUrl: face, xp: 900_001, birthDate: new Date(birthday(14)) }),
+      ];
+      await db.guardianConsent.create({ data: { userId: kid.id, email: "p@test.local", tokenHash: `h-${kid.id}`, status: "GRANTED" } });
+      const finds = async (who: User, other: User) => (await call(who, search, { query: `?q=${other.username}` })).data.users.length;
+      const looks = async (who: User, other: User) => (await call(who, profile, { params: { username: other.username } })).data;
+      const faceOf = async (who: User, other: User) => (await call(who, ranking)).data.leaderboard.find((u: { id: string }) => u.id === other.id).avatarUrl;
+      const team = await makeLobby([adult]);
+
+      for (const [who, other] of [[adult, kid], [kid, adult]]) {
+        expect(await finds(who, other)).toBe(0);
+        expect(await looks(who, other)).toMatchObject({ canAsk: false, user: { avatarUrl: null } });
+        expect(await faceOf(who, other)).toBeNull();
+        expect((await call(who, ask, { body: { addresseeId: other.id } })).status).toBe(403);
+      }
+      expect((await call(adult, invite, { body: { lobbyId: team.id, username: kid.username } })).status).toBe(403);
+
+      // A teacher whose class the child joined by its code
+      await db.lobbyMember.create({ data: { lobbyId: team.id, userId: kid.id } });
+      expect(await finds(adult, kid)).toBe(1);
+      expect(await faceOf(kid, adult)).toBe(face);
+      expect((await call(kid, ask, { body: { addresseeId: adult.id } })).status).toBe(201);
+    });
+
+    it("does not let anybody ask for friendship again and again", async () => {
+      const { POST: ask } = await import("@/app/api/friendships/route");
+      const { PATCH: answer, DELETE: cancel } = await import("@/app/api/friendships/[id]/route");
+      const [a, b] = [await makeUser(), await makeUser()];
+      const send = (who: User, other: User) => call(who, ask, { body: { addresseeId: other.id } });
+      const { id } = (await send(a, b)).data.friendship;
+      await call(b, answer, { params: { id }, body: { action: "DECLINE" } });
+      expect((await send(a, b)).status).toBe(409);
+      expect((await call(a, cancel, { params: { id } })).status).toBe(404); // the no stays
+      expect((await send(b, a)).status).toBe(200); // whoever said no may change their mind
+      await call(a, answer, { params: { id }, body: { action: "DECLINE" } });
+      await db.friendship.update({ where: { id }, data: { requesterId: a.id, addresseeId: b.id } });
+      await db.$executeRaw`UPDATE "Friendship" SET "updatedAt" = now() - interval '31 days' WHERE "id" = ${id}`;
+      expect((await send(a, b)).status).toBe(200);
+
+      // Ask, take back, ask: three times a week for one person
+      const c = await makeUser();
+      const again = async () => {
+        const res = await send(a, c);
+        if (res.data.friendship) await call(a, cancel, { params: { id: res.data.friendship.id } });
+        return res.status;
+      };
+      expect([await again(), await again(), await again(), await again()]).toEqual([201, 201, 201, 429]);
+    });
+
     it("brings a report to the admins, who can remove the words and suspend the account", async () => {
       const { POST: report } = await import("@/app/api/reports/route");
       const { GET: list, PATCH: decide } = await import("@/app/api/admin/reports/route");
@@ -983,6 +1272,81 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect((await call(bully, quests)).status).toBe(401);
       expect((await call(admin, decide, { body: { id: found.id, action: "RESTORE" } })).status).toBe(200);
       expect((await call(bully, quests)).status).toBe(200);
+    });
+
+    it("reminds at most twice a day, and only people who want it and still come by", async () => {
+      const { remindMorning, remindEvening } = await import("@/lib/reminders");
+      const { PUT: choose } = await import("@/app/api/push/reminders/route");
+      vi.stubEnv("VAPID_PUBLIC_KEY", "k");
+      vi.stubEnv("VAPID_PRIVATE_KEY", "k");
+      await db.rateLimit.deleteMany();
+      // A Tuesday with school. The quests of the day are there since seven.
+      const at = (time: string) => new Date(`2027-02-02T${time}:00+08:00`);
+      const yesterday = new Date("2027-02-01T00:00:00Z");
+      const player = async (data: Partial<User> = {}) => {
+        const u = await makeUser({ lastActiveAt: at("00:00"), ...data });
+        await db.pushSubscription.create({ data: { userId: u.id, endpoint: `https://push.test/${u.id}`, p256dh: "k", auth: "k" } });
+        return u;
+      };
+      const [a, b, off, gone, risky, kid] = [
+        await player(),
+        await player({ streak: 6, lastStreakDate: yesterday }),
+        await player(),
+        await player({ lastActiveAt: new Date("2027-01-10T00:00:00Z") }),
+        await player({ streak: 12, lastStreakDate: yesterday }),
+        await player({ birthDate: new Date("2012-01-01T00:00:00Z") }), // no parent has answered
+      ];
+      expect((await call(off, choose, { body: { on: "no" } })).status).toBe(400);
+      expect((await call(off, choose, { body: { on: false } })).data).toEqual({ on: false });
+      const team = await makeLobby([a, b, off, gone, kid]);
+      const quest = { createdAt: at("07:01"), expiresAt: at("23:59"), questType: "DAILY" };
+      await makeQuest(team.id, { ...quest, title: "🧩 Урт", minutes: 40 });
+      const short = await makeQuest(team.id, { ...quest, title: "🧣 Богино", minutes: 10 });
+      const open = await makeQuest(null, { ...quest, title: "🌍 Нийтийн", minutes: 5 });
+      const to = (u: User) => phones.got.filter((p) => p.to === u.id);
+
+      phones.got = [];
+      expect(await remindMorning(at("10:05"))).toBe(0); // at ten they sit in class
+      await remindMorning(at("07:10"));
+      await remindMorning(at("07:40")); // the job came twice
+      expect(to(a)).toEqual([expect.objectContaining({ title: "🧣 Богино", url: `/quests/${short.id}`, ttl: 10_800 })]);
+      expect(to(a)[0].body).toMatch(/^Lobby · 10 минут · 100 XP\. .* боссод 1500 амь үлдлээ\.$/);
+      expect(to(b)).toHaveLength(1);
+      expect(to(risky)).toEqual([expect.objectContaining({ url: `/quests/${open.id}` })]); // without a team
+      for (const u of [off, gone, kid]) expect(to(u)).toEqual([]);
+
+      phones.got = [];
+      await remindEvening(at("20:10"));
+      await remindEvening(at("20:50"));
+      expect(to(risky)).toEqual([expect.objectContaining({ title: "🔥 12 хоног чинь өнөө шөнө тасарна" })]);
+      expect(to(b)).toEqual([expect.objectContaining({ title: "🎁 Өнөөдөр 7 дахь өдөр" })]);
+      for (const u of [a, off, gone, kid]) expect(to(u)).toEqual([]);
+
+      // On Saturday the morning one waits until ten
+      phones.got = [];
+      const saturday = (time: string) => new Date(`2027-02-06T${time}:00+08:00`);
+      expect(await remindMorning(saturday("07:10"))).toBe(0);
+      await makeQuest(team.id, { ...quest, createdAt: saturday("07:01"), expiresAt: saturday("23:59"), title: "🌨️ Амралт" });
+      await remindMorning(saturday("10:10"));
+      expect(to(a).map((p) => p.title)).toEqual(["🌨️ Амралт"]);
+
+      // On Sunday evening: the boss has little left
+      phones.got = [];
+      const sunday = new Date("2027-02-07T20:10:00+08:00");
+      const big = await makeQuest(team.id, { xpReward: 1000 });
+      await db.questSubmission.create({ data: { questId: big.id, userId: b.id, mediaUrl: shot(), mediaType: "IMAGE", vetoStatus: "APPROVED", createdAt: saturday("12:00") } });
+      await remindEvening(sunday);
+      expect(to(a)).toEqual([expect.objectContaining({ body: "Lobby: шөнө дунд хүртэл 500 амь үлдлээ.", url: `/lobbies/${team.id}` })]);
+      vi.stubEnv("VAPID_PUBLIC_KEY", "");
+      vi.stubEnv("VAPID_PRIVATE_KEY", "");
+    });
+
+    it("notes the last visit once an hour", async () => {
+      const { GET: me } = await import("@/app/api/auth/me/route");
+      const [now, before] = [await makeUser({ lastActiveAt: fromNow(-10 * 60_000) }), await makeUser({ lastActiveAt: fromNow(-3 * HOUR) })];
+      for (const u of [now, before]) expect((await call(u, me)).data.user).toMatchObject({ id: u.id, reminders: true });
+      await vi.waitFor(async () => expect((await fresh(before)).lastActiveAt.getTime()).toBeGreaterThan(Date.now() - 60_000));
+      expect((await fresh(now)).lastActiveAt).toEqual(now.lastActiveAt);
     });
 
     it("emails only what needs an answer, and never the same person all day", async () => {
@@ -1014,7 +1378,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
       ];
       await befriend(a, friend);
       await makeLobby([a, mate]);
-      await call(a, submit, { body: { questId: (await makeQuest(null)).id, mediaUrl: photo } });
+      await call(a, submit, { body: { questId: (await makeQuest(null)).id, mediaUrl: shot() } });
       const look = async (who: User) => (await call(who, GET, { params: { username: a.username } })).data;
       for (const who of [a, friend, mate]) {
         const seen = await look(who);
@@ -1235,7 +1599,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
       const sees = async (u: User) => (await call(u, list)).data.quests.some((q: { id: string }) => q.id === quest.id);
       expect([await sees(a), await sees(b), await sees(other)]).toEqual([true, true, false]);
       expect((await call(other, one, { params: { questId: quest.id } })).status).toBe(404);
-      const send = (u: User) => call(u, submit, { body: { questId: quest.id, mediaUrl: photo, mediaType: "IMAGE" } });
+      const send = (u: User) => call(u, submit, { body: { questId: quest.id, mediaUrl: shot(), mediaType: "IMAGE" } });
       expect((await send(other)).status).toBe(404);
 
       const sent = await send(a);

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { areConnected } from "@/lib/access";
 import { getCurrentUser } from "@/lib/auth";
 import { isBlockedBy } from "@/lib/blocks";
+import { mayMeet } from "@/lib/contact";
 import { VISIBLE } from "@/lib/legal";
 import { ageFromBirthDate } from "@/lib/mongolia-time";
 import { shownPartner } from "@/lib/pair";
@@ -59,6 +60,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
     age: close ? ageFromBirthDate(birthDate) : null,
     isCamping: isCamping({ isSafeMode, safeModeExpires }),
   };
+  const canAsk = close || mayMeet(me.birthDate, birthDate);
+  if (!canAsk) user.avatarUrl = null;
 
   // Friendship state between me and target
   let friendship: {
@@ -113,6 +116,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
     partner: close ? await shownPartner(user.id) : null,
     isSelf: me.id === user.id,
     limited: !close,
+    canAsk,
     blocked,
     friendship,
     friendCount,

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { askConfirm } from "@/components/Confirm";
 
 export type FriendshipState = {
   id: string;
@@ -97,7 +98,7 @@ export default function FriendButton({
   async function remove(e: React.MouseEvent) {
     wrap(e);
     if (!current) return;
-    if (current.status === "ACCEPTED" && !confirm("Найзаас хасах уу?")) return;
+    if (current.status === "ACCEPTED" && !(await askConfirm({ title: "Найзаас хасах уу?", yes: "Хасах", danger: true }))) return;
     setBusy(true);
     try {
       const res = await fetch(`/api/friendships/${current.id}`, { method: "DELETE" });

@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isBlocked } from "@/lib/blocks";
+import { canReach } from "@/lib/contact";
 import { joinLobby } from "@/lib/lobbies";
 import { createNotification } from "@/lib/notifications";
+import { rateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
 
 const inviteSchema = z.object({
@@ -39,7 +41,10 @@ export async function POST(request: Request) {
   if (!target) return NextResponse.json({ error: "Хэрэглэгч олдсонгүй" }, { status: 404 });
 
   if (target.id === user.id) return NextResponse.json({ error: "Өөрийгөө урих боломжгүй" }, { status: 400 });
-  if (await isBlocked(user.id, target.id)) return NextResponse.json({ error: "Энэ хүнийг урих боломжгүй" }, { status: 403 });
+  // The same words for a block and for the age rule, so that neither is given away
+  if ((await isBlocked(user.id, target.id)) || !(await canReach(user, target))) {
+    return NextResponse.json({ error: "Энэ хүнийг нэрээр нь урих боломжгүй" }, { status: 403 });
+  }
 
   // Check if already member
   const existingMember = await prisma.lobbyMember.findUnique({
@@ -52,6 +57,17 @@ export async function POST(request: Request) {
     where: { receiverId: target.id, lobbyId, status: "PENDING", expiresAt: { gt: new Date() } },
   });
   if (existingInvite) return NextResponse.json({ error: "Урилга аль хэдийн илгээсэн байна" }, { status: 409 });
+
+  const saidNo = await prisma.lobbyInvite.count({
+    where: { receiverId: target.id, lobbyId, status: "DECLINED", createdAt: { gt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } },
+  });
+  if (saidNo) return NextResponse.json({ error: "Энэ хүн саяхан татгалзсан. Дараа дахин урьж болно" }, { status: 409 });
+  if (member.role === "MEMBER" && (await prisma.lobbyRemoval.count({ where: { lobbyId, userId: target.id } }))) {
+    return NextResponse.json({ error: "Энэ хүнийг багаас хассан. Зөвхөн ахлагч дахин урина" }, { status: 403 });
+  }
+  if (!(await rateLimit(`invite:${user.id}`, { maxRequests: 30, windowMs: 24 * 60 * 60_000 })).success) {
+    return NextResponse.json({ error: "Өнөөдөр олон хүн урьсан байна. Кодоо илгээгээрэй" }, { status: 429 });
+  }
 
   const invite = await prisma.lobbyInvite.create({
     data: {
@@ -72,6 +88,7 @@ export async function POST(request: Request) {
     title: "📩 Багт урьж байна",
     body: `${user.displayName} чамайг "${invite.lobby.name}" багтаа урьлаа`,
     metadata: { inviteId: invite.id, lobbyId },
+    fromUserId: user.id,
   }).catch(() => {});
 
   return NextResponse.json({ invite }, { status: 201 });
@@ -111,7 +128,7 @@ export async function PUT(request: Request) {
   }
 
   // Accept (joinLobby also marks the invite as accepted)
-  const result = await joinLobby(user.id, invite.lobbyId);
+  const result = await joinLobby(user.id, invite.lobbyId, { invited: true });
   if (result === "not-found") {
     return NextResponse.json({ error: "Энэ баг байхгүй болсон байна" }, { status: 404 });
   }

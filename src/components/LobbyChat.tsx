@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CornerUpLeft, MessageCircle, SendHorizontal, X } from "lucide-react";
+import { CornerUpLeft, MessageCircle, SendHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { askConfirm } from "@/components/Confirm";
 import SafetyMenu from "@/components/SafetyMenu";
 import UserAvatar from "@/components/UserAvatar";
-import { fetchJson, useBlocks, useUser } from "@/lib/swr";
+import { ApiError, fetchJson, useBlocks, useUser } from "@/lib/swr";
 import { getPusherClient, lobbyChannelName } from "@/lib/pusher-client";
 
 interface ChatMessage {
@@ -46,7 +47,8 @@ const clock = (iso: string) => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
-export default function LobbyChat({ lobbyId }: { lobbyId: string }) {
+/** `canManage`: leaders of the team may take away any message. */
+export default function LobbyChat({ lobbyId, canManage = false }: { lobbyId: string; canManage?: boolean }) {
   const { user } = useUser();
   const { blocked } = useBlocks();
   const [all, setMessages] = useState<ChatMessage[]>([]);
@@ -81,6 +83,21 @@ export default function LobbyChat({ lobbyId }: { lobbyId: string }) {
     };
   }, [lobbyId]);
 
+  /** Take a deleted message off the screen, and out of the answers that quote it. */
+  function forget(id: string) {
+    setMessages((prev) => prev.filter((m) => m.id !== id).map((m) => (m.replyTo?.id === id ? { ...m, replyTo: null } : m)));
+    setReplyTo((r) => (r?.id === id ? null : r));
+  }
+
+  async function erase(id: string) {
+    try {
+      await fetchJson(`/api/lobbies/${lobbyId}/messages/${id}`, { method: "DELETE" });
+      forget(id);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Сүлжээний алдаа");
+    }
+  }
+
   // Live updates via Pusher
   useEffect(() => {
     const client = getPusherClient();
@@ -89,9 +106,12 @@ export default function LobbyChat({ lobbyId }: { lobbyId: string }) {
     const onNew = (m: ChatMessage) => {
       setMessages((prev) => (prev.find((p) => p.id === m.id) ? prev : [...prev, m]));
     };
+    const onGone = ({ id }: { id: string }) => forget(id);
     channel.bind("chat:new", onNew);
+    channel.bind("chat:gone", onGone);
     return () => {
       channel.unbind("chat:new", onNew);
+      channel.unbind("chat:gone", onGone);
       client.unsubscribe(lobbyChannelName(lobbyId));
     };
   }, [lobbyId]);
@@ -227,7 +247,16 @@ export default function LobbyChat({ lobbyId }: { lobbyId: string }) {
                 >
                   <CornerUpLeft size={16} aria-hidden="true" />
                 </button>
-                {!mine && <SafetyMenu kind="MESSAGE" subjectId={m.id} person={m.user} className={`-ml-1 h-8 w-7 before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] ${last ? "mb-5" : ""}`} />}
+                {mine && (
+                  <button
+                    onClick={async () => (await askConfirm({ title: "Зурвасаа устгах уу?", text: "Бүх хүний чатнаас арилна.", yes: "Устгах", danger: true })) && erase(m.id)}
+                    className={`relative -mr-1 flex h-8 w-7 flex-shrink-0 items-center justify-center text-muted-foreground transition-opacity before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 ${last ? "mb-5" : ""}`}
+                    aria-label="Зурвасаа устгах"
+                  >
+                    <Trash2 size={15} aria-hidden="true" />
+                  </button>
+                )}
+                {!mine && <SafetyMenu kind="MESSAGE" subjectId={m.id} person={m.user} onRemove={canManage ? () => erase(m.id) : undefined} className={`-ml-1 h-8 w-7 before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] ${last ? "mb-5" : ""}`} />}
               </div>
             );
           })

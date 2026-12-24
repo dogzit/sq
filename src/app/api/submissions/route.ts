@@ -5,16 +5,18 @@ import { blockedByMe } from "@/lib/blocks";
 import { canAccessQuest, isLobbyMember } from "@/lib/access";
 import { activePair, otherOf, sideOf, touchToday } from "@/lib/pair";
 import { isUniqueViolation } from "@/lib/db-errors";
-import { isOurCloudinaryUrl } from "@/lib/media-url";
 import { createNotification, notifyLobbyMembers } from "@/lib/notifications";
+import { keepAlive } from "@/lib/keep-alive";
 import {
   PAIR_VOTE_WINDOW_MS,
   VOTE_WINDOW_MS,
   announceVerdict,
   applyVerdict,
+  canRetry,
   lockSubmission,
   resolveExpiredSubmissions,
 } from "@/lib/submissions";
+import { areFreshUploads, deleteMedia, listSubmissionMedia, mediaOf } from "@/lib/user-media";
 
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
@@ -24,7 +26,6 @@ export async function POST(req: NextRequest) {
   if (!body) return NextResponse.json({ error: "Буруу хүсэлт" }, { status: 400 });
 
   const mediaUrl = typeof body.mediaUrl === "string" ? body.mediaUrl.trim() : "";
-  const mediaType = body.mediaType === "VIDEO" ? "VIDEO" : "IMAGE";
   const questId = typeof body.questId === "string" ? body.questId.trim() : "";
   const caption = typeof body.caption === "string" ? body.caption.trim().slice(0, 500) || null : null;
   const extraMediaUrls: string[] = Array.isArray(body.extraMediaUrls)
@@ -39,14 +40,14 @@ export async function POST(req: NextRequest) {
   if (!questId) return NextResponse.json({ error: "questId шаардлагатай" }, { status: 400 });
 
   // Ensure URL came from our Cloudinary cloud (prevent abuse)
-  if (!isOurCloudinaryUrl(mediaUrl)) {
-    return NextResponse.json({ error: "Буруу media URL" }, { status: 400 });
-  }
-  if (extraMediaUrls.some((u) => !isOurCloudinaryUrl(u))) {
-    return NextResponse.json({ error: "Буруу нэмэлт media URL" }, { status: 400 });
-  }
+  const media = mediaOf(mediaUrl);
+  if (!media) return NextResponse.json({ error: "Буруу media URL" }, { status: 400 });
+  const mediaType = media.type === "video" ? "VIDEO" : "IMAGE";
   // Videos cannot have extra photos (UI is single-file for video)
   const finalExtraMediaUrls = mediaType === "VIDEO" ? [] : extraMediaUrls;
+  if (finalExtraMediaUrls.some((u) => mediaOf(u)?.type !== "image")) {
+    return NextResponse.json({ error: "Буруу нэмэлт media URL" }, { status: 400 });
+  }
 
   const quest = await prisma.quest.findUnique({ where: { id: questId } });
   if (!quest || quest.status !== "ACTIVE" || (quest.forUserId && quest.forUserId !== user.id)) {
@@ -64,8 +65,12 @@ export async function POST(req: NextRequest) {
   const existing = await prisma.questSubmission.findUnique({
     where: { userId_questId: { userId: user.id, questId } },
   });
-  if (existing) {
+  const retry = !!existing && canRetry(existing, quest);
+  if (existing && !retry) {
     return NextResponse.json({ error: "Аль хэдийн илгээсэн байна" }, { status: 409 });
+  }
+  if (!(await areFreshUploads([mediaUrl, ...finalExtraMediaUrls]))) {
+    return NextResponse.json({ error: "Энэ зургийг өмнө нь ашигласан байна. Шинэ зураг аваарай" }, { status: 400 });
   }
 
   const isVideo = mediaType === "VIDEO";
@@ -78,18 +83,38 @@ export async function POST(req: NextRequest) {
     questId,
   } as const;
 
+  /** Write the photo and open the vote. The second try replaces the first one, with its files and votes. */
+  async function openVote(windowMs: number) {
+    const fields = { ...data, vetoStatus: "PENDING" as const, vetoDeadline: new Date(Date.now() + windowMs) };
+    if (!existing) return prisma.questSubmission.create({ data: fields });
+    const old = await listSubmissionMedia({ id: existing.id });
+    const submission = await prisma.$transaction(async (tx) => {
+      // Re-check under the lock: a late vote or a second request may have come first
+      const locked = await lockSubmission(tx, existing.id);
+      if (!locked || !canRetry(locked, locked.quest)) return null;
+      await tx.vetoVote.deleteMany({ where: { submissionId: existing.id } });
+      return tx.questSubmission.update({
+        where: { id: existing.id },
+        data: { ...fields, retried: true, approveCount: 0, rejectCount: 0, revision: { increment: 1 } },
+      });
+    });
+    if (submission) keepAlive(deleteMedia(old));
+    return submission;
+  }
+  const sentAlready = () => NextResponse.json({ error: "Аль хэдийн илгээсэн байна" }, { status: 409 });
+  const how = `${isVideo ? "бичлэгээ" : "зургаа"} ${retry ? "дахин " : ""}илгээлээ`;
+
   try {
     if (quest.lobbyId) {
-      const submission = await prisma.questSubmission.create({
-        data: { ...data, vetoStatus: "PENDING", vetoDeadline: new Date(Date.now() + VOTE_WINDOW_MS) },
-      });
+      const submission = await openVote(VOTE_WINDOW_MS);
+      if (!submission) return sentAlready();
 
       notifyLobbyMembers({
         lobbyId: quest.lobbyId,
         excludeUserId: user.id,
         type: "vote_needed",
         title: "Чиний санал хэрэгтэй",
-        body: `${user.displayName} "${quest.title}" quest-ийн ${isVideo ? "бичлэгээ" : "зургаа"} илгээлээ. Үнэхээр хийсэн үү?`,
+        body: `${user.displayName} "${quest.title}" quest-ийн ${how}. Үнэхээр хийсэн үү?`,
         metadata: { questId, submissionId: submission.id },
       }).catch(() => {});
 
@@ -97,15 +122,14 @@ export async function POST(req: NextRequest) {
     }
 
     if (pair) {
-      const submission = await prisma.questSubmission.create({
-        data: { ...data, vetoStatus: "PENDING", vetoDeadline: new Date(Date.now() + PAIR_VOTE_WINDOW_MS) },
-      });
+      const submission = await openVote(PAIR_VOTE_WINDOW_MS);
+      if (!submission) return sentAlready();
       await touchToday(pair, sideOf(pair, user.id));
       createNotification({
         userId: otherOf(pair, user.id),
         type: "vote_needed",
         title: "📸 Болзооны зураг ирлээ",
-        body: `${user.displayName} "${quest.title}" болзооны ${isVideo ? "бичлэгээ" : "зургаа"} илгээлээ. Баталж өгөөрэй`,
+        body: `${user.displayName} "${quest.title}" болзооны ${how}. Баталж өгөөрэй`,
         metadata: { questId, submissionId: submission.id },
         fromUserId: user.id,
       }).catch(() => {});
@@ -125,9 +149,7 @@ export async function POST(req: NextRequest) {
     announceVerdict(outcome);
     return NextResponse.json({ submission }, { status: 201 });
   } catch (e) {
-    if (isUniqueViolation(e)) {
-      return NextResponse.json({ error: "Аль хэдийн илгээсэн байна" }, { status: 409 });
-    }
+    if (isUniqueViolation(e)) return sentAlready();
     throw e;
   }
 }
@@ -185,5 +207,5 @@ export async function GET(request: Request) {
     orderBy: { createdAt: "desc" },
   });
 
-  return NextResponse.json({ submissions: rows });
+  return NextResponse.json({ submissions: rows.map((r) => ({ ...r, canRetry: r.userId === user.id && canRetry(r, r.quest) })) });
 }

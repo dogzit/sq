@@ -1,17 +1,8 @@
-import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
-import { getJwtSecret } from "@/lib/jwt-secret";
+import { keepAlive } from "@/lib/keep-alive";
 import { graceUntil, needOf } from "@/lib/legal";
+import { SESSION_COOKIE, createToken, verifyToken } from "@/lib/session-token";
 import { liveStreak } from "@/lib/streak";
-
-export interface JWTPayload {
-  userId: string;
-  username: string;
-  /** User.sessionVersion at login. Tokens from before a password reset no longer match. */
-  sv?: number;
-}
-
-const SESSION_SECONDS = 60 * 60 * 24 * 7;
 
 export async function hashPassword(password: string) {
   return bcrypt.hash(password, 12);
@@ -19,22 +10,6 @@ export async function hashPassword(password: string) {
 
 export async function verifyPassword(password: string, hash: string) {
   return bcrypt.compare(password, hash);
-}
-
-export async function createToken(payload: JWTPayload) {
-  return new SignJWT(payload as unknown as Record<string, unknown>)
-    .setProtectedHeader({ alg: "HS256" })
-    .setExpirationTime("7d")
-    .sign(getJwtSecret());
-}
-
-export async function verifyToken(token: string): Promise<JWTPayload | null> {
-  try {
-    const { payload } = await jwtVerify(token, getJwtSecret());
-    return payload as unknown as JWTPayload;
-  } catch {
-    return null;
-  }
 }
 
 /** Sign a token for this user and store it in the login cookie. */
@@ -46,14 +21,11 @@ export async function startSession(user: { id: string; username: string; session
     sv: user.sessionVersion,
   });
   const cookieStore = await cookies();
-  cookieStore.set("token", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: SESSION_SECONDS,
-    path: "/",
-  });
+  cookieStore.set("token", token, SESSION_COOKIE);
 }
+
+/** The last visit is written down once an hour. Reminders and the daily quests go by it. */
+const SEEN_EVERY_MS = 60 * 60 * 1000;
 
 /**
  * The signed-in person, even when they may not use the app yet. Only for the pages that settle
@@ -99,14 +71,22 @@ export async function getSessionUser() {
       createdAt: true,
       termsVersion: true,
       suspendedAt: true,
+      lastActiveAt: true,
+      reminders: true,
       guardianConsent: { select: { status: true, email: true, createdAt: true } },
     },
   });
   if (!user) return null;
 
-  const { sessionVersion, createdAt, termsVersion, suspendedAt, guardianConsent, ...row } = user;
+  const { sessionVersion, createdAt, termsVersion, suspendedAt, lastActiveAt, guardianConsent, ...row } = user;
   const current = { ...row, streak: liveStreak(row) };
   if ((payload.sv ?? 0) !== sessionVersion) return null;
+
+  const hourAgo = new Date(Date.now() - SEEN_EVERY_MS);
+  if (lastActiveAt < hourAgo) {
+    // A page asks for many things at once. The condition lets only the first of them write.
+    keepAlive(prisma.user.updateMany({ where: { id: user.id, lastActiveAt: { lt: hourAgo } }, data: { lastActiveAt: new Date() } }));
+  }
 
   const state = { ...current, createdAt, termsVersion, suspendedAt, guardianConsent };
   return {

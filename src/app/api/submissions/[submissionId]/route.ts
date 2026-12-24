@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { isOurCloudinaryUrl } from "@/lib/media-url";
+import { keepAlive } from "@/lib/keep-alive";
 import { PAIR_VOTE_WINDOW_MS, VOTE_WINDOW_MS, lockSubmission } from "@/lib/submissions";
+import { areFreshUploads, deleteMedia, listSubmissionMedia, mediaOf } from "@/lib/user-media";
 
 const MAX_EXTRA = 9;
 
@@ -35,6 +36,7 @@ export async function PATCH(
 
   const data: {
     mediaUrl?: string;
+    mediaType?: "IMAGE" | "VIDEO";
     extraMediaUrls?: string[];
     caption?: string | null;
   } = {};
@@ -46,11 +48,11 @@ export async function PATCH(
     if (!newMediaUrl) {
       return NextResponse.json({ error: "mediaUrl шаардлагатай" }, { status: 400 });
     }
-    if (!isOurCloudinaryUrl(newMediaUrl)) {
-      return NextResponse.json({ error: "Буруу media URL" }, { status: 400 });
-    }
     if (newMediaUrl !== submission.mediaUrl) {
+      const media = mediaOf(newMediaUrl);
+      if (!media) return NextResponse.json({ error: "Буруу media URL" }, { status: 400 });
       data.mediaUrl = newMediaUrl;
+      data.mediaType = media.type === "video" ? "VIDEO" : "IMAGE";
       mediaChanged = true;
     }
   }
@@ -61,12 +63,12 @@ export async function PATCH(
       .map((u: string) => u.trim())
       .filter((u: string) => u.length > 0)
       .slice(0, MAX_EXTRA);
-    if (cleaned.some((u) => !isOurCloudinaryUrl(u))) {
+    const oldExtras = submission.extraMediaUrls;
+    if (cleaned.some((u) => !oldExtras.includes(u) && u !== submission.mediaUrl && mediaOf(u)?.type !== "image")) {
       return NextResponse.json({ error: "Буруу нэмэлт media URL" }, { status: 400 });
     }
     // Videos can't have extra photos
-    const finalExtras = submission.mediaType === "VIDEO" ? [] : cleaned;
-    const oldExtras = submission.extraMediaUrls;
+    const finalExtras = (data.mediaType ?? submission.mediaType) === "VIDEO" ? [] : cleaned;
     if (
       finalExtras.length !== oldExtras.length ||
       finalExtras.some((u, i) => u !== oldExtras[i])
@@ -83,6 +85,12 @@ export async function PATCH(
   if (Object.keys(data).length === 0) {
     return NextResponse.json({ submission });
   }
+  const had = [submission.mediaUrl, ...submission.extraMediaUrls];
+  const added = [data.mediaUrl ?? "", ...(data.extraMediaUrls ?? [])].filter((u) => u && !had.includes(u));
+  if (!(await areFreshUploads(added))) {
+    return NextResponse.json({ error: "Энэ зургийг өмнө нь ашигласан байна. Шинэ зураг аваарай" }, { status: 400 });
+  }
+  const before = await listSubmissionMedia({ id: submissionId });
 
   try {
     const updated = await prisma.$transaction(async (tx) => {
@@ -106,6 +114,7 @@ export async function PATCH(
           : data,
       });
     });
+    if (mediaChanged) keepAlive(deleteMedia(before));
     return NextResponse.json({ submission: updated, mediaChanged });
   } catch (e) {
     if (e instanceof SubmissionLocked) {
@@ -139,6 +148,7 @@ export async function DELETE(
     );
   }
 
+  const media = await listSubmissionMedia({ id: submissionId });
   try {
     await prisma.$transaction(async (tx) => {
       const locked = await lockSubmission(tx, submissionId);
@@ -154,5 +164,6 @@ export async function DELETE(
     throw e;
   }
 
+  keepAlive(deleteMedia(media));
   return NextResponse.json({ success: true });
 }

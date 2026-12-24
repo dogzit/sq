@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, ShieldCheck, X } from "lucide-react";
+import { Check, ShieldCheck, Trash2, X } from "lucide-react";
+import Sheet from "@/components/Sheet";
 import { CONTACT_EMAIL, CONTACT_PHONE, OPERATOR_NAME, RELATIONS } from "@/lib/legal";
 import { ApiError, fetchJson } from "@/lib/swr";
 
@@ -20,7 +21,7 @@ const FACTS = [
   "Мөнгө шаардахгүй. Дарамталсан хүнийг мэдэгдэх, блоклох товчтой.",
 ];
 
-const call = (body: object): Promise<Consent> =>
+const call = (body: object): Promise<Consent & { deleted?: boolean }> =>
   fetchJson("/api/consent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const reasonOf = (e: unknown) => (e instanceof ApiError ? e.message : "Сүлжээ алга. Дахин оролдоно уу");
 
@@ -34,6 +35,8 @@ export default function ParentAnswer() {
   const [adult, setAdult] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [gone, setGone] = useState(false);
 
   useEffect(() => {
     const t = window.location.hash.slice(1);
@@ -55,11 +58,38 @@ export default function ParentAnswer() {
     }
   }
 
+  async function erase() {
+    setBusy(true);
+    setProblem("");
+    try {
+      await call({ action: "delete", token });
+      setGone(true);
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      setProblem(reasonOf(e));
+    } finally {
+      setBusy(false);
+      setAsking(false);
+    }
+  }
+
+  const eraseButton = (
+    <button onClick={() => setAsking(true)} disabled={busy} className="mt-3 flex min-h-12 items-center gap-2 font-semibold text-[#FF9BC4]">
+      <Trash2 size={19} aria-hidden="true" /> Бүртгэл, мэдээллийг бүрмөсөн устгах
+    </button>
+  );
+
   return (
     <main lang="mn" className="dark min-h-dvh bg-[#0B0A12] text-[#F1EFF9]">
       <div className="mx-auto max-w-xl px-5 pb-16">
         <header className="flex h-16 items-center font-display text-xl font-extrabold">SideQuest</header>
-        {error ? (
+        {gone ? (
+          <section className="pt-8" role="status">
+            <Check size={52} strokeWidth={3} className="text-[#C8FF3D]" aria-hidden="true" />
+            <h1 className="mt-4 font-display text-3xl font-extrabold leading-tight">Бүгдийг устгалаа</h1>
+            <p className="mt-3 text-[17px] leading-relaxed text-[#C9C4DC]">{consent?.child.displayName}-н бүртгэл, зураг, бичсэн зүйл манай апп дээр үлдээгүй. Өгөгдлийн сангийн нөөц хуулбарт түр үлдэж болно.</p>
+          </section>
+        ) : error ? (
           <p className="py-16 text-[17px] leading-relaxed" role="alert">{error}</p>
         ) : !consent ? (
           <p className="py-16 text-[#A09AB8]" role="status">Ачаалж байна...</p>
@@ -70,7 +100,8 @@ export default function ParentAnswer() {
             <p className="mt-3 text-[17px] leading-relaxed text-[#C9C4DC]">{consent.child.displayName} одоо SIDEQUEST ашиглаж болно. Бодлоо өөрчилбөл энэ хуудас руу дахин ороод зөвшөөрлөө буцаагаарай.</p>
             {problem && <p className="mt-4 font-semibold text-[#FF9BC4]" role="alert">{problem}</p>}
             <button onClick={() => answer("refuse")} disabled={busy} className="btn-game-outline mt-8 w-full">Зөвшөөрлөө буцаах</button>
-            <p className="mt-3 text-sm text-[#A09AB8]">Буцаахад хүүхдийн бүртгэл шууд хаагдана.</p>
+            <p className="mt-3 text-sm text-[#A09AB8]">Буцаахад хүүхдийн бүртгэл шууд хаагдана. Мэдээлэл нь үлдэнэ, дараа дахин зөвшөөрч болно.</p>
+            {eraseButton}
           </section>
         ) : (
           <>
@@ -81,7 +112,10 @@ export default function ParentAnswer() {
               Хэрэглэгчийн нэр: <strong className="text-white">@{consent.child.username}</strong>. SIDEQUEST бол утсаа тавьж, найзуудтайгаа гадаа юм хийлгэх гэсэн апп{OPERATOR_NAME && `. Хариуцагч: ${OPERATOR_NAME}`}.
             </p>
             {consent.status === "REFUSED" && (
-              <p className="mt-5 rounded-2xl bg-[#1C1929] px-4 py-3.5 leading-relaxed">Та зөвшөөрөөгүй тул бүртгэл хаалттай байна. Бодлоо өөрчилсөн бол доор зөвшөөрч болно.</p>
+              <div className="mt-5 rounded-2xl bg-[#1C1929] px-4 py-3.5 leading-relaxed">
+                <p>Та зөвшөөрөөгүй тул бүртгэл хаалттай байна. Бодлоо өөрчилсөн бол доор зөвшөөрч болно.</p>
+                {eraseButton}
+              </div>
             )}
             <ul className="mt-7 space-y-4">
               {FACTS.map((f) => (
@@ -126,6 +160,13 @@ export default function ParentAnswer() {
           </>
         )}
       </div>
+      <Sheet open={asking} onClose={() => setAsking(false)} title="Бүрмөсөн устгах уу?">
+        <p className="leading-relaxed text-muted-foreground">{consent?.child.displayName}-н бүртгэл, оруулсан зураг, бичлэг, чат, оноо бүгд устна. Буцааж сэргээх боломжгүй.</p>
+        <div className="mt-5 flex gap-3">
+          <button onClick={() => setAsking(false)} className="btn-game-outline flex-1">Болих</button>
+          <button onClick={erase} disabled={busy} className="btn-game btn-pink flex-1">{busy ? "Устгаж байна..." : "Тийм, устга"}</button>
+        </div>
+      </Sheet>
     </main>
   );
 }

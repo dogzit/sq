@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { keepAlive } from "@/lib/keep-alive";
 import { deleteSubmission } from "@/lib/submissions";
+import { deleteMedia, mediaIn } from "@/lib/user-media";
 
 const person = { select: { id: true, username: true, displayName: true, avatarUrl: true } };
 
@@ -53,5 +55,7 @@ export async function PATCH(request: Request) {
     where: { id },
     data: { status: action === "DISMISS" ? "DISMISSED" : "ACTED", resolvedAt: new Date(), resolvedById: user.id },
   });
+  // The photo waited here as evidence. If its owner took it down meanwhile, it goes now.
+  keepAlive(deleteMedia(mediaIn(report.snapshot?.split(/\s+/) ?? [])));
   return NextResponse.json({ ok: true });
 }

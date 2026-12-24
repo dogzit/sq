@@ -1,5 +1,6 @@
 import AccentGuard from "@/components/AccentGuard";
 import BottomNav from "@/components/BottomNav";
+import ConfirmHost from "@/components/Confirm";
 import ConsentGate from "@/components/ConsentGate";
 import InstallPrompt from "@/components/InstallPrompt";
 import ProfileCompleteModal from "@/components/ProfileCompleteModal";
@@ -17,6 +18,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <BirthdayPopup />
       <RealtimeProvider />
       <AccentGuard />
+      <ConfirmHost />
     </div>
     </ConsentGate>
   );

@@ -3,6 +3,7 @@ import { getSessionUser } from "@/lib/auth";
 import { ASK_ERRORS, askGuardian } from "@/lib/consent";
 import { prisma } from "@/lib/db";
 import { LEGAL_VERSION, isMinor } from "@/lib/legal";
+import { joinWaiting } from "@/lib/lobbies";
 import { consentSchema, guardianProblem } from "@/lib/validations";
 
 /** Agree to the terms, and under 18 name a parent. Used by accounts that were never asked, and to ask the parent again. */
@@ -36,5 +37,8 @@ export async function POST(request: Request) {
     const result = await askGuardian(user, guardianEmail);
     if (result !== "sent") return NextResponse.json({ error: ASK_ERRORS[result].error }, { status: ASK_ERRORS[result].status });
   }
+  // Nothing is missing any more: finish the team link that brought them here
+  const now = await getSessionUser();
+  if (now && !now.need) await joinWaiting(user.id);
   return NextResponse.json({ ok: true });
 }

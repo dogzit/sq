@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { blockedEitherWay } from "@/lib/blocks";
+import { circleOf, reachOf } from "@/lib/contact";
 import { VISIBLE } from "@/lib/legal";
 import { liveStreak } from "@/lib/streak";
 
@@ -32,19 +33,26 @@ export async function GET(request: Request) {
     excludeIds = [...excludeIds, ...relatedIds];
   }
 
+  // Adults do not find minors and minors do not find adults, except people they already know here
+  const reach = reachOf(me.birthDate);
+  const nearby = me.isAdmin ? {} : { OR: [{ id: { in: await circleOf(me.id) } }, ...(reach ? [{ birthDate: reach }] : [])] };
+
   const users = await prisma.user.findMany({
     where: {
       id: { notIn: excludeIds },
       isProfileComplete: true,
       ...VISIBLE,
-      ...(q
-        ? {
-            OR: [
-              { username: { contains: q, mode: "insensitive" } },
-              { displayName: { contains: q, mode: "insensitive" } },
-            ],
-          }
-        : {}),
+      AND: [
+        nearby,
+        q
+          ? {
+              OR: [
+                { username: { contains: q, mode: "insensitive" } },
+                { displayName: { contains: q, mode: "insensitive" } },
+              ],
+            }
+          : {},
+      ],
     },
     orderBy: suggest
       ? [{ lastActiveAt: "desc" }, { level: "desc" }]

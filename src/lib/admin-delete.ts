@@ -1,10 +1,12 @@
 import { prisma } from "@/lib/db";
 import type { Tx } from "@/lib/economy";
 import { refundBet } from "@/lib/games";
+import { keepAlive } from "@/lib/keep-alive";
 import { removeMember } from "@/lib/lobbies";
 import { endPairOf } from "@/lib/pair";
+import { deleteMedia, listSubmissionMedia, listUserMedia } from "@/lib/user-media";
 
-// Most relations cascade in the database. These helpers clear the few that do not.
+// Most relations cascade in the database. These helpers clear the few that do not, and the files on Cloudinary.
 
 /** Album photos point at submissions without a cascade, so they go first. */
 async function dropAlbumPhotos(tx: Tx, submission: { userId?: string; questId?: string; quest?: { lobbyId: string } }) {
@@ -12,25 +14,45 @@ async function dropAlbumPhotos(tx: Tx, submission: { userId?: string; questId?: 
 }
 
 export async function deleteQuest(id: string): Promise<void> {
+  const media = await listSubmissionMedia({ questId: id });
   await prisma.$transaction(async (tx) => {
     await dropAlbumPhotos(tx, { questId: id });
     await tx.quest.delete({ where: { id } });
   });
+  keepAlive(deleteMedia(media));
 }
 
 export async function deleteLobby(id: string): Promise<void> {
+  const media = await listSubmissionMedia({ quest: { lobbyId: id } });
   await prisma.$transaction(async (tx) => {
     await dropAlbumPhotos(tx, { quest: { lobbyId: id } });
     await tx.lobby.delete({ where: { id } });
   });
+  keepAlive(deleteMedia(media));
 }
 
 /**
- * Delete a user. Their lobbies live on: another member takes over, and an empty lobby is closed
- * and handed to the admin. Opponents in unfinished matches get their bets back.
+ * Delete an account because its owner or their parent asked. False when it is the only admin:
+ * somebody has to take over the empty lobbies.
+ */
+export async function deleteOwnAccount(id: string): Promise<boolean> {
+  const admin = await prisma.user.findFirst({
+    where: { isAdmin: true, id: { not: id } },
+    orderBy: { createdAt: "asc" },
+    select: { id: true },
+  });
+  if (!admin) return false;
+  await deleteUser(id, admin.id);
+  return true;
+}
+
+/**
+ * Delete a user and their files. Their lobbies live on: another member takes over, and an empty lobby
+ * is closed and handed to the admin. Opponents in unfinished matches get their bets back.
  */
 export async function deleteUser(id: string, adminId: string): Promise<void> {
   await prisma.user.findUniqueOrThrow({ where: { id }, select: { id: true } });
+  const media = await listUserMedia(id);
 
   const owned = await prisma.lobby.findMany({
     where: { ownerId: id, members: { some: { userId: id } } },
@@ -56,4 +78,5 @@ export async function deleteUser(id: string, adminId: string): Promise<void> {
     await dropAlbumPhotos(tx, { userId: id });
     await tx.user.delete({ where: { id } });
   });
+  keepAlive(deleteMedia(media));
 }

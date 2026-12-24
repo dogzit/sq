@@ -3,7 +3,7 @@ import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 /** What a new season throws away. Children come before their parents. Accounts, friends, pairs, blocks, reports and payments are not here. */
 const CLEARED = [
   "submissionComment", "vetoVote", "albumPhoto", "album", "questSubmission", "quest",
-  "bossClaim", "lobbyMessage", "lobbyInvite", "lobbyMember", "lobby", "userLocation",
+  "bossClaim", "lobbyMessage", "lobbyInvite", "lobbyRemoval", "lobbyMember", "lobby", "userLocation",
   "userTriviaAnswer", "gameMatch", "userAchievement", "userShopItem", "activeEffect", "dailyCheckIn", "notification",
 ] as const;
 

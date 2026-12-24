@@ -103,6 +103,8 @@ self.addEventListener("push", (event) => {
       icon: "/icons/icon-192.png",
       badge: "/icons/badge-96.png",
       vibrate: [100, 50, 100],
+      tag: data.tag || "",
+      renotify: Boolean(data.tag),
       data: { url: data.url || "/dashboard" },
       actions: [
         { action: "open", title: "Нээх" },

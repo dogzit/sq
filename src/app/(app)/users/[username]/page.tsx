@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { askConfirm } from "@/components/Confirm";
 import { PencilLine, Play, Tent } from "lucide-react";
 import MediaThumb from "@/components/MediaThumb";
 import TopBar from "@/components/TopBar";
@@ -37,6 +38,8 @@ interface ProfileData {
   isSelf: boolean;
   /** Not a friend or a lobby mate, so the photos are hidden */
   limited: boolean;
+  /** False for an adult and a minor who do not know each other */
+  canAsk: boolean;
   /** I have blocked this person */
   blocked: boolean;
   friendship: { id: string; status: string; direction: "outgoing" | "incoming" } | null;
@@ -136,7 +139,7 @@ export default function PublicProfilePage() {
 
   async function unfriend() {
     if (!data?.friendship) return;
-    if (data.friendship.status === "ACCEPTED" && !confirm("Найзаас хасах уу?")) return;
+    if (data.friendship.status === "ACCEPTED" && !(await askConfirm({ title: "Найзаас хасах уу?", yes: "Хасах", danger: true }))) return;
     setBusy(true);
     try {
       const res = await fetch(`/api/friendships/${data.friendship.id}`, { method: "DELETE" });
@@ -204,7 +207,7 @@ export default function PublicProfilePage() {
         )}
 
         {!isSelf && !data.blocked && (
-          <div className="flex gap-3">
+          <div className="flex gap-3 empty:hidden">
             {friendship?.status === "ACCEPTED" ? (
               <>
                 <button onClick={() => router.push(`/games?opponent=${user.username}`)} className="btn-game flex-1">Тоглоомд дуудах</button>
@@ -217,7 +220,7 @@ export default function PublicProfilePage() {
                 <button onClick={() => respond("ACCEPT")} disabled={busy} className="btn-game flex-1">Найз болох</button>
                 <button onClick={() => respond("DECLINE")} disabled={busy} className="btn-game-outline">Татгалзах</button>
               </>
-            ) : (
+            ) : data.canAsk && (
               <button onClick={sendRequest} disabled={busy} className="btn-game flex-1">Найз болох</button>
             )}
           </div>

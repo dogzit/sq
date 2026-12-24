@@ -65,7 +65,7 @@ export function notificationHref(
     case "report_new":
       return "/admin/reports";
     case "guardian_granted":
-      return "/dashboard";
+      return lobbyId ? `/lobbies/${lobbyId}` : "/dashboard";
     case "plus_start":
     case "payment":
       return "/plus";

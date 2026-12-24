@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
+import { askConfirm } from "@/components/Confirm";
 import { Empty } from "@/components/admin/ui";
 import { SkeletonList } from "@/components/Skeleton";
 import { useAdmin } from "@/lib/admin/AdminProvider";
@@ -60,8 +61,8 @@ export default function AdminReportsPage() {
   useEffect(() => { load(); }, [load]);
 
   async function act(report: Report, action: Action) {
-    if (action === "SUSPEND" && !confirm(`${report.target.displayName}-н бүртгэлийг хаах уу? Дараа нь буцааж нээж болно.`)) return;
-    if (action === "REMOVE" && !confirm("Бүрмөсөн устгах уу?")) return;
+    if (action === "SUSPEND" && !(await askConfirm({ title: `${report.target.displayName}-н бүртгэлийг хаах уу?`, text: "Дараа нь буцааж нээж болно.", yes: "Хаах", danger: true }))) return;
+    if (action === "REMOVE" && !(await askConfirm({ title: "Бүрмөсөн устгах уу?", yes: "Устгах", danger: true }))) return;
     setBusy(report.id);
     try {
       const r = await fetch("/api/admin/reports", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: report.id, action }) });

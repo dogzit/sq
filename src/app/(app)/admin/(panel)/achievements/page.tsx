@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { askConfirm } from "@/components/Confirm";
 import AchievementModal, { RARITY_MN } from "@/components/admin/AchievementModal";
 import { AddButton, DeleteButton, EditButton, Empty, Row } from "@/components/admin/ui";
 import { SkeletonList } from "@/components/Skeleton";
@@ -46,7 +47,7 @@ export default function AdminAchievementsPage() {
   }
 
   async function remove(id: string, name: string) {
-    if (!confirm(`${name} устгах уу?`)) return;
+    if (!(await askConfirm({ title: `${name} устгах уу?`, yes: "Устгах", danger: true }))) return;
     const r = await fetch("/api/admin/achievements", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },

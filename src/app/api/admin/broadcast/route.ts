@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/admin";
+import { keepAlive } from "@/lib/keep-alive";
+import { sendPushToUsers } from "@/lib/push";
 
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
@@ -20,7 +22,7 @@ export async function POST(req: NextRequest) {
         where: { lobbyId },
         select: { userId: true },
       })
-    : await prisma.user.findMany({ select: { id: true } });
+    : await prisma.user.findMany({ where: { suspendedAt: null }, select: { id: true } });
 
   if (targetUsers.length === 0) {
     return NextResponse.json({ error: "Хэрэглэгч олдсонгүй" }, { status: 400 });
@@ -34,6 +36,10 @@ export async function POST(req: NextRequest) {
       userId: "userId" in u ? u.userId : u.id,
     })),
   });
+
+  // To the phones as well. Before this, nobody saw a message until they opened the app.
+  const ids = targetUsers.map((u) => ("userId" in u ? u.userId : u.id));
+  keepAlive(sendPushToUsers(ids, { title, body, url: "/notifications", type: "ADMIN_BROADCAST" }));
 
   return NextResponse.json({ sent: result.count });
 }

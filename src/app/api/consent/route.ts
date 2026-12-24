@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { deleteOwnAccount } from "@/lib/admin-delete";
 import { findConsent } from "@/lib/consent";
 import { prisma } from "@/lib/db";
 import { LEGAL_VERSION, RELATIONS } from "@/lib/legal";
+import { joinWaiting } from "@/lib/lobbies";
 import { createNotification } from "@/lib/notifications";
 import { rateLimitByIp } from "@/lib/rate-limit";
 
@@ -16,6 +18,7 @@ const schema = z.discriminatedUnion("action", [
     adult: z.literal(true, { error: "Хууль ёсны төлөөлөгч гэдгээ баталгаажуулна уу" }),
   }),
   z.object({ action: z.literal("refuse"), token: z.string() }),
+  z.object({ action: z.literal("delete"), token: z.string() }),
 ]);
 
 /** The parent has no account. The private token from the email is what proves who they are. */
@@ -31,6 +34,12 @@ export async function POST(request: Request) {
 
   const { user } = consent;
   let status = consent.status;
+  if (parsed.data.action === "delete") {
+    // Only after an answer: a letter that went to a wrong address must not be able to do this at once
+    if (status === "PENDING") return NextResponse.json({ error: "Эхлээд зөвшөөрөх эсэхээ сонгоно уу" }, { status: 409 });
+    if (!(await deleteOwnAccount(user.id))) return NextResponse.json({ error: "Энэ бүртгэлийг эндээс устгах боломжгүй" }, { status: 409 });
+    return NextResponse.json({ deleted: true });
+  }
   if (parsed.data.action === "grant" && status !== "GRANTED") {
     const { name, relation } = parsed.data;
     status = "GRANTED";
@@ -38,11 +47,13 @@ export async function POST(request: Request) {
       where: { id: consent.id },
       data: { status, guardianName: name, relation, termsVersion: LEGAL_VERSION, decidedAt: new Date() },
     });
+    const team = await joinWaiting(user.id);
     createNotification({
       userId: user.id,
       type: "guardian_granted",
       title: "Эцэг эх чинь зөвшөөрлөө",
-      body: "Одоо бүх зүйл нээлттэй. Эхний quest-ээ сонгоорой.",
+      body: team ? `Чи "${team.name}" багт нэгдлээ. Эхний quest-ээ сонгоорой.` : "Одоо бүх зүйл нээлттэй. Эхний quest-ээ сонгоорой.",
+      ...(team && { metadata: { lobbyId: team.id } }),
     }).catch(() => {});
   } else if (parsed.data.action === "refuse" && status !== "REFUSED") {
     status = "REFUSED";

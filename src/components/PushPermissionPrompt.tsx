@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BellRing } from "lucide-react";
 import { toast } from "sonner";
 import BottomPrompt from "@/components/BottomPrompt";
+import { isSnoozed, snooze } from "@/lib/snooze";
 import {
   currentSubscription,
   notificationPermission,
@@ -15,8 +16,8 @@ const DISMISSED_KEY = "push:prompt:dismissed";
 
 /**
  * Slide-up prompt asking the user to enable push notifications.
- * Shows once per dismissal: hidden if user has already granted, blocked,
- * or clicked "Дараа".
+ * Hidden if user has already granted or blocked, and for a week
+ * after a click on "Дараа".
  */
 export default function PushPermissionPrompt() {
   const [visible, setVisible] = useState(false);
@@ -27,7 +28,7 @@ export default function PushPermissionPrompt() {
       if (!pushSupported()) return;
       const perm = notificationPermission();
       if (perm !== "default") return; // granted/denied — nothing to do
-      if (localStorage.getItem(DISMISSED_KEY)) return;
+      if (isSnoozed(DISMISSED_KEY)) return;
 
       // If a subscription already exists (somehow) skip prompting
       const sub = await currentSubscription();
@@ -43,7 +44,7 @@ export default function PushPermissionPrompt() {
   }, []);
 
   function dismiss() {
-    localStorage.setItem(DISMISSED_KEY, String(Date.now()));
+    snooze(DISMISSED_KEY);
     setVisible(false);
   }
 
@@ -73,7 +74,7 @@ export default function PushPermissionPrompt() {
       open={visible}
       icon={<BellRing size={24} aria-hidden="true" />}
       title="Найзуудаа дуудахад чинь сонсох уу?"
-      text="Зураг чинь батлагдах, босс унах, хэн нэгэн дуудахад утсанд чинь ирнэ."
+      text="Зураг чинь батлагдах, босс унах, хэн нэгэн дуудахад утсанд чинь ирнэ. Өглөө нэг quest сануулна."
       action="Асаах"
       busy={busy}
       onAction={enable}

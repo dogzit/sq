@@ -1,3 +1,5 @@
+import { isIos, isStandalone } from "@/lib/device";
+
 /**
  * Browser-side helpers for managing the user's Web Push subscription.
  * Requires the project's existing `/sw.js` service worker (already registered
@@ -26,21 +28,6 @@ export function pushSupported(): boolean {
 export function notificationPermission(): NotificationPermission | "unsupported" {
   if (!pushSupported()) return "unsupported";
   return Notification.permission;
-}
-
-function isIos(): boolean {
-  if (typeof navigator === "undefined") return false;
-  const ua = navigator.userAgent;
-  return /iPad|iPhone|iPod/.test(ua) || (ua.includes("Mac") && "ontouchend" in document);
-}
-
-function isStandalone(): boolean {
-  if (typeof window === "undefined") return false;
-  return (
-    window.matchMedia?.("(display-mode: standalone)").matches ||
-    // iOS Safari
-    (window.navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {

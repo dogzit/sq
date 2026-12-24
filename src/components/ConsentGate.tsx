@@ -17,8 +17,13 @@ const refreshAll = () => mutate(() => true);
 
 /** Shows the app, or the one thing that is still missing: the terms, a parent's answer, or an open account. */
 export default function ConsentGate({ children }: { children: React.ReactNode }) {
-  const { user } = useUser();
+  const { user, isError } = useUser();
   const need = user?.need as Need | undefined;
+  // The cookie still looks good but the account is gone or the password was changed somewhere else
+  const signedOut = isError instanceof ApiError && isError.status === 401;
+  useEffect(() => {
+    if (signedOut) leave();
+  }, [signedOut]);
   if (!need) return children;
   if (need === "terms") return <Terms hasBirthDate={!!user.birthDate} birthDate={user.birthDate} />;
   if (need === "guardian") return <Waiting status={user.guardian?.status ?? null} email={user.guardian?.email ?? ""} />;
@@ -115,17 +120,12 @@ function Waiting({ status, email }: { status: "PENDING" | "REFUSED" | null; emai
   );
 }
 
+async function leave() {
+  await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+  // A full load, so nothing of the old session stays in memory
+  window.location.href = "/login";
+}
+
 function SignOut() {
-  return (
-    <button
-      onClick={async () => {
-        await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
-        // A full load, so nothing of the old session stays in memory
-        window.location.href = "/login";
-      }}
-      className="min-h-11 font-bold text-[#C8FF3D]"
-    >
-      Гарах
-    </button>
-  );
+  return <button onClick={leave} className="min-h-11 font-bold text-[#C8FF3D]">Гарах</button>;
 }

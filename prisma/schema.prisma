@@ -48,6 +48,10 @@ model User {
   termsAcceptedAt        DateTime?
   /// Set by an admin after a report. The account keeps its data but cannot use the app.
   suspendedAt            DateTime?
+  /// Code of the team whose link brought them here. Used and cleared as soon as they may play.
+  joinCode               String?
+  /// Morning and evening reminders on the phone
+  reminders              Boolean             @default(true)
   sentEffects            ActiveEffect[]      @relation("EffectCaster")
   receivedEffects        ActiveEffect[]      @relation("EffectTarget")
   albums                 Album[]
@@ -89,6 +93,7 @@ model User {
   pastQuests             PastQuest[]
   pairsAsked             Pair[]              @relation("PairAsker")
   pairsAnswered          Pair[]              @relation("PairPartner")
+  removedFrom            LobbyRemoval[]
 
   @@index([xp(sort: Desc)])
   @@index([coins(sort: Desc)])
@@ -123,6 +128,8 @@ model PendingSignup {
   birthDate     DateTime?
   /// Asked from people under 18 only
   guardianEmail String?
+  /// Code of the team whose link brought them here
+  joinCode      String?
   termsVersion  Int?
   expiresAt     DateTime
   createdAt     DateTime  @default(now())
@@ -210,8 +217,6 @@ enum ReportStatus {
   DISMISSED
 }
 
-/// Neither side can find, invite or challenge the other or see their place on the map.
-/// The blocker also stops seeing the messages, comments and photos of the blocked.
 /// Two friends who play as a couple. Nobody else sees it unless both of them say so.
 model Pair {
   id            String      @id @default(cuid())
@@ -273,6 +278,8 @@ model PairSwipe {
   @@id([pairId, userId, ideaId])
 }
 
+/// Neither side can find, invite or challenge the other or see their place on the map.
+/// The blocker also stops seeing the messages, comments and photos of the blocked.
 model Block {
   blockerId String
   blockedId String
@@ -337,6 +344,7 @@ model Lobby {
   bossBeatenWeek String?
   bossClaims     BossClaim[]
   payments       Payment[]
+  removals       LobbyRemoval[]
 
   @@index([code])
   @@index([ownerId])
@@ -357,6 +365,18 @@ model LobbyMember {
 
   @@unique([userId, lobbyId])
   @@index([lobbyId, xpInLobby(sort: Desc)])
+}
+
+/// Somebody who was removed from a team. The code does not let them in again, an invitation of its leader does.
+model LobbyRemoval {
+  lobbyId   String
+  userId    String
+  createdAt DateTime @default(now())
+  lobby     Lobby    @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([lobbyId, userId])
+  @@index([userId])
 }
 
 model LobbyInvite {
@@ -459,6 +479,8 @@ model QuestSubmission {
   extraMediaUrls String[]            @default([])
   /// Bumped when the media changes and votes restart. Voters are paid only on revision 0.
   revision       Int                 @default(0)
+  /// The one new photo after a rejection was used
+  retried        Boolean             @default(false)
   albumPhoto     AlbumPhoto?
   quest          Quest               @relation(fields: [questId], references: [id], onDelete: Cascade)
   user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)

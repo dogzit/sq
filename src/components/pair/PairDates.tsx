@@ -122,7 +122,7 @@ export default function PairDates({ pair, refresh }: { pair: PairView; refresh: 
                 <li key={i.id} className="flex items-center gap-3 border-b border-border py-2.5 last:border-0">
                   <span className="text-3xl leading-none">{emoji}</span>
                   <span className="min-w-0 flex-1 font-semibold leading-snug">{rest}</span>
-                  {pair.canStart && <button disabled={busy} onClick={() => plan(i)} className={`${date ? "btn-game-outline" : "btn-game"} !px-4 !py-2.5`}>Товлох</button>}
+                  {pair.canStart && <button disabled={busy} onClick={() => plan(i)} className={`${date ? "btn-game-outline" : "btn-game"} min-h-11 !px-4 !py-2.5`}>Товлох</button>}
                 </li>
               );
             })}

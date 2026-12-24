@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { deleteUser } from "@/lib/admin-delete";
+import { deleteOwnAccount } from "@/lib/admin-delete";
 import { getSessionUser, verifyPassword } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { keepAlive } from "@/lib/keep-alive";
 import { isActive } from "@/lib/plus";
 import { rateLimit } from "@/lib/rate-limit";
-import { deleteMedia, listUserMedia } from "@/lib/user-media";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -37,19 +35,9 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Нууц үг буруу байна" }, { status: 403 });
   }
 
-  // Empty lobbies that this user owned are handed to an admin
-  const admin = await prisma.user.findFirst({
-    where: { isAdmin: true, id: { not: user.id } },
-    orderBy: { createdAt: "asc" },
-    select: { id: true },
-  });
-  if (!admin) {
+  if (!(await deleteOwnAccount(user.id))) {
     return NextResponse.json({ error: "Чи цорын ганц админ байна. Эхлээд өөр админ томил." }, { status: 409 });
   }
-
-  const media = await listUserMedia(user.id);
-  await deleteUser(user.id, admin.id);
-  keepAlive(deleteMedia(media));
   (await cookies()).delete("token");
   return NextResponse.json({ success: true });
 }
