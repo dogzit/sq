@@ -10,6 +10,7 @@ import { Check, ChevronRight, Coins, Dumbbell, Flame, Gift, Vote } from "lucide-
 import TopBar from "@/components/TopBar";
 import BossStage from "@/components/boss/BossStage";
 import CountUp from "@/components/CountUp";
+import EventCard from "@/components/event/EventCard";
 import PairCard from "@/components/pair/PairCard";
 import PulseCard from "@/components/PulseCard";
 import PushPermissionPrompt from "@/components/PushPermissionPrompt";
@@ -199,7 +200,8 @@ export default function DashboardPage() {
       : lobbies.length > 0
         ? { title: "Өнөөдрийн quest хараахан алга", text: "Шинэ quest өглөө 7 цагт ирнэ. Тэр болтол өөртөө нэгийг зохиолгоорой.", href: "/quests/for-me", action: "Надад нэгийг зохио" }
         : { title: "Quest алга байна", text: "Багтай болмогц өдөр бүр шинэ quest ирнэ.", href: "/lobbies", action: "Багтай болох" };
-  const open = quests.filter((q: any) => questRank(q) === 0);
+  // The quests of an event have their own page. Here stands what is new today.
+  const open = quests.filter((q: any) => questRank(q) === 0 && !q.eventId);
   const waiting = sortQuestsByDoneLast(quests.filter((q: any) => questRank(q) === 1));
   const toVote = quests.filter((q: any) => (q._count?.submissions ?? 0) > 0);
   const votes = toVote.reduce((n: number, q: any) => n + q._count.submissions, 0);
@@ -212,6 +214,7 @@ export default function DashboardPage() {
       <div className="mx-auto max-w-2xl space-y-7 px-4 py-5">
         {user ? <PlayerBar user={user} /> : <div className="skeleton-shimmer h-[3.1rem] rounded-2xl" />}
 
+        <EventCard />
         <PairCard />
 
         {votes > 0 && (

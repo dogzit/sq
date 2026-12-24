@@ -422,14 +422,17 @@ model Quest {
   /// Set on a date of two people: only they see it. No relation on purpose: when the pair is gone,
   /// its dates have to stay private, not turn into public quests or take the photos with them.
   pairId        String?
-  /// Which idea of `src/lib/pair-content.ts` the date came from
+  /// Which idea of `src/lib/pair-content.ts` the date came from, or which quest of an event this is
   ideaId        String?
+  /// Set on a quest of an event, an id of `src/lib/events.ts`
+  eventId       String?
   lobby         Lobby?            @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
   submissions   QuestSubmission[]
   template      QuestTemplate?
 
   @@index([forUserId, expiresAt])
   @@index([pairId, createdAt])
+  @@index([eventId, lobbyId])
   @@index([lobbyId, status])
   @@index([questType, status, expiresAt])
 }

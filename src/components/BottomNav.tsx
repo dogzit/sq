@@ -6,10 +6,11 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import {
   Brain, Camera, Dumbbell, Gamepad2, Heart, Home, Images, LifeBuoy, Map as MapIcon, Medal, Plus,
-  Search, Shield, ShoppingBag, Tent, Trophy, User, Users, UsersRound, Zap, type LucideIcon,
+  Search, Shield, ShoppingBag, Tent, TreePine, Trophy, User, Users, UsersRound, Zap, type LucideIcon,
 } from "lucide-react";
 import PillarIcon from "@/components/PillarIcon";
 import { splitLeadingEmoji } from "@/components/QuestCard";
+import { shownEvent } from "@/lib/events";
 import { buzz } from "@/lib/haptics";
 import { pillarOf } from "@/lib/pillars";
 import { useQuests, useUser } from "@/lib/swr";
@@ -43,7 +44,11 @@ function ActionSheet({ onClose, isAdmin }: { onClose: () => void; isAdmin: boole
   const drag = useDragControls();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const open = quests.filter((q: any) => !q.submissions?.length).slice(0, 4);
-  const places = isAdmin ? [...PLACES, { href: "/admin", label: "Админ", icon: Shield }] : PLACES;
+  const places = [
+    ...(shownEvent() ? [{ href: "/event", label: "Event", icon: TreePine }] : []),
+    ...PLACES,
+    ...(isAdmin ? [{ href: "/admin", label: "Админ", icon: Shield }] : []),
+  ];
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();

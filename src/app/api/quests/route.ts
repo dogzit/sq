@@ -3,6 +3,8 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isLobbyMember } from "@/lib/access";
 import { blockedByMe } from "@/lib/blocks";
+import { ensureEventQuests, withoutDoubles } from "@/lib/event-quests";
+import { liveEvent } from "@/lib/events";
 import { activePair } from "@/lib/pair";
 import { PUBLIC, fillPublicQuests } from "@/lib/quests";
 import { resolveExpiredSubmissions } from "@/lib/submissions";
@@ -31,6 +33,9 @@ export async function GET(request: Request) {
     await fillPublicQuests().catch((e) => console.error("Public quests failed:", e instanceof Error ? e.message : e));
   }
 
+  const event = liveEvent(now);
+  if (event) await ensureEventQuests(event, mine);
+
   const quests = await prisma.quest.findMany({
     where: {
       AND: [
@@ -42,6 +47,7 @@ export async function GET(request: Request) {
                 PUBLIC,
                 { forUserId: user.id },
                 ...(pair ? [{ pairId: pair.id }] : []),
+                ...(event && mine.length === 0 ? [{ eventId: event.id, lobbyId: null }] : []),
               ],
             },
         {
@@ -88,5 +94,5 @@ export async function GET(request: Request) {
     orderBy: { expiresAt: "asc" },
   });
 
-  return NextResponse.json({ quests });
+  return NextResponse.json({ quests: withoutDoubles(quests) });
 }

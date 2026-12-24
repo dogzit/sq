@@ -8,6 +8,7 @@ import PillarIcon from "@/components/PillarIcon";
 import QuestCard, { questRank, sortQuestsByDoneLast } from "@/components/QuestCard";
 import { SkeletonList } from "@/components/Skeleton";
 import TopBar from "@/components/TopBar";
+import { eventById } from "@/lib/events";
 import { PILLARS, PILLAR_INFO, type Pillar } from "@/lib/pillars";
 import { useLobbies, useQuests } from "@/lib/swr";
 
@@ -21,9 +22,10 @@ export default function QuestsPage() {
   const toVote = list.filter((q: any) => (q._count?.submissions ?? 0) > 0);
   const open = list.filter((q: any) => !toVote.includes(q) && questRank(q) === 0);
   const mine = list.filter((q: any) => !toVote.includes(q) && questRank(q) > 0);
-  const sections = [
+  const sections: { title: string; items: any[]; href?: string }[] = [
     { title: "Чиний санал хэрэгтэй", items: toVote },
-    { title: "Хийх", items: open },
+    { title: "Хийх", items: open.filter((q: any) => !q.eventId) },
+    { title: eventById(open.find((q: any) => q.eventId)?.eventId)?.name ?? "Event", items: open.filter((q: any) => q.eventId), href: "/event" },
     { title: "Илгээсэн", items: mine },
   ].filter((s) => s.items.length > 0);
 
@@ -86,9 +88,12 @@ export default function QuestsPage() {
           ) : (
             sections.map((s) => (
               <section key={s.title}>
-                <h2 className="mb-3 font-display text-base font-bold">
-                  {s.title} <span className="text-muted-foreground tnum">{s.items.length}</span>
-                </h2>
+                <div className="mb-3 flex items-baseline justify-between gap-3">
+                  <h2 className="font-display text-base font-bold">
+                    {s.title} {!s.href && <span className="text-muted-foreground tnum">{s.items.length}</span>}
+                  </h2>
+                  {s.href && <Link href={s.href} className="-my-2 py-2 text-sm font-semibold text-volt">Шагнал харах</Link>}
+                </div>
                 <div className="space-y-2.5">
                   <AnimatePresence initial={false} mode="popLayout">
                     {s.items.map((q: any) => (

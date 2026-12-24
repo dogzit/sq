@@ -9,6 +9,7 @@ export type Rarity = "COMMON" | "RARE" | "EPIC" | "LEGENDARY";
 export interface CatalogItem {
   name: string;
   description: string;
+  /** 0 for the things that only an event gives (`rewards` in events.ts). The shop does not sell them. */
   price: number;
   itemType: ItemType;
   /** TITLE: the worn text. AVATAR_FRAME: a key of FRAME_COLORS, for two people without the "-l" or "-r" at its end. XP items: the multiplier. Reroll: "1" or "hard". */
@@ -36,6 +37,7 @@ export const SHOP_ITEMS: CatalogItem[] = [
   title("Quest-ийн эзэн", "👑", "RARE", 700, "Quest үлдээдэггүй хүнд"),
   title("Төмөр зориг", "🛡️", "EPIC", 1200, "Дарааллаа хэзээ ч тасалдаггүй"),
   title("Скролл ялагч", "⚡", "LEGENDARY", 3000, "Утас нь биш, өөрөө удирддаг"),
+  title("Өвлийн баатар", "❄️", "LEGENDARY", 0, "2027 оны шинэ жилийн таван quest-ийг бүгдийг хийсэн"),
 
   { name: "Сүүтэй цай", description: "Аягалаад уу. Бага зэрэг сэргээнэ", price: 120, itemType: "XP_BOOST", value: "1.15", iconEmoji: "🍵", rarity: "COMMON", durationHours: 12 },
   { name: "Бууз", description: "Арван бууз идсэн хүн шиг хүчтэй болно", price: 300, itemType: "XP_BOOST", value: "1.30", iconEmoji: "🥟", rarity: "RARE", durationHours: 24 },
@@ -76,6 +78,7 @@ export const SHOP_ITEMS: CatalogItem[] = [
   { name: "Нар, сар", description: "Нэг нь өдөр, нөгөө нь шөнө", price: 900, itemType: "AVATAR_FRAME", value: "pair-sky", iconEmoji: "🌞", rarity: "RARE" },
   { name: "Хоёр муур", description: "Сүүлээрээ хамтдаа зүрх зурна", price: 1400, itemType: "AVATAR_FRAME", value: "pair-cats", iconEmoji: "🐈", rarity: "EPIC" },
   { name: "Солонго", description: "Борооны дараах солонго, хоёр үүлтэй", price: 3800, itemType: "AVATAR_FRAME", value: "rainbow-pulse", iconEmoji: "🌈", rarity: "LEGENDARY" },
+  { name: "Шинэ жил 2027", description: "Гэрэлт гирлянд, цасан хүн, нэг бэлэг. Дахиж гарахгүй", price: 0, itemType: "AVATAR_FRAME", value: "newyear-2027", iconEmoji: "🎄", rarity: "LEGENDARY" },
   { name: "Нарны аймаг", description: "Гараг бүр өөрийн замаар эргэнэ", price: 4500, itemType: "AVATAR_FRAME", value: "cosmic-rainbow", iconEmoji: "🪐", rarity: "LEGENDARY" },
 ];
 
@@ -111,6 +114,7 @@ export const FRAME_COLORS: Record<string, string> = {
   "devil-horns": "#E0193F",
   "angel-halo": "#FFE27A",
   "hero-helm": "#FFC83D",
+  "newyear-2027": "#2FBF71",
   "pair-heart-l": "#FF3D8B",
   "pair-heart-r": "#FF6BA6",
   "pair-sky-l": "#FFC83D",

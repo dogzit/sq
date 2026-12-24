@@ -11,9 +11,10 @@ const SKIN: Record<BossId, { rim: string; glow: string; deep: string; hot: strin
   PING: { rim: "#FF7A2F", glow: "#FFB27A", deep: "#3A1606", hot: "#FF5A2F" },
   AUTOPLAY: { rim: "#8E5CFF", glow: "#C0A3FF", deep: "#1E0F47", hot: "#A03DFF" },
   LIKE: { rim: "#FF4058", glow: "#FF9AA6", deep: "#42070F", hot: "#FF4058" },
+  NEWYEAR: { rim: "#4DB8FF", glow: "#BFE6FF", deep: "#0A2447", hot: "#2E8BE6" },
 };
 
-/** What the monster stares with: a refresh ring, a bell, a play sign or a heart. */
+/** What the monster stares with: a refresh ring, a bell, a play sign, a heart or a snowflake. */
 function Iris({ id, color }: { id: BossId; color: string }) {
   if (id === "AUTOPLAY") return <path d="M-8 -12 L14 0 L-8 12 Z" fill={color} stroke={color} strokeWidth="4" strokeLinejoin="round" />;
   if (id === "LIKE")
@@ -25,6 +26,12 @@ function Iris({ id, color }: { id: BossId; color: string }) {
         <circle cx="0" cy="12" r="4" />
       </g>
     );
+  if (id === "NEWYEAR")
+    return (
+      <g stroke={color} strokeWidth="4" strokeLinecap="round" fill="none">
+        {[0, 60, 120].map((a) => <path key={a} transform={`rotate(${a})`} d="M0 -16 V16 M-5 -13 L0 -8 L5 -13 M-5 13 L0 8 L5 13" />)}
+      </g>
+    );
   return (
     <g>
       <circle r="15" fill={color} />
@@ -33,6 +40,38 @@ function Iris({ id, color }: { id: BossId; color: string }) {
     </g>
   );
 }
+
+const FUR = { fill: "#F6F8FF", stroke: "#0C0A14", strokeWidth: 4, strokeLinejoin: "round" } as const;
+
+/** The New Year boss wears a hat that is not his. It slides over his eye when he is beaten. */
+function StolenHat({ beaten, live }: { beaten: boolean; live: boolean }) {
+  return (
+    <motion.g initial={false} animate={beaten ? { rotate: 20, x: 16, y: 16 } : { rotate: 0, x: 0, y: 0 }} transition={{ type: "spring", stiffness: 140, damping: 12 }} style={{ originX: 0.2, originY: 1 }}>
+      <path d="M58 30 C62 -8 96 -42 142 -40 C172 -39 196 -26 208 -4 C196 -8 186 -8 178 -4 C184 8 184 20 182 32 Z" fill="#E3213F" stroke="#0C0A14" strokeWidth="4" strokeLinejoin="round" />
+      <path d="M178 -4 C166 -16 150 -20 138 -18 M70 24 C76 4 92 -14 112 -20" fill="none" stroke="#8F0B22" strokeWidth="4" strokeLinecap="round" />
+      {/* A band of the pattern that is on every winter deel */}
+      <path d="M66 12 C96 0 146 0 181 12 L182 26 C146 14 96 14 60 26 Z" fill="#FFC83D" stroke="#0C0A14" strokeWidth="3" strokeLinejoin="round" />
+      {[84, 105, 126, 147, 166].map((x, i) => (
+        <path key={x} transform={`translate(${x} ${[14.5, 11, 10, 11.5, 14.5][i]}) rotate(${[-14, -6, 0, 6, 13][i]})`} d="M-6 4 V-3 H4 V3 H-1 V0" fill="none" stroke="#A3171F" strokeWidth="2.4" strokeLinecap="square" />
+      ))}
+      <path d="M52 40 C44 38 44 24 54 24 C58 16 70 16 75 20 C82 13 94 13 100 18 C107 12 120 12 126 17 C133 12 146 12 151 18 C158 13 170 15 174 21 C183 17 194 22 192 31 C194 39 186 44 180 41 C173 47 162 47 157 42 C149 48 138 48 132 43 C125 48 113 48 107 43 C101 48 89 48 83 43 C76 48 65 47 61 42 C58 44 54 43 52 40 Z" {...FUR} />
+      <motion.g animate={live ? { rotate: [-7, 7, -7] } : { rotate: 0 }} transition={{ duration: 2.4, repeat: live ? Infinity : 0, ease: "easeInOut" }} style={{ originX: 0.5, originY: 0 }}>
+        <path d="M200 -8 C193 -12 194 -1 198 2 C192 8 196 18 204 17 C208 24 219 23 221 16 C229 15 231 5 225 1 C228 -7 219 -13 213 -9 C210 -13 203 -12 200 -8 Z" {...FUR} />
+      </motion.g>
+    </motion.g>
+  );
+}
+
+/** Cotton wool, like in every school play */
+const Beard = ({ grey }: { grey: boolean }) => (
+  <g {...FUR} fill={grey ? "#C9C5D8" : FUR.fill}>
+    <path d="M70 150 C60 156 60 170 68 176 C60 184 64 198 74 200 C70 210 78 222 90 219 C92 230 106 234 113 226 C118 234 130 234 134 226 C142 233 154 228 154 218 C165 219 173 209 168 199 C178 196 181 183 173 176 C181 169 179 155 170 150 C156 142 84 142 70 150 Z" />
+    <path d="M84 186 C80 194 86 200 92 196 M108 208 C106 216 114 220 118 214 M148 188 C154 194 148 202 142 198" fill="none" strokeWidth="2.6" strokeLinecap="round" opacity="0.4" />
+  </g>
+);
+const Moustache = () => (
+  <path d="M120 143 C112 132 92 132 86 141 C80 146 72 144 70 139 C68 152 80 160 92 156 C104 156 114 154 120 148 C126 154 136 156 148 156 C160 160 172 152 170 139 C168 144 160 146 154 141 C148 132 128 132 120 143 Z" {...FUR} />
+);
 
 const CABLES = [
   { d: "M78 232 C70 262 96 268 84 300", plug: [84, 300, 8] },
@@ -95,6 +134,7 @@ export default function Boss({
           : { y: 0, rotate: 0 };
 
   const lid = beaten ? 0 : blink ? 1 : tired ? 0.45 : 0.16;
+  const newYear = id === "NEWYEAR";
 
   return (
     <svg
@@ -130,6 +170,8 @@ export default function Boss({
 
       {!beaten && <ellipse cx="120" cy="140" rx="130" ry="150" fill={`url(#aura-${uid})`} />}
 
+      {/* The hat needs room above the head */}
+      <g transform={newYear ? "translate(12 50) scale(0.86)" : undefined}>
       <motion.g animate={body} style={{ originX: 0.5, originY: 0.5 }}>
         {/* Cable legs with plugs */}
         {CABLES.map((c, i) => (
@@ -149,7 +191,7 @@ export default function Boss({
         ))}
 
         {/* Horns: signal bars on both sides */}
-        {[0, 1, 2].map((i) => (
+        {id !== "NEWYEAR" && [0, 1, 2].map((i) => (
           <g key={i} fill={beaten ? "#4A4458" : skin.rim}>
             <rect x={78 - i * 13} y={18 - i * 9 + i * i * 6} width="9" height={26 + i * 4} rx="4" transform={`rotate(${-10 - i * 9} ${80 - i * 13} 44)`} />
             <rect x={153 + i * 13} y={18 - i * 9 + i * i * 6} width="9" height={26 + i * 4} rx="4" transform={`rotate(${10 + i * 9} ${160 + i * 13} 44)`} />
@@ -213,7 +255,9 @@ export default function Boss({
           )}
         </g>
         {/* Angry brow */}
-        {!beaten && (
+        {newYear ? (
+          <path d={beaten || tired ? "M78 72 Q98 58 114 68 M126 68 Q142 58 162 72" : "M76 60 Q102 60 115 78 M164 60 Q138 60 125 78"} fill="none" stroke="#F6F8FF" strokeWidth="12" strokeLinecap="round" />
+        ) : !beaten && (
           <path
             d={tired ? "M80 74 Q120 62 160 74" : "M76 62 Q106 72 120 82 Q134 72 164 62"}
             fill="none"
@@ -224,6 +268,7 @@ export default function Boss({
           />
         )}
 
+        {newYear && <Beard grey={beaten} />}
         {/* Mouth */}
         {beaten ? (
           <path d="M92 182 Q120 160 148 182" fill="none" stroke="#12040C" strokeWidth="8" strokeLinecap="round" />
@@ -240,12 +285,16 @@ export default function Boss({
           </motion.g>
         )}
 
+        {newYear && !beaten && <Moustache />}
+
         {/* Cracks grow as health falls */}
         <g fill="none" stroke="#F4EFFF" strokeLinejoin="bevel" strokeLinecap="round">
           {health < 0.7 && <path d="M174 62 L156 74 L162 90 L146 104" strokeWidth="2.4" opacity="0.85" />}
           {health < 0.45 && <path d="M66 196 L84 186 L80 206 L100 214 M84 186 L92 172" strokeWidth="2.4" opacity="0.85" />}
           {(health < 0.2 || beaten) && <path d="M120 42 L112 66 L126 78 L116 120 L134 140 L122 176 M126 78 L148 84 M116 120 L92 128" strokeWidth="2.8" opacity="0.9" />}
         </g>
+
+        {newYear && <StolenHat beaten={beaten} live={live} />}
 
         {/* Notification badges stuck to the case */}
         {!beaten && (
@@ -254,8 +303,8 @@ export default function Boss({
               animate={live ? { scale: [1, 1.15, 1] } : { scale: 1 }}
               transition={{ duration: 1.3, repeat: live ? Infinity : 0 }}
             >
-              <circle cx="184" cy="40" r="19" fill="#FF2D46" stroke="#0C0A14" strokeWidth="4" />
-              <text x="184" y="45" fontSize="12">99+</text>
+              <circle cx={newYear ? 192 : 184} cy={newYear ? 112 : 40} r="19" fill="#FF2D46" stroke="#0C0A14" strokeWidth="4" />
+              <text x={newYear ? 192 : 184} y={newYear ? 117 : 45} fontSize="12">99+</text>
             </motion.g>
             {id === "PING" && (
               <>
@@ -268,6 +317,7 @@ export default function Boss({
           </g>
         )}
       </motion.g>
+      </g>
     </svg>
   );
 }

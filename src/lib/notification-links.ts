@@ -51,6 +51,9 @@ export function notificationHref(
       return "/shop";
     case "achievement_unlocked":
       return "/achievements";
+    case "event_start":
+    case "event_reward":
+      return "/event";
     case "TRIVIA_APPROVED":
     case "TRIVIA_REJECTED":
       return "/trivia/mine";

@@ -1,5 +1,7 @@
+import { EVENTS } from "@/lib/events";
+
 /** The weekly bosses. Each one is a habit that keeps people on the phone. Safe for client and server. */
-export type BossId = "SCROLL" | "PING" | "AUTOPLAY" | "LIKE";
+export type BossId = "SCROLL" | "PING" | "AUTOPLAY" | "LIKE" | "NEWYEAR";
 
 export interface BossInfo {
   id: BossId;
@@ -8,6 +10,8 @@ export interface BossInfo {
   line: string;
   /** Said when healthy, when hurt, and when nearly beaten */
   taunts: [string, string, string];
+  /** Belongs to an event: a party cannot give it another name */
+  special?: true;
 }
 
 export const BOSSES: BossInfo[] = [
@@ -43,8 +47,10 @@ export const BOSSES: BossInfo[] = [
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** The boss of a week. Everyone fights the same one. */
+/** The boss of a week. Everyone fights the same one. An event brings its own. */
 export function bossOfWeek(weekKey: string): BossInfo {
+  const event = EVENTS.find((e) => weekKey >= e.first && weekKey <= e.last);
+  if (event) return event.boss;
   const week = Math.floor(Date.parse(`${weekKey}T00:00:00Z`) / WEEK_MS);
   return BOSSES[((week % BOSSES.length) + BOSSES.length) % BOSSES.length];
 }

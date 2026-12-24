@@ -33,7 +33,7 @@ export const QUESTS_PER_LOBBY = 5;
 export async function fillDailyQuests(lobbyId: string, { ai, more = 0, ctx }: { ai: boolean; more?: number; ctx?: DayContext }): Promise<number> {
   const now = new Date();
   const open = await prisma.quest.count({
-    where: { lobbyId, questType: "DAILY", status: "ACTIVE", expiresAt: { gt: now }, createdAt: { gte: mongoliaStartOfDay(now) } },
+    where: { lobbyId, eventId: null, questType: "DAILY", status: "ACTIVE", expiresAt: { gt: now }, createdAt: { gte: mongoliaStartOfDay(now) } },
   });
   const missing = more || QUESTS_PER_LOBBY - open;
   if (missing <= 0) return 0;
@@ -45,8 +45,8 @@ export async function fillDailyQuests(lobbyId: string, { ai, more = 0, ctx }: { 
 }
 
 export const PUBLIC_PER_DAY = 3;
-/** A quest for everybody: of no team, no single person and no pair. */
-export const PUBLIC = { lobbyId: null, forUserId: null, pairId: null };
+/** A daily quest for everybody: of no team, no single person, no pair and no event. */
+export const PUBLIC = { lobbyId: null, forUserId: null, pairId: null, eventId: null };
 
 /**
  * Three quests a day for everybody, so that somebody without a team has something to do as well.

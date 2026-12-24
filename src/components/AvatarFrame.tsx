@@ -165,6 +165,10 @@ const Cloud = ({ x, y, s = 1, delay = 0 }: { x: number; y: number; s?: number; d
 
 const SCALES = range(32);
 
+/** A ragged edge of needles around the avatar: `size` long, pointing out, or in when it is negative */
+const needles = (count: number, r: number, size: number, salt: number) =>
+  `M${range(count).map((i) => `${at(r, (i * 360) / count)} L${at(r + size * (0.7 + 0.5 * wob(i, salt)), ((i + 0.62) * 360) / count)}`).join(" L")}Z`;
+
 /** `back` lies behind the avatar and `front` over its edge. `id` keeps the gradients of two avatars apart. */
 const SMALL_HEART = "M0 8 C-9 1 -9 -7 -4 -7 C-2 -7 0 -5 0 -3.500 C0 -5 2 -7 4 -7 C9 -7 9 1 0 8Z";
 /** The frames for two people. `l` belongs to the left avatar and `r` to the right one: side by side they meet at x = 50. */
@@ -879,6 +883,80 @@ const FRAMES: Record<string, { back?: (id: string) => ReactNode; front: (id: str
         <Spark r={62} deg={52} size={6} fill="#FFF3B8" />
         <Spark r={64} deg={-128} size={5} i={1} />
         <Spark r={60} deg={136} size={4} fill="#FFF3B8" i={2} />
+      </>
+    ),
+  },
+  // Only for people who finished three quests of the New Year event
+  "newyear-2027": {
+    front: (id) => (
+      <>
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#FFF3A8" />
+            <stop offset=".5" stopColor="#FFC83D" />
+            <stop offset="1" stopColor="#E08A12" />
+          </linearGradient>
+        </defs>
+        {/* The wreath: three layers of needles */}
+        <g fillRule="evenodd" strokeLinejoin="round">
+          <path d={`${needles(46, 53, 7, 1)} ${needles(40, 43, -4, 2)}`} fill="#0A4A31" stroke={INK} strokeWidth="1.6" />
+          <path d={`${needles(42, 50.5, 6, 3)} ${needles(38, 45, -3, 4)}`} fill="#15935C" />
+          <path d={`${needles(34, 48.5, 4.6, 5)} ${needles(34, 46.4, -2, 6)}`} fill="#4FD08A" />
+        </g>
+        <path d={`M${range(73).map((i) => at(48.6 + 3 * Math.sin((i * Math.PI) / 4.5), i * 5)).join(" L")}`} fill="none" stroke="#FFE08A" strokeWidth="1.5" strokeLinejoin="round" />
+        {/* Snow that stayed on top */}
+        {[[-70, -22], [20, 60]].map(([from, to]) => (
+          <g key={from} fill="none" strokeLinecap="round">
+            <path d={ringArc(51.5, from, to)} stroke="#A9C6EA" strokeWidth="7.4" />
+            <path d={ringArc(51.5, from, to)} stroke="#fff" strokeWidth="5.8" />
+            {range(4).map((i) => <circle key={i} r={2.6 + wob(i, from)} transform={place(48.6, from + 5 + (i * (to - from - 10)) / 3)} fill="#fff" />)}
+          </g>
+        ))}
+        {/* Lamps, each with its own rhythm */}
+        {[38, 66, 92, 116, 180, 244, 268, 294, 322].map((deg, i) => {
+          const lamp = ["#FF4256", "#FFC83D", "#3DD9FF", "#FF7AC6", "#B79CFF"][i % 5];
+          return (
+            <g key={deg} transform={place(49, deg, deg + 180)}>
+              <g opacity=".34" fill={lamp}>
+                <g className="frame-twinkle-dot" style={{ animationDelay: `${-i * 0.47}s` }}><circle cy="2" r="9.500" opacity=".5" /><circle cy="2" r="7" /></g>
+              </g>
+              <path d="M-2.200 -6 H2.200 V-2.400 H-2.200Z" fill="#D9A441" {...ink} strokeWidth="1.2" />
+              <path d="M0 8 C-5.600 4 -4.800 -2.600 0 -2.600 C4.800 -2.600 5.600 4 0 8Z" fill={lamp} {...ink} strokeWidth="1.4" />
+              <path d="M-1.800 .6 C-2.200 2 -1.800 3.400 -1.200 4.200" fill="none" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" />
+            </g>
+          );
+        })}
+        {/* The star of the tree */}
+        <g transform="translate(0 -56)">
+          <g opacity=".3" fill="#FFE27A"><g className="frame-shimmer"><circle r="18" opacity=".45" /><circle r="14" /></g></g>
+          <g className="frame-sway">
+            <path d="M0 -14.500 L4.300 -4.700 L15 -4.100 L6.800 2.800 L9.400 13.200 L0 7.500 L-9.400 13.200 L-6.800 2.800 L-15 -4.100 L-4.300 -4.700Z" fill={`url(#${id})`} {...ink} />
+            <path d="M0 -14.500 L0 1 L-15 -4.100 L-4.300 -4.700Z M0 1 L-9.400 13.200 L-6.800 2.800Z M0 1 L9.400 13.200 L0 7.500Z M0 1 L15 -4.100 L6.800 2.800Z" fill="#fff" opacity=".38" />
+          </g>
+        </g>
+        {/* A snowman who has a friend */}
+        <g transform="translate(-41 41)">
+          <g className="frame-sway">
+            <path d="M-9 6 L-18 0 M-15 2 L-18 5" {...ink} fill="none" strokeWidth="2" />
+            <circle cy="9" r="11" fill="#F6FAFF" {...ink} />
+            <circle cy="-6" r="8.400" fill="#F6FAFF" {...ink} />
+            <path d="M-8 1.600 C-3 4.600 4 4.600 8.400 1.400 L8.800 5 C4 8.200 -4 8.200 -8.600 5.200Z M3 5 L8 14 L3.400 15 L.6 6Z" fill="#E3213F" {...ink} strokeWidth="1.400" />
+            <path d="M-7.600 -11.400 L6.800 -13.200 M-5 -12 L-6 -20.400 L3.400 -21.400 L4.600 -13.200Z" fill="#2B2440" {...ink} />
+            <circle cx="-3.400" cy="-7.600" r="1.200" fill={INK} /><circle cx="3" cy="-8" r="1.200" fill={INK} />
+            <path d="M0 -5.400 L8 -3.600 L.4 -2.600Z" fill="#FF8A2B" {...ink} strokeWidth="1" />
+          </g>
+        </g>
+        <g transform="translate(42 43)">
+          <g className="frame-bob">
+            <path d="M-11 -4 H11 V13 H-11Z" fill="#7C5CFF" {...ink} />
+            <path d="M-13 -9 H13 V-3 H-13Z" fill="#9B7BFF" {...ink} />
+            <path d="M-3 -9 H3 V13 H-3Z" fill="#FFC83D" {...ink} strokeWidth="1.200" />
+            <path d="M0 -9 C-4 -18 -13 -17 -11 -11 C-10 -8 -4 -8 0 -9 C4 -8 10 -8 11 -11 C13 -17 4 -18 0 -9Z" fill="#FFC83D" {...ink} />
+          </g>
+        </g>
+        <Spark r={64} deg={-28} size={5} fill="#fff" />
+        <Spark r={65} deg={30} size={4} fill="#FFF3B8" i={1} />
+        <Spark r={66} deg={104} size={4} fill="#fff" i={2} />
       </>
     ),
   },

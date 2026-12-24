@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { Backpack, Check, ChevronsDown, ChevronsUp, Clock, Coins, X } from "lucide-react";
+import { Backpack, Check, ChevronsDown, ChevronsUp, Clock, Coins, Gift, X } from "lucide-react";
 import { toast } from "sonner";
 import CityScene from "@/components/boss/CityScene";
 import CountUp from "@/components/CountUp";
@@ -71,9 +71,9 @@ const POWER: { title: string; hint: string; type: ItemType }[] = [
 
 const RARITY: Record<Rarity, { mn: string; card: string; text: string }> = {
   COMMON: { mn: "Энгийн", card: "bg-[#231F35]", text: "text-muted-foreground" },
-  RARE: { mn: "Ховор", card: "bg-[#0D2C3B]", text: "text-[#8FE9FF]" },
-  EPIC: { mn: "Гоц", card: "bg-[#2B1E57]", text: "text-[#D0BFFF]" },
-  LEGENDARY: { mn: "Домог", card: "foil bg-[#3A2A08]", text: "text-[#FFD564]" },
+  RARE: { mn: "Ховор", card: "bg-[#0D2C3B]", text: "text-neon-blue" },
+  EPIC: { mn: "Гоц", card: "bg-[#2B1E57]", text: "text-neon-violet" },
+  LEGENDARY: { mn: "Домог", card: "foil bg-[#3A2A08]", text: "text-neon-gold" },
 };
 
 const isCosmetic = (i: ShopItem) => i.itemType === "TITLE" || i.itemType === "AVATAR_FRAME";
@@ -112,6 +112,8 @@ export default function ShopPage() {
     />
   );
   const needsPair = (item: ShopItem) => isPairFrame(item.value) && !pair;
+  /** Won in an event, never sold */
+  const toWin = (item: ShopItem) => item.price === 0 && mine(item).length === 0;
 
   /** Send one request, show its error, and read the shop and the coins again. True when it worked. */
   async function send(url: string, body: unknown, done: string): Promise<boolean> {
@@ -196,6 +198,8 @@ export default function ShopPage() {
           <span className={`inline-flex flex-shrink-0 items-center gap-1 text-[13px] font-bold ${wide ? "" : "mt-auto"}`}>
             {isCosmetic(item) && count > 0 ? (
               <span className="inline-flex items-center gap-1 text-[#C8FF3D]"><Check size={15} strokeWidth={3} aria-hidden="true" /> {worn(item) ? "Зүүсэн" : "Чинийх"}</span>
+            ) : toWin(item) ? (
+              <span className="inline-flex items-center gap-1 text-[#FFC83D]"><Gift size={15} aria-hidden="true" /> Event</span>
             ) : (
               <span className={`inline-flex items-center gap-1 ${coins >= item.price ? "text-[#FFC83D]" : "text-white/70"}`}><Coins size={15} aria-hidden="true" /> <span className="tnum">{item.price.toLocaleString("en-US")}</span></span>
             )}
@@ -373,7 +377,8 @@ export default function ShopPage() {
                   ) : (
                     <button onClick={choosePerson} disabled={busy} className="btn-game flex-1">Хэнд?</button>
                   ))}
-                {!needsPair(picked) && !(isCosmetic(picked) && mine(picked).length > 0) && (
+                {toWin(picked) && <Link href="/event" className="btn-game btn-gold flex-1 text-center">Quest хийж авна</Link>}
+                {!toWin(picked) && !needsPair(picked) && !(isCosmetic(picked) && mine(picked).length > 0) && (
                   <button onClick={() => buy(picked)} disabled={coins < picked.price || busy} className="btn-game btn-gold inline-flex flex-1 items-center justify-center gap-2">
                     <Coins size={18} aria-hidden="true" />
                     {coins < picked.price ? `${(picked.price - coins).toLocaleString("en-US")} дутуу` : `${mine(picked).length > 0 ? "Дахиад" : "Авах"} ${picked.price.toLocaleString("en-US")}`}

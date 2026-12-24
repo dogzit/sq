@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
 import useSWR, { type SWRConfiguration } from "swr";
 import type { BossState } from "@/lib/boss";
+import { everyMinute } from "@/lib/clock";
+import { eventById, liveEvent, shownEvent } from "@/lib/events";
 import type { PairState, SingleState } from "@/lib/pair";
 import { isLive, onLiveChange } from "@/lib/pusher-client";
 import type { DayWeather } from "@/lib/weather";
@@ -247,6 +249,23 @@ export function useBoss(lobbyId?: string) {
 export function useWeather() {
   const { data } = useSWR("/api/weather", fetcher, { ...defaultConfig, dedupingInterval: 900_000, revalidateIfStale: false });
   return { weather: (data?.weather ?? null) as DayWeather | null, occasion: (data?.occasion ?? null) as string | null };
+}
+
+export interface EventProgress {
+  event: string;
+  quests: { key: string; questId: string | null; status: "PENDING" | "APPROVED" | "REJECTED" | null }[];
+  done: number;
+  /** Purchase id by value, for the rewards that are already theirs */
+  owned: Record<string, string>;
+  total: number;
+}
+
+/** The event of these days. Its words and pictures are in events.ts, so without an event nothing is asked. */
+export function useEvent() {
+  const id = useSyncExternalStore(everyMinute, () => shownEvent()?.id ?? null, () => null);
+  const live = useSyncExternalStore(everyMinute, () => !!liveEvent(), () => false);
+  const { data, mutate } = useSWR<EventProgress>(id ? "/api/event" : null, fetcher, defaultConfig);
+  return { event: eventById(id), live, progress: data?.event === id ? data : undefined, mutate };
 }
 
 export interface PlusInfo {

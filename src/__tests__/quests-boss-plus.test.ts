@@ -27,9 +27,11 @@ describe("game week", () => {
   });
 
   it("gives every week the next boss", () => {
-    const four = ["2026-12-07", "2026-12-14", "2026-12-21", "2026-12-28"].map((w) => bossOfWeek(w).id);
+    const four = ["2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21"].map((w) => bossOfWeek(w).id);
     expect(new Set(four).size).toBe(BOSSES.length);
-    expect(bossOfWeek("2027-01-04").id).toBe(four[0]);
+    // The week of the New Year event is taken by its own boss, and then the row goes on
+    expect(bossOfWeek("2026-12-28").id).toBe("NEWYEAR");
+    expect(bossOfWeek("2027-01-04").id).toBe(four[1]);
   });
 });
 
@@ -42,6 +44,8 @@ describe("boss", () => {
     const boss = bossOfWeek("2026-12-21");
     expect(dressBoss(boss, "monday")).toMatchObject({ id: boss.id, name: BOSS_LOOKS.monday.name });
     for (const look of [null, undefined, "", "Бат", "__proto__", "toString"]) expect(dressBoss(boss, look)).toBe(boss);
+    const guest = bossOfWeek("2026-12-28");
+    expect(dressBoss(guest, "monday")).toBe(guest);
   });
 });
 

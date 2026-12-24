@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Check, Clock, Globe, Heart, Hourglass, Sparkles, Timer, Users, X, Zap } from "lucide-react";
 import PillarIcon from "@/components/PillarIcon";
+import { eventById } from "@/lib/events";
 import { DIFFICULTY_BOLTS, DIFFICULTY_MN, PILLAR_INFO, pillarOf } from "@/lib/pillars";
 
 export function formatTimeLeft(expiresAt: string) {
@@ -69,6 +70,7 @@ export default function QuestCard({ quest }: { quest: any }) {
   const pillar = pillarOf(quest);
   const { emoji, rest } = splitLeadingEmoji(quest.title);
   const StatusIcon = status ? STATUS[status].icon : null;
+  const event = eventById(quest.eventId);
 
   return (
     <Link href={`/quests/${quest.id}`} data-pillar={pillar} className="block">
@@ -101,11 +103,12 @@ export default function QuestCard({ quest }: { quest: any }) {
                 <span className="max-w-32 truncate">{quest.pairId ? "Та хоёрын болзоо" : quest.forUserId ? "Зөвхөн чамд" : quest.lobby?.name ?? "Нийтийн"}</span>
               </span>}
             </div>
-            {(status || votesToCast > 0 || quest.questType === "EMERGENCY") && (
+            {(status || votesToCast > 0 || event || quest.questType === "EMERGENCY") && (
               <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-semibold">
                 {quest.questType === "EMERGENCY" && (
                   <span className="rounded-full bg-neon-red px-2.5 py-1 text-[#2A0006]">Яаралтай</span>
                 )}
+                {event && <span className="rounded-full bg-[#8E1030] px-2.5 py-1 text-white">{event.name}</span>}
                 {status && StatusIcon && (
                   <span className={`inline-flex items-center gap-1 ${STATUS[status].cls}`}>
                     <StatusIcon size={14} strokeWidth={2.6} aria-hidden="true" /> {STATUS[status].label}

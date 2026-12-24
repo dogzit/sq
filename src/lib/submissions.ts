@@ -2,6 +2,8 @@ import { prisma } from "@/lib/db";
 import { addReward, awardQuestXP, type Tx } from "@/lib/economy";
 import { checkAchievements } from "@/lib/achievements";
 import { announceBossDefeat } from "@/lib/boss";
+import { grantEventRewards } from "@/lib/event-quests";
+import { eventById } from "@/lib/events";
 import { createNotification } from "@/lib/notifications";
 import { keepAlive } from "@/lib/keep-alive";
 import { deleteMedia, listSubmissionMedia } from "@/lib/user-media";
@@ -29,6 +31,8 @@ type Outcome = {
   questId: string;
   questType: string;
   lobbyId: string | null;
+  /** Set when the quest belongs to an event, where finished quests add up to a reward */
+  eventId: string | null;
   personal: boolean;
   /** Base XP of the quest, which is also the damage it does to the lobby's boss. */
   questXp: number;
@@ -69,6 +73,7 @@ export async function applyVerdict(
     questId: sub.questId,
     questType: sub.quest.questType,
     lobbyId: sub.quest.lobbyId,
+    eventId: sub.quest.eventId,
     personal: !!sub.quest.forUserId,
     questXp: sub.quest.xpReward,
     retry: canRetry({ ...sub, vetoStatus: status, ...deadlineOf(opts) }, sub.quest),
@@ -153,6 +158,8 @@ export function announceVerdict(outcome: Outcome): void {
     }),
   );
   if (lobbyId) keepAlive(announceBossDefeat(lobbyId));
+  const event = eventById(outcome.eventId);
+  if (event) keepAlive(grantEventRewards(userId, event));
   keepAlive(
     checkAchievements(userId, {
       questCompleted: true,

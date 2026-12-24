@@ -11,7 +11,7 @@ import CityScene from "@/components/boss/CityScene";
 import PaySheet from "@/components/PaySheet";
 import { SkeletonList } from "@/components/Skeleton";
 import { currentAccent, setAccent } from "@/lib/accent";
-import { bossOfWeek } from "@/lib/bosses";
+import { BOSSES, bossOfWeek } from "@/lib/bosses";
 import { buzz } from "@/lib/haptics";
 import { mongoliaDateKey, mongoliaWeekKey } from "@/lib/mongolia-time";
 import { ACCENTS, BOSS_LOOKS, PLANS, QUEST_THEMES, type Accent, type Product } from "@/lib/plans";
@@ -42,7 +42,9 @@ export default function PlusPage() {
 
   const lobby = info?.lobbies.find((l) => l.id === lobbyId) ?? info?.lobbies.find((l) => l.canManage) ?? info?.lobbies[0];
   const canPay = !!info?.canBuy && !store;
-  const boss = bossOfWeek(mongoliaWeekKey());
+  const guest = bossOfWeek(mongoliaWeekKey());
+  // The boss of an event keeps its own name, so the names are tried on an everyday one
+  const boss = guest.special ? BOSSES[0] : guest;
   const look = lobby?.active && lobby.bossLook ? BOSS_LOOKS[lobby.bossLook] : null;
 
   function changeAccent(a: Accent) {

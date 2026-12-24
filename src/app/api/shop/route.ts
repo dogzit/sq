@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { checkAchievements } from "@/lib/achievements";
+import { eventOfItem, shownEvent } from "@/lib/events";
 import { keepAlive } from "@/lib/keep-alive";
 import { createNotification } from "@/lib/notifications";
 import { activePair, otherOf } from "@/lib/pair";
@@ -29,8 +30,12 @@ export async function GET() {
     }),
   ]);
 
+  // The reward of an event is on the shelf only while people can still win it
+  const event = shownEvent();
+  const onShelf = (item: (typeof items)[number]) => item.price > 0 || (event && eventOfItem(item.value)?.id === event.id) || purchased.some((p) => p.shopItemId === item.id);
+
   return NextResponse.json({
-    items,
+    items: items.filter(onShelf),
     purchased,
     effects: effects.map(({ casterId, caster, ...e }) => ({ ...e, from: casterId === user.id ? null : caster.displayName })),
     userCoins: user.coins,
@@ -48,6 +53,7 @@ export async function POST(request: Request) {
 
   const item = await prisma.shopItem.findUnique({ where: { id: shopItemId } });
   if (!item) return NextResponse.json({ error: "Бараа олдсонгүй" }, { status: 404 });
+  if (item.price <= 0) return NextResponse.json({ error: "Үүнийг зарахгүй. Event-ийн quest хийж авна" }, { status: 409 });
 
   // A frame for two is one frame in two halves: whoever pays, both get it
   const pair = isPairFrame(item.value) ? await activePair(user.id) : null;

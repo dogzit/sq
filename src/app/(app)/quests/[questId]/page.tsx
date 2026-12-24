@@ -4,12 +4,13 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import TopBar from "@/components/TopBar";
 import { motion } from "framer-motion";
-import { Camera, Check, Clock, Coins, Dices, Heart, Hourglass, ImagePlus, Pencil, Sparkles, Timer, Trash2, Users, Globe, X, Zap } from "lucide-react";
+import { Camera, Check, Clock, Coins, Dices, Heart, Hourglass, ImagePlus, Pencil, Sparkles, Timer, Trash2, TreePine, Users, Globe, X, Zap } from "lucide-react";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
 import { askConfirm } from "@/components/Confirm";
 import DiceSheet from "@/components/DiceSheet";
 import PillarIcon from "@/components/PillarIcon";
 import { Difficulty, formatTimeLeft, splitLeadingEmoji } from "@/components/QuestCard";
+import { eventById } from "@/lib/events";
 import { buzz } from "@/lib/haptics";
 import { PILLAR_INFO, pillarOf } from "@/lib/pillars";
 import { ApiError, fetchJson, useShop, useUser } from "@/lib/swr";
@@ -40,6 +41,7 @@ interface Quest {
   lobbyId: string | null;
   forUserId: string | null;
   pairId: string | null;
+  eventId: string | null;
   coinReward: number;
   bonusClass: "TANK" | "MAGE" | "CLOWN" | null;
   pillar: string | null;
@@ -535,6 +537,7 @@ export default function QuestDetailPage() {
                 {quest.pairId ? "Та хоёрын болзоо. Зургийг өөр хэн ч харахгүй" : quest.forUserId ? "Зөвхөн чамд. XP байхгүй, дурсамж үлдэнэ" : quest.lobbyId ? "Багийн quest" : "Нийтийн quest"}
               </span>
               {quest.bonusClass && <span>{CLASS_INFO[quest.bonusClass].emoji} {CLASS_INFO[quest.bonusClass].mn} бол XP +25%</span>}
+              {quest.eventId && <Link href="/event" className="-my-2 inline-flex min-h-9 items-center gap-1 underline underline-offset-4"><TreePine size={15} aria-hidden="true" /> {eventById(quest.eventId)?.name ?? "Event"}</Link>}
             </p>
           </div>
         </AnimatedItem>
@@ -671,7 +674,7 @@ export default function QuestDetailPage() {
                   <p className="mt-3 text-[13px] leading-snug text-muted-foreground">
                     Зөвхөн өнөөдөр авсан зураг эсвэл видео. Зураг 10MB, видео {MAX_VIDEO_MB}MB хүртэл.
                   </p>
-                  {quest.lobbyId && !mySubmission && (
+                  {quest.lobbyId && !quest.eventId && !mySubmission && (
                     <button onClick={() => setDice(true)} className="press mt-1 inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-semibold text-muted-foreground disabled:opacity-50">
                       <Dices size={18} aria-hidden="true" /> Өөр quest-ээр солих
                     </button>

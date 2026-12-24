@@ -70,6 +70,13 @@ vi.mock("web-push", () => ({
 // No forecast and no AI: quests come from the hand-written pool
 vi.mock("@/lib/weather", () => ({ getWeather: async () => null }));
 
+// The calendar must not decide what these tests see: an event runs only while a test says so
+const party = vi.hoisted(() => ({ event: null as import("@/lib/events").GameEvent | null }));
+vi.mock("@/lib/events", async (original) => {
+  const real = await original<typeof import("@/lib/events")>();
+  return { ...real, liveEvent: () => party.event, shownEvent: () => party.event };
+});
+
 type Handler = (req: Request, ctx: { params: Promise<never> }) => Promise<Response>;
 
 describe.skipIf(!url)("routes against Postgres", () => {
@@ -982,6 +989,133 @@ describe.skipIf(!url)("routes against Postgres", () => {
     });
   });
 
+  describe("an event", () => {
+    const setUp = async () => {
+      const { EVENTS } = await import("@/lib/events");
+      const { mongoliaDateKey } = await import("@/lib/mongolia-time");
+      const { SHOP_ITEMS } = await import("@/lib/shop-catalog");
+      party.event = { ...EVENTS[0], first: mongoliaDateKey(), last: mongoliaDateKey(fromNow(6 * 24 * HOUR)) };
+      for (const { value } of party.event.rewards) {
+        const { name, description, price, itemType, iconEmoji, rarity } = SHOP_ITEMS.find((i) => i.value === value)!;
+        await db.shopItem.upsert({ where: { name }, create: { name, description, price, itemType, iconEmoji, rarity, value }, update: { value, price } });
+      }
+      return party.event;
+    };
+    afterEach(() => void (party.event = null));
+    const board = async (u: User) => (await call(u, (await import("@/app/api/quests/route")).GET)).data.quests.filter((q: { eventId: string | null }) => q.eventId);
+    const page = async (u: User) => (await call(u, (await import("@/app/api/event/route")).GET)).data;
+    const send = async (u: User, questId: string) => call(u, (await import("@/app/api/submissions/route")).POST, { body: { questId, mediaUrl: shot() } });
+    const bag = async (u: User) => (await db.userShopItem.findMany({ where: { userId: u.id }, include: { item: true } })).map((p) => p.item.value).sort();
+
+    it("brings every team its five quests once, and somebody in two teams sees five", async () => {
+      const event = await setUp();
+      const [a, b] = [await makeUser(), await makeUser()];
+      const [one, two] = [await makeLobby([a, b]), await makeLobby([a])];
+      const { GET } = await import("@/app/api/quests/route");
+      expect(await parallel(a, 4, GET, {})).toEqual([200, 200, 200, 200]);
+      expect(await db.quest.count({ where: { eventId: event.id, lobbyId: { in: [one.id, two.id] } } })).toBe(10);
+      expect((await board(a)).map((q: { ideaId: string }) => q.ideaId).sort()).toEqual(event.quests.map((q) => q.key).sort());
+
+      // They are on top of the five daily quests, and no dice can swap them
+      const { fillDailyQuests } = await import("@/lib/quests");
+      expect(await fillDailyQuests(one.id, { ai: false })).toBe(5);
+      const { POST: reroll } = await import("@/app/api/quests/[questId]/reroll/route");
+      expect((await call(a, reroll, { params: { questId: (await board(b))[0].id }, body: {} })).data.error).toMatch(/Event/);
+
+      party.event = null;
+      expect((await page(a)).event).toBeNull();
+    });
+
+    it("gives the frame for three and the title for five, once, and never for coins", async () => {
+      const event = await setUp();
+      const [frame, title] = event.rewards.map((r) => r.value);
+      await db.quest.deleteMany({ where: { eventId: event.id, lobbyId: null } });
+      const { GET: shop, POST: buy } = await import("@/app/api/shop/route");
+      const a = await makeUser({ coins: 100 });
+      const mine = await board(a);
+      expect(mine).toHaveLength(5);
+      const { rewardFor } = await import("@/lib/ai-quest");
+      for (const q of mine) expect(q).toMatchObject({ lobbyId: null, xpReward: Math.round(rewardFor(q.difficulty, q.minutes).xp / 2) });
+
+      const item = await db.shopItem.findFirstOrThrow({ where: { value: frame } });
+      const onShelf = async () => (await call(a, shop)).data.items.some((i: { id: string }) => i.id === item.id);
+      expect(await onShelf()).toBe(true);
+      expect((await call(a, buy, { body: { shopItemId: item.id } })).status).toBe(409);
+      expect(await bag(a)).toEqual([]);
+
+      for (const q of mine.slice(0, 2)) expect((await send(a, q.id)).status).toBe(201);
+      expect(await page(a)).toMatchObject({ event: event.id, done: 2, owned: {} });
+      await send(a, mine[2].id);
+      await vi.waitFor(async () => expect(await bag(a)).toEqual([frame]));
+      expect(await page(a)).toMatchObject({ done: 3, owned: { [frame]: expect.any(String) } });
+      for (const q of mine.slice(3)) await send(a, q.id);
+      await vi.waitFor(async () => expect(await bag(a)).toEqual([frame, title].sort()));
+      const { grantEventRewards } = await import("@/lib/event-quests");
+      await Promise.all([1, 2, 3].map(() => grantEventRewards(a.id, event)));
+      expect(await bag(a)).toHaveLength(2);
+      await vi.waitFor(async () => expect(await db.notification.count({ where: { userId: a.id, type: "event_reward" } })).toBe(2));
+
+      // Afterwards only those who won it still see it
+      party.event = null;
+      expect(await onShelf()).toBe(true);
+      expect((await call(await makeUser(), shop)).data.items.some((i: { id: string }) => i.id === item.id)).toBe(false);
+    });
+
+    it("counts one idea once, even when it was done with two teams", async () => {
+      const event = await setUp();
+      const [a, b] = [await makeUser(), await makeUser()];
+      const teams = [await makeLobby([a, b]), await makeLobby([a, b])];
+      await board(a);
+      const { POST: vote } = await import("@/app/api/submissions/[submissionId]/vote/route");
+      const { key } = event.quests[0];
+      for (const team of teams) {
+        const { submission } = (await send(a, `${event.id}-${key}-${team.id}`)).data;
+        expect((await page(a)).quests.find((q: { key: string }) => q.key === key).status).toMatch(/PENDING|APPROVED/);
+        await call(b, vote, { params: { submissionId: submission.id }, body: { verdict: "APPROVE" } });
+      }
+      expect(await page(a)).toMatchObject({ done: 1, owned: {} });
+    });
+
+    it("tells everybody on the first morning, and calls once more on the last evening", async () => {
+      const event = await setUp();
+      const { remindMorning, remindEvening } = await import("@/lib/reminders");
+      vi.stubEnv("VAPID_PUBLIC_KEY", "k");
+      vi.stubEnv("VAPID_PRIVATE_KEY", "k");
+      await db.rateLimit.deleteMany();
+      Object.assign(event, { first: "2026-12-28", last: "2027-01-03" });
+      const at = (time: string) => new Date(`${time}:00+08:00`);
+      const player = async (data: Partial<User> = {}) => {
+        const u = await makeUser({ lastActiveAt: at("2026-12-26T12:00"), ...data });
+        await db.pushSubscription.create({ data: { userId: u.id, endpoint: `https://push.test/${u.id}`, p256dh: "k", auth: "k" } });
+        return u;
+      };
+      const [busy, idle, away, quiet] = [await player(), await player(), await player({ lastActiveAt: at("2026-09-01T12:00") }), await player({ reminders: false })];
+      const to = (u: User) => phones.got.filter((p) => p.to === u.id).map((p) => [p.title, p.url]);
+
+      phones.got = [];
+      await remindMorning(at("2026-12-28T10:05"));
+      await remindMorning(at("2026-12-28T10:40"));
+      for (const u of [busy, idle, away]) expect(to(u)).toEqual([["🎄 Шинэ жил 2027 эхэллээ", "/event"]]);
+      expect(to(quiet)).toEqual([]);
+      for (const u of [busy, idle, away, quiet]) expect(await db.notification.count({ where: { userId: u.id, type: "event_start" } })).toBe(1);
+
+      // Two done: the frame needs one more
+      const { ensureEventQuests } = await import("@/lib/event-quests");
+      await ensureEventQuests(event, []);
+      for (const { key } of event.quests.slice(0, 2)) {
+        await db.questSubmission.create({ data: { questId: `${event.id}-${key}-all`, userId: busy.id, mediaUrl: shot(), mediaType: "IMAGE", vetoStatus: "APPROVED" } });
+      }
+      phones.got = [];
+      await remindEvening(at("2027-01-02T20:05"));
+      expect(to(busy)).toEqual([]);
+      await remindEvening(at("2027-01-03T20:05"));
+      expect(to(busy)).toEqual([["🎄 Дахиад 1 quest хийвэл чинийх", "/event"]]);
+      for (const u of [idle, away, quiet]) expect(to(u)).toEqual([]);
+      vi.stubEnv("VAPID_PUBLIC_KEY", "");
+      vi.stubEnv("VAPID_PRIVATE_KEY", "");
+    });
+  });
+
   describe("a new season", () => {
     it("starts from zero without teams, and keeps what people did", async () => {
       const { previewSeason, startNewSeason } = await import("@/lib/season");
@@ -997,6 +1131,11 @@ describe.skipIf(!url)("routes against Postgres", () => {
       });
       await db.questTemplate.create({ data: { title: "t", description: "d", xpReward: 10, creatorId: a.id, status: "APPROVED", approvedQuestId: quest.id } });
       await db.vetoVote.create({ data: { submissionId: done.id, voterId: b.id, verdict: "APPROVE" } });
+      const buy = async (price: number) => {
+        const { id } = await db.shopItem.create({ data: { name: `season${price}${Date.now()}`, description: "d", price, itemType: "TITLE", value: "x" } });
+        return (await db.userShopItem.create({ data: { userId: a.id, shopItemId: id } })).id;
+      };
+      const [won, bought] = [await buy(0), await buy(100)];
       const before = await getImpact();
       const plan = await previewSeason(db);
 
@@ -1004,7 +1143,8 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect(report).toEqual(plan);
       expect(await db.pastQuest.findUnique({ where: { id: done.id } })).toMatchObject({ season: plan.season, title: "Ууланд гарах", teamName: "Lobby", status: "APPROVED" });
       expect(await fresh(a)).toMatchObject({ xp: 0, coins: 0, level: 1, streak: 0, lastStreakDate: null, equippedFrameValue: null, pushupTotalReps: 0, passwordHash: a.passwordHash });
-      expect([await db.lobby.count(), await db.quest.count(), await db.questSubmission.count(), await db.userShopItem.count()]).toEqual([0, 0, 0, 0]);
+      expect([await db.lobby.count(), await db.quest.count(), await db.questSubmission.count(), await db.userShopItem.count({ where: { id: bought } })]).toEqual([0, 0, 0, 0]);
+      expect(await db.userShopItem.count({ where: { id: won } })).toBe(1); // nobody can win it again
       expect(await db.friendship.count({ where: { requesterId: a.id } })).toBe(1);
 
       // The public numbers do not fall because the game started again

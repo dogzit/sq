@@ -1,6 +1,9 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 
-/** What a new season throws away. Children come before their parents. Accounts, friends, pairs, blocks, reports and payments are not here. */
+/**
+ * What a new season throws away. Children come before their parents. Accounts, friends, pairs, blocks, reports and payments are not here.
+ * Things that were won in an event stay in the bag: nobody can get them again.
+ */
 const CLEARED = [
   "submissionComment", "vetoVote", "albumPhoto", "album", "questSubmission", "quest",
   "bossClaim", "lobbyMessage", "lobbyInvite", "lobbyRemoval", "lobbyMember", "lobby", "userLocation",
@@ -14,8 +17,9 @@ export interface SeasonReport {
   cleared: Record<string, number>;
 }
 
+const which = (model: (typeof CLEARED)[number]) => (model === "userShopItem" ? { where: { item: { price: { gt: 0 } } } } : {});
 const count = async (db: Prisma.TransactionClient, model: (typeof CLEARED)[number]) =>
-  (db[model] as unknown as { count(): Promise<number> }).count();
+  (db[model] as unknown as { count(args: object): Promise<number> }).count(which(model));
 
 /** What `startNewSeason` would do, without changing anything. */
 export async function previewSeason(db: PrismaClient): Promise<SeasonReport> {
@@ -60,7 +64,7 @@ export async function startNewSeason(db: PrismaClient): Promise<SeasonReport> {
       });
       const cleared: Record<string, number> = {};
       for (const model of CLEARED) {
-        cleared[model] = (await (tx[model] as unknown as { deleteMany(): Promise<{ count: number }> }).deleteMany()).count;
+        cleared[model] = (await (tx[model] as unknown as { deleteMany(args: object): Promise<{ count: number }> }).deleteMany(which(model))).count;
       }
       if (cleared.questSubmission !== quests) throw new Error(`Saved ${quests} quests but would delete ${cleared.questSubmission}. Nothing was changed.`);
 

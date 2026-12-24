@@ -2,6 +2,7 @@ import { readFileSync } from "fs";
 import { describe, expect, it } from "vitest";
 import { MEDALS } from "@/lib/medals";
 import { fitWidth, thumb } from "@/lib/media-url";
+import { EVENTS } from "@/lib/events";
 import { effectPercent, FRAME_COLORS, SHOP_ITEMS, timeLeft } from "@/lib/shop-catalog";
 import { TRIVIA_BANK } from "@/lib/trivia-bank";
 
@@ -30,7 +31,9 @@ describe("what the seed puts in the database", () => {
 
   it("has a Mongolian text and a fair price for every shop item", () => {
     expect(unique(SHOP_ITEMS.map((i) => i.name))).toBe(true);
-    expect(SHOP_ITEMS.filter((i) => !mongolian(i.name) || !mongolian(i.description) || i.price <= 0)).toEqual([]);
+    expect(SHOP_ITEMS.filter((i) => !mongolian(i.name) || !mongolian(i.description))).toEqual([]);
+    // Only the rewards of an event have no price
+    expect(SHOP_ITEMS.filter((i) => i.price <= 0).map((i) => i.value).sort()).toEqual(EVENTS.flatMap((e) => e.rewards.map((r) => r.value)).sort());
   });
 
   it("draws every frame and moves the XP the way its shelf says", () => {

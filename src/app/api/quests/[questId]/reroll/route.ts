@@ -25,6 +25,9 @@ export async function POST(
   if (!quest.lobbyId) {
     return NextResponse.json({ error: "Зөвхөн багийн quest-ийг солино" }, { status: 400 });
   }
+  if (quest.eventId) {
+    return NextResponse.json({ error: "Event-ийн quest-ийг солих боломжгүй" }, { status: 400 });
+  }
 
   const member = await prisma.lobbyMember.findUnique({
     where: { userId_lobbyId: { userId: user.id, lobbyId: quest.lobbyId } },

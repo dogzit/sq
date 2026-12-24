@@ -2,6 +2,8 @@
 
 import { useId, useRef, useSyncExternalStore } from "react";
 import { useInView } from "framer-motion";
+import { everyMinute } from "@/lib/clock";
+import { isFestive } from "@/lib/events";
 import type { Sky } from "@/lib/weather";
 
 type Phase = "dawn" | "day" | "dusk" | "night";
@@ -20,10 +22,6 @@ function phaseNow(): Phase {
   if (hour >= 17 && hour < 20) return "dusk";
   return "night";
 }
-const everyMinute = (notify: () => void) => {
-  const t = setInterval(notify, 60_000);
-  return () => clearInterval(t);
-};
 
 // Fixed spots, so the server and the browser draw the same picture
 const spot = (i: number, k: number) => ((Math.sin(i * 127.1 + k * 311.7) * 43758.5453) % 1 + 1) % 1;
@@ -45,6 +43,28 @@ const TOWERS = [
   [243, 92, 20], [266, 54, 30], [299, 78, 20], [322, 112, 22], [347, 60, 28], [378, 82, 24],
 ] as const;
 
+const LAMPS = ["#FF5266", "#FFC83D", "#3DD9FF", "#7CFFA8", "#FF8AD0"];
+/** Lights on a wire over the street. One bow is 160 wide, and the lamps hang on its curve. */
+const BOWS = Array.from({ length: 10 }, (_, i) => -600 + i * 160);
+const ON_BOW = [1, 2, 3, 4, 5].map((k) => k / 6).map((t) => ({ x: t * 160, y: Math.round((88 * t * (1 - t) - 4 * ((1 - t) ** 2 + t ** 2)) * 10) / 10 }));
+
+/** The tree on the square, from the middle of December on */
+const NewYearTree = () => (
+  <g transform="translate(338 388)">
+    <ellipse rx="34" ry="5" fill="#fff" opacity="0.75" />
+    <path d="M-5 0 V-14 H5 V0 Z" fill="#4A2B1B" />
+    <path d="M0 -108 L17 -76 H9 L26 -47 H14 L34 -10 H-34 L-14 -47 H-26 L-9 -76 H-17 Z" fill="#13784E" stroke="#06301F" strokeWidth="2" strokeLinejoin="round" />
+    <path d="M0 -108 L17 -76 H9 L26 -47 H14 L34 -10 H6 Z" fill="#0C5638" />
+    <g fill="none" stroke="#FFE9A8" strokeWidth="1.6" strokeLinecap="round" opacity="0.9">
+      <path d="M-11 -84 Q0 -76 13 -82 M-18 -56 Q0 -45 21 -55 M-26 -22 Q0 -9 29 -21" />
+    </g>
+    {[[-7, -90], [6, -79], [-13, -66], [3, -62], [15, -57], [-19, -40], [-4, -36], [11, -38], [-24, -17], [-9, -14], [8, -14], [24, -17]].map(([x, y], i) => (
+      <circle key={i} cx={x} cy={y} r="2.7" fill={LAMPS[i % LAMPS.length]} className={i % 2 ? "star" : ""} />
+    ))}
+    <path transform="translate(0 -110)" d="M0 -11 L3.200 -3.600 L11 -3.200 L5 2 L7 10 L0 5.600 L-7 10 L-5 2 L-11 -3.200 L-3.200 -3.600 Z" fill="#FFD23D" stroke="#7A4B00" strokeWidth="1.4" strokeLinejoin="round" />
+  </g>
+);
+
 /** Ulaanbaatar behind the boss: Bogd Khan mountain, towers, the sail-shaped hotel and gers. */
 export default function CityScene({
   sky,
@@ -58,12 +78,15 @@ export default function CityScene({
   children?: React.ReactNode;
 }) {
   const phase = useSyncExternalStore(everyMinute, phaseNow, () => "night" as Phase);
+  const festive = useSyncExternalStore(everyMinute, () => isFestive(), () => false);
   const ref = useRef<HTMLDivElement>(null);
   const visible = useInView(ref);
   const id = useId().replace(/:/g, "");
   const c = PALETTE[phase];
   const dark = phase === "night" || phase === "dusk";
-  const falling = sky === "snow" || sky === "rain";
+  // Where the weather is not known, it snows over New Year
+  const snow = sky === "snow" || (festive && !sky);
+  const falling = snow || sky === "rain";
 
   return (
     <div
@@ -91,6 +114,22 @@ export default function CityScene({
             <ellipse cx="318" cy="132" rx="80" ry="15" />
           </g>
         )}
+        {festive &&
+          BOWS.map((x, b) => (
+            <g key={x} transform={`translate(${x} 0)`}>
+              <path d="M0 -4 Q80 40 160 -4" fill="none" stroke="#0B0A16" strokeWidth="2" />
+              {ON_BOW.map((p, i) => {
+                const lamp = LAMPS[(b * 5 + i) % LAMPS.length];
+                return (
+                  <g key={i} transform={`translate(${p.x} ${p.y})`} className={i % 2 ? "" : "star"}>
+                    <circle cy="8" r="10" fill={lamp} opacity="0.2" />
+                    <path d="M-2 0 H2 V3 H-2 Z" fill="#0B0A16" />
+                    <path d="M0 14 C-6 10 -5 3 0 3 C5 3 6 10 0 14 Z" fill={lamp} />
+                  </g>
+                );
+              })}
+            </g>
+          ))}
       </svg>
       <svg viewBox="-600 0 1600 420" preserveAspectRatio="xMidYMax slice" className="absolute inset-x-0 bottom-0 -z-10 h-[420px] w-full" aria-hidden="true">
         <defs>
@@ -132,6 +171,7 @@ export default function CityScene({
         <use href={`#city-${id}`} transform="scale(-1 1)" />
         <use href={`#city-${id}`} transform="translate(800 0)" />
         <use href={`#city-${id}`} transform="translate(-800 0)" />
+        {festive && <NewYearTree />}
       </svg>
 
       {falling && (
@@ -139,13 +179,13 @@ export default function CityScene({
           {FLAKES.map((f, i) => (
             <span
               key={i}
-              className={sky === "snow" ? "flake" : "flake drop"}
+              className={snow ? "flake" : "flake drop"}
               style={
                 {
                   left: `${f.left}%`,
-                  width: sky === "snow" ? f.size : 1.5,
-                  height: sky === "snow" ? f.size : 14,
-                  animationDuration: `${sky === "snow" ? f.time : f.time / 8}s`,
+                  width: snow ? f.size : 1.5,
+                  height: snow ? f.size : 14,
+                  animationDuration: `${snow ? f.time : f.time / 8}s`,
                   animationDelay: `${f.wait}s`,
                   "--drift": `${f.drift}px`,
                 } as React.CSSProperties

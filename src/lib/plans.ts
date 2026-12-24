@@ -45,9 +45,9 @@ export const BOSS_LOOKS: Record<string, Look> = {
 };
 export const isBossLook = (v: unknown): v is string => typeof v === "string" && Object.hasOwn(BOSS_LOOKS, v);
 
-/** The week's boss with the name the party picked. The body, HP and reward stay the same for everyone. */
+/** The week's boss with the name the party picked. The body, HP and reward stay the same for everyone. The boss of an event keeps its name. */
 export function dressBoss(boss: BossInfo, look: string | null | undefined): BossInfo {
-  return isBossLook(look) ? { ...boss, ...BOSS_LOOKS[look] } : boss;
+  return isBossLook(look) && !boss.special ? { ...boss, ...BOSS_LOOKS[look] } : boss;
 }
 
 /** How the person feels right now. `brief` goes to the quest writer, `pillars` choose from the hand-written pool. */
