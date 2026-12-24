@@ -4,6 +4,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { checkAchievements } from "@/lib/achievements";
 import { keepAlive } from "@/lib/keep-alive";
 import { generateLobbyCode } from "@/lib/utils";
+import { fillDailyQuests } from "@/lib/quests";
+import { rateLimit } from "@/lib/rate-limit";
 import { lobbyCreateSchema } from "@/lib/validations";
 
 export async function GET() {
@@ -38,6 +40,10 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
   const { name, maxMembers } = parsed.data;
 
+  if (!(await rateLimit(`lobby:${user.id}`, { maxRequests: 5, windowMs: 24 * 60 * 60_000 })).success) {
+    return NextResponse.json({ error: "Өдөрт 5-аас олон баг үүсгэхгүй. Маргааш дахин оролдоно уу" }, { status: 429 });
+  }
+
   let code = generateLobbyCode();
   while (await prisma.lobby.findUnique({ where: { code } })) {
     code = generateLobbyCode();
@@ -63,6 +69,8 @@ export async function POST(request: Request) {
     },
   });
 
+  // The morning job has already run, so a new team would find an empty board. The pool answers at once.
+  await fillDailyQuests(lobby.id, { ai: false }).catch((e) => console.error("First quests failed:", e));
   keepAlive(checkAchievements(user.id, { lobbiesJoined: 1 }));
 
   return NextResponse.json({ lobby }, { status: 201 });

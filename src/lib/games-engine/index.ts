@@ -162,6 +162,22 @@ export function applyMove(
   return null;
 }
 
+/**
+ * Who wins when nobody has moved for too long: the one who is not being waited for.
+ * Null when the match never really started, and then both get their coins back.
+ */
+export function timeoutWinner(state: GameState, hostId: string, guestId: string): string | null {
+  if (state.done) return null;
+  if (state.type === "RPS") {
+    const moved = [hostId, guestId].filter((id) => state.moves[id]);
+    return moved.length === 1 ? moved[0] : null;
+  }
+  if (state.type === "TTT" && state.board.some((c) => c !== null)) {
+    return state.turn === hostId ? guestId : hostId;
+  }
+  return null;
+}
+
 /** Hide opponent's move in RPS until both have submitted. */
 export function viewForPlayer(state: GameState, playerId: string): GameState {
   if (state.type !== "RPS") return state;

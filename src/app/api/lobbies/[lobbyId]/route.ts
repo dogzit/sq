@@ -23,7 +23,7 @@ export async function GET(
       owner: { select: { id: true, username: true, displayName: true, avatarUrl: true, equippedFrameValue: true } },
       members: {
         include: {
-          user: { select: { id: true, username: true, displayName: true, avatarUrl: true, xp: true, level: true, equippedFrameValue: true, isSafeMode: true, safeModeExpires: true } },
+          user: { select: { id: true, username: true, displayName: true, avatarUrl: true, xp: true, level: true, equippedFrameValue: true, equippedTitle: true, isSafeMode: true, safeModeExpires: true } },
         },
         orderBy: { xpInLobby: "desc" },
       },

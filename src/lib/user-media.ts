@@ -13,11 +13,12 @@ export function mediaOf(url: string): Media | null {
 
 /** Every file a user put on Cloudinary: quest photos and videos, and the avatar. */
 export async function listUserMedia(userId: string): Promise<Media[]> {
-  const [submissions, user] = await Promise.all([
+  const [submissions, past, user] = await Promise.all([
     prisma.questSubmission.findMany({ where: { userId }, select: { mediaUrl: true, extraMediaUrls: true } }),
+    prisma.pastQuest.findMany({ where: { userId }, select: { mediaUrl: true, extraMediaUrls: true } }),
     prisma.user.findUnique({ where: { id: userId }, select: { avatarUrl: true } }),
   ]);
-  const urls = submissions.flatMap((s) => [s.mediaUrl, ...s.extraMediaUrls]);
+  const urls = [...submissions, ...past].flatMap((s) => [s.mediaUrl, ...s.extraMediaUrls]);
   if (user?.avatarUrl) urls.push(user.avatarUrl);
   const found = urls.map(mediaOf).filter((m): m is Media => m !== null);
   return [...new Map(found.map((m) => [m.publicId, m])).values()];
@@ -29,6 +30,9 @@ export async function deleteMedia(media: Media[]): Promise<void> {
     const [{ used }] = await prisma.$queryRaw<[{ used: boolean }]>`
       SELECT EXISTS (
         SELECT 1 FROM "QuestSubmission"
+        WHERE position(${publicId} in "mediaUrl") > 0 OR position(${publicId} in array_to_string("extraMediaUrls", ' ')) > 0
+      ) OR EXISTS (
+        SELECT 1 FROM "PastQuest"
         WHERE position(${publicId} in "mediaUrl") > 0 OR position(${publicId} in array_to_string("extraMediaUrls", ' ')) > 0
       ) OR EXISTS (
         SELECT 1 FROM "User" WHERE position(${publicId} in "avatarUrl") > 0

@@ -27,21 +27,21 @@ export async function DELETE(
   pushTo(lobbyChannel(lobbyId), "location:offline", { userId });
 
   const lobby = await prisma.lobby.findUnique({ where: { id: lobbyId }, select: { name: true } });
-  const name = lobby?.name ?? "Lobby";
+  const name = lobby?.name ?? "Баг";
   if (userId !== user.id) {
     createNotification({
       userId,
       type: "lobby_kicked",
-      title: "Lobby-оос хасагдлаа",
-      body: `${user.displayName} таныг "${name}" lobby-оос хаслаа`,
+      title: "Багаас хасагдлаа",
+      body: `${user.displayName} чамайг "${name}" багаас хаслаа`,
     }).catch(() => {});
   }
   if (result.newOwnerId) {
     createNotification({
       userId: result.newOwnerId,
       type: "lobby_owner",
-      title: "👑 Та lobby-ийн эзэн боллоо",
-      body: `${user.displayName} гарсан тул "${name}" lobby таных боллоо`,
+      title: "👑 Чи багийн ахлагч боллоо",
+      body: `${user.displayName} гарсан тул "${name}" багийг одоо чи ахална`,
       metadata: { lobbyId },
     }).catch(() => {});
   }

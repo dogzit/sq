@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   }
   if (!Number.isInteger(betAmount) || betAmount < MIN_BET || betAmount > MAX_BET) {
     return NextResponse.json(
-      { error: `Bet ${MIN_BET}-${MAX_BET} хооронд бүхэл тоо байх ёстой` },
+      { error: `Бооцоо ${MIN_BET}-${MAX_BET} coin байна` },
       { status: 400 }
     );
   }
@@ -61,7 +61,7 @@ export async function POST(req: Request) {
   });
   if (existing) {
     return NextResponse.json(
-      { error: "Шийдвэрлэгдээгүй challenge байна" },
+      { error: "Та хоёрын хооронд хариу хүлээж буй урилга байна" },
       { status: 409 }
     );
   }
@@ -79,8 +79,8 @@ export async function POST(req: Request) {
   createNotification({
     userId: opponentId,
     type: "game_challenge",
-    title: "🎮 Тоглоомын challenge",
-    body: `${user.displayName} танд ${GAME_LABELS[gameType]} (${betAmount} 🪙) санал болголоо`,
+    title: "🎮 Тоглох уу?",
+    body: `${user.displayName} чамайг ${GAME_LABELS[gameType]} тоглоомд дуудлаа. Бооцоо ${betAmount} coin`,
     metadata: { matchId: match.id, gameType, betAmount, fromUserId: user.id },
   }).catch(() => {});
 

@@ -5,15 +5,15 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import TopBar from "@/components/TopBar";
 import { Check, Coins, Lock, Zap } from "lucide-react";
-import Sheet from "@/components/Sheet";
 import { AchievementCelebration } from "@/components/AchievementCelebration";
 import { useAchievements, useUser } from "@/lib/swr";
 
+/** Easy shelves first: a new player sees at once what is within reach. */
 const TIERS = [
-  { id: "LEGENDARY", mn: "Домог", ring: "border-neon-gold", text: "text-neon-gold" },
-  { id: "EPIC", mn: "Гоц", ring: "border-neon-violet", text: "text-neon-violet" },
-  { id: "RARE", mn: "Ховор", ring: "border-neon-blue", text: "text-neon-blue" },
-  { id: "COMMON", mn: "Энгийн", ring: "border-border", text: "text-muted-foreground" },
+  { id: "COMMON", mn: "Энгийн", card: "bg-[#3B3656]", text: "text-foreground" },
+  { id: "RARE", mn: "Ховор", card: "bg-[#0F4A5C]", text: "text-neon-blue" },
+  { id: "EPIC", mn: "Гоц", card: "bg-[#44268A]", text: "text-neon-violet" },
+  { id: "LEGENDARY", mn: "Домог", card: "foil bg-[#6B4A00]", text: "text-neon-gold" },
 ];
 
 interface Achievement {
@@ -44,7 +44,6 @@ export default function AchievementsPage() {
     return m;
   }, [unlocked]);
 
-  const [open, setOpen] = useState<Achievement | null>(null);
   const all = achievements as Achievement[];
   const claimable = all.filter((a) => unlockedMap.get(a.id)?.claimed === false);
   const claimedCount = (unlocked as UserAchievement[]).filter((u) => u.claimed).length;
@@ -76,7 +75,7 @@ export default function AchievementsPage() {
 
   return (
     <>
-      <TopBar title="Цол, шагнал" showBack />
+      <TopBar title="Медаль" showBack />
 
       <div className="mx-auto max-w-xl px-4 py-5">
         <div className="flex items-end justify-between">
@@ -110,7 +109,7 @@ export default function AchievementsPage() {
         )}
 
         {isLoading ? (
-          <div className="mt-8 grid grid-cols-3 gap-2.5">
+          <div className="mt-8 grid grid-cols-2 gap-2.5">
             {Array.from({ length: 9 }, (_, i) => <div key={i} className="skeleton-shimmer h-32 rounded-2xl" />)}
           </div>
         ) : (
@@ -122,22 +121,21 @@ export default function AchievementsPage() {
             return (
               <section key={tier.id} className="mt-9">
                 <h2 className={`mb-3 font-display text-xl font-bold ${tier.text}`}>{tier.mn}</h2>
-                <ul className="grid grid-cols-3 gap-2.5">
+                <ul className="grid grid-cols-2 gap-2.5">
                   {list.map((ach) => {
                     const got = !!unlockedMap.get(ach.id);
                     return (
-                      <li key={ach.id}>
-                        <button
-                          onClick={() => setOpen(ach)}
-                          className={`press flex h-full min-h-32 w-full flex-col items-center gap-2 rounded-2xl border-2 px-2 py-4 text-center ${got ? `bg-secondary ${tier.ring}` : "border-dashed border-border"}`}
-                        >
-                          {got ? (
-                            <span className="text-4xl leading-none" aria-hidden="true">{ach.iconEmoji}</span>
-                          ) : (
-                            <span className="flex h-10 items-center text-muted-foreground"><Lock size={25} aria-label="Түгжээтэй" /></span>
-                          )}
-                          <span className={`line-clamp-2 text-[13px] font-semibold leading-tight ${got ? "" : "text-muted-foreground"}`}>{ach.name}</span>
-                        </button>
+                      <li key={ach.id} className={`relative flex flex-col rounded-2xl p-3.5 ${got ? `text-white ${tier.card}` : "bg-secondary"}`}>
+                        <span className="flex items-center justify-between">
+                          <span className={`text-4xl leading-none ${got ? "" : "opacity-45 grayscale"}`} aria-hidden="true">{ach.iconEmoji}</span>
+                          {got ? <Check size={20} strokeWidth={3} aria-label="Авсан" /> : <Lock size={17} className="text-muted-foreground" aria-label="Түгжээтэй" />}
+                        </span>
+                        <span className="mt-3 text-[15px] font-bold leading-tight">{ach.name}</span>
+                        <span className={`mt-1 text-[13px] leading-snug ${got ? "text-white/85" : "text-muted-foreground"}`}>{ach.description}</span>
+                        <span className={`mt-auto flex items-center gap-3 pt-2.5 text-[13px] font-bold tnum ${got ? "text-white/85" : ""}`}>
+                          {ach.xpReward > 0 && <span className="inline-flex items-center gap-1"><Zap size={14} fill="currentColor" aria-hidden="true" /> {ach.xpReward}<span className="sr-only"> XP</span></span>}
+                          {ach.coinReward > 0 && <span className="inline-flex items-center gap-1"><Coins size={14} aria-hidden="true" /> {ach.coinReward}<span className="sr-only"> coin</span></span>}
+                        </span>
                       </li>
                     );
                   })}
@@ -147,19 +145,6 @@ export default function AchievementsPage() {
           })
         )}
       </div>
-
-      <Sheet open={!!open} onClose={() => setOpen(null)} title={open?.name ?? ""}>
-        {open && (
-          <>
-            <p className="text-[17px] leading-relaxed">{open.description}</p>
-            <p className="mt-4 flex items-center gap-5 text-lg font-bold tnum">
-              {open.xpReward > 0 && <span className="inline-flex items-center gap-1.5 text-volt"><Zap size={20} fill="currentColor" aria-hidden="true" /> {open.xpReward} XP</span>}
-              {open.coinReward > 0 && <span className="inline-flex items-center gap-1.5 text-neon-gold"><Coins size={20} aria-hidden="true" /> {open.coinReward}</span>}
-              {unlockedMap.get(open.id)?.claimed && <span className="ml-auto inline-flex items-center gap-1.5 text-[15px] text-neon-green"><Check size={19} strokeWidth={3} aria-hidden="true" /> Авсан</span>}
-            </p>
-          </>
-        )}
-      </Sheet>
 
       <AchievementCelebration
         achievement={celebrate}

@@ -8,6 +8,8 @@ import {
   viewForPlayer,
 } from "@/lib/games-engine";
 import { expireStaleMatches, payoutWinner, refundBet } from "@/lib/games";
+import { checkAchievements } from "@/lib/achievements";
+import { keepAlive } from "@/lib/keep-alive";
 import { pushToUser, pushToUsers } from "@/lib/realtime";
 
 export async function POST(
@@ -32,14 +34,14 @@ export async function POST(
       return NextResponse.json({ error: "Эрх алга" }, { status: 403 });
     }
     if (match.status !== "ACTIVE") {
-      return NextResponse.json({ error: "Идэвхгүй match" }, { status: 400 });
+      return NextResponse.json({ error: "Энэ тоглолт дууссан байна" }, { status: 400 });
     }
 
     const current: GameState =
       (match.state as GameState | null) ?? initState(match.gameType, match.hostId);
 
     const next = applyMove(current, user.id, body.move, match.hostId, match.guestId);
-    if (!next) return NextResponse.json({ error: "Хүчингүй move" }, { status: 400 });
+    if (!next) return NextResponse.json({ error: "Одоо чиний ээлж биш, эсвэл ийм нүүдэл байхгүй" }, { status: 400 });
 
     const winnerId = next.done && !next.draw ? next.winnerId : null;
     const saved = await prisma.$transaction(async (tx) => {
@@ -48,6 +50,7 @@ export async function POST(
         data: {
           state: next as never,
           version: { increment: 1 },
+          lastMoveAt: new Date(),
           ...(next.done
             ? { status: "COMPLETED" as const, winnerId, isDraw: next.draw, endedAt: new Date() }
             : {}),
@@ -64,6 +67,7 @@ export async function POST(
     if (!saved) continue;
 
     if (next.done) {
+      if (winnerId) keepAlive(checkAchievements(winnerId, { gameWon: true }));
       const result = {
         matchId,
         state: next,

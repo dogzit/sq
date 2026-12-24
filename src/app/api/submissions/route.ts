@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Quest олдсонгүй эсвэл идэвхгүй" }, { status: 404 });
   }
   if (quest.lobbyId && !(await isLobbyMember(user.id, quest.lobbyId))) {
-    return NextResponse.json({ error: "Та энэ lobby-д гишүүн биш байна" }, { status: 403 });
+    return NextResponse.json({ error: "Чи энэ багт байхгүй байна" }, { status: 403 });
   }
   if (quest.expiresAt <= new Date()) {
     return NextResponse.json({ error: "Quest-ийн хугацаа дууссан" }, { status: 410 });
@@ -84,8 +84,8 @@ export async function POST(req: NextRequest) {
         lobbyId: quest.lobbyId,
         excludeUserId: user.id,
         type: "vote_needed",
-        title: "Vote хэрэгтэй!",
-        body: `${user.displayName} "${quest.title}" quest-д ${isVideo ? "видео" : "зураг"} илгээлээ`,
+        title: "Чиний санал хэрэгтэй",
+        body: `${user.displayName} "${quest.title}" quest-ийн ${isVideo ? "бичлэгээ" : "зургаа"} илгээлээ. Үнэхээр хийсэн үү?`,
         metadata: { questId, submissionId: submission.id },
       }).catch(() => {});
 

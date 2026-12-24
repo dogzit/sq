@@ -5,6 +5,7 @@ import { Flame } from "lucide-react";
 import CityScene from "@/components/boss/CityScene";
 import CountUp from "@/components/CountUp";
 import PillarIcon from "@/components/PillarIcon";
+import TitleTag from "@/components/TitleTag";
 import { PILLARS, PILLAR_INFO, type Pillar } from "@/lib/pillars";
 import { levelProgress, xpToNextLevel } from "@/lib/utils";
 
@@ -14,7 +15,7 @@ export default function PlayerCard({
   avatar,
   children,
 }: {
-  user: { displayName: string; username: string; bio?: string | null; xp: number; level: number; streak: number };
+  user: { displayName: string; username: string; bio?: string | null; equippedTitle?: string | null; xp: number; level: number; streak: number };
   avatar: React.ReactNode;
   children?: React.ReactNode;
 }) {
@@ -30,6 +31,7 @@ export default function PlayerCard({
       </motion.div>
       <h2 className="mt-3 font-display text-2xl font-extrabold leading-tight [text-shadow:0_2px_12px_rgba(0,0,0,.6)]">{user.displayName}</h2>
       <p className="text-sm font-medium text-white/85 [text-shadow:0_1px_6px_rgba(0,0,0,.7)]">@{user.username}</p>
+      {user.equippedTitle && <TitleTag title={user.equippedTitle} size="lg" className="mt-2" />}
       {user.bio && <p className="mx-auto mt-2 max-w-xs text-[15px] leading-snug [text-shadow:0_1px_6px_rgba(0,0,0,.7)]">{user.bio}</p>}
 
       <div className="mx-auto mt-5 max-w-sm rounded-2xl bg-[#0B0A12] p-4 text-left">

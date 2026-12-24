@@ -1,21 +1,20 @@
 import { mongoliaWeekKey } from "@/lib/mongolia-time";
 import { PILLARS, type Pillar } from "@/lib/pillars";
-import { MIN_GROUP } from "@/lib/impact";
+import { MIN_GROUP, type DoneQuest } from "@/lib/impact";
 
-type Submission = { userId: string; createdAt: Date; approveCount: number; quest: { pillar: string | null; minutes: number; lobbyId: string | null } };
 type Pulse = { week: string; _avg: { connected: number | null; outsideDays: number | null }; _count: { _all: number } };
 
 /** One row per week with activity. Survey averages stay empty until MIN_GROUP people answered. */
-export function weeklyRows(submissions: Submission[], pulses: Pulse[]) {
+export function weeklyRows(done: DoneQuest[], pulses: Pulse[]) {
   const weeks = new Map<string, { quests: number; people: Set<string>; friendApproved: number; minutes: number; pillars: Record<string, number> }>();
-  for (const s of submissions) {
-    const key = mongoliaWeekKey(s.createdAt);
+  for (const s of done) {
+    const key = mongoliaWeekKey(s.at);
     const w = weeks.get(key) ?? { quests: 0, people: new Set<string>(), friendApproved: 0, minutes: 0, pillars: {} };
     w.quests++;
     w.people.add(s.userId);
-    w.minutes += s.quest.minutes;
-    if (s.quest.lobbyId && s.approveCount > 0) w.friendApproved++;
-    if (s.quest.pillar) w.pillars[s.quest.pillar] = (w.pillars[s.quest.pillar] ?? 0) + 1;
+    w.minutes += s.minutes;
+    if (s.inTeam && s.approveCount > 0) w.friendApproved++;
+    if (s.pillar) w.pillars[s.pillar] = (w.pillars[s.pillar] ?? 0) + 1;
     weeks.set(key, w);
   }
   const byWeek = new Map(pulses.map((p) => [p.week, p]));

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { mongoliaDateKey } from "@/lib/mongolia-time";
 import { getCurrentUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/admin";
 import { deleteLobby, deleteQuest, deleteUser } from "@/lib/admin-delete";
@@ -214,7 +215,8 @@ export async function PUT(request: Request) {
           data: {
             ...(xp !== undefined && { xp, level: calculateLevel(xp) }),
             ...(coins !== undefined && { coins }),
-            ...(streak !== undefined && { streak }),
+            // A streak without a recent day behind it would count as lost
+            ...(streak !== undefined && { streak, lastStreakDate: streak > 0 ? new Date(`${mongoliaDateKey()}T00:00:00Z`) : null }),
           },
           select: { id: true, username: true, displayName: true, xp: true, coins: true, level: true, streak: true },
         });
@@ -277,7 +279,7 @@ export async function POST(request: Request) {
       if (!parsed.success) return invalid(parsed.error);
       const { expiresInHours, bonusClass, ...fields } = parsed.data;
       const lobby = await prisma.lobby.findUnique({ where: { id: fields.lobbyId }, select: { id: true } });
-      if (!lobby) return NextResponse.json({ error: "Lobby олдсонгүй" }, { status: 404 });
+      if (!lobby) return NextResponse.json({ error: "Баг олдсонгүй" }, { status: 404 });
       const quest = await prisma.quest.create({
         data: {
           ...fields,

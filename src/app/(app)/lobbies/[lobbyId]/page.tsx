@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import BossStage from "@/components/boss/BossStage";
 import QuestCard from "@/components/QuestCard";
 import LobbyChat from "@/components/LobbyChat";
+import TitleTag from "@/components/TitleTag";
 import UserAvatar from "@/components/UserAvatar";
 import { CLASS_INFO, CLASS_KEYS, type CharacterClassKey } from "@/lib/character-class";
 import { ApiError, fetchJson, useLobbies, useUser } from "@/lib/swr";
@@ -26,7 +27,6 @@ interface LobbyDetail {
     xpInLobby: number;
     role: Role;
     characterClass: CharacterClassKey;
-    customTitle: string | null;
     user: {
       id: string;
       username: string;
@@ -35,6 +35,7 @@ interface LobbyDetail {
       xp: number;
       level: number;
       equippedFrameValue?: string | null;
+      equippedTitle?: string | null;
       isCamping: boolean;
     };
   }[];
@@ -140,7 +141,7 @@ export default function LobbyDetailPage() {
   async function leave(myId: string, isLast: boolean) {
     const question = isLast
       ? "Чи сүүлийн гишүүн. Гарвал баг хаагдана. Гарах уу?"
-      : "Багаас гарах уу? Энэ баг дахь XP, цол чинь устана.";
+      : "Багаас гарах уу? Энэ баг дахь XP чинь устана.";
     if (!confirm(question)) return;
     setBusy(true);
     if (await send(`/api/lobbies/${lobbyId}/members/${myId}`, "DELETE")) {
@@ -216,7 +217,7 @@ export default function LobbyDetailPage() {
     { key: "quests", label: "Quest", count: lobby.quests.length },
     { key: "chat", label: "Чат", count: null },
     { key: "members", label: "Гишүүд", count: lobby.members.length },
-    { key: "trivia", label: "Trivia", count: null },
+    { key: "trivia", label: "Асуулт", count: null },
   ] as const;
 
   return (
@@ -336,9 +337,7 @@ export default function LobbyDetailPage() {
                         <span className="text-xs font-semibold text-neon-gold">{m.role === "OWNER" ? "Ахлагч" : "Админ"}</span>
                       )}
                     </div>
-                    {m.customTitle && (
-                      <div className="text-xs font-semibold text-volt">{m.customTitle}</div>
-                    )}
+                    {m.user.equippedTitle && <TitleTag title={m.user.equippedTitle} className="mt-0.5" />}
                     <div className="text-xs text-muted-foreground">
                       {m.user.level}-р түвшин{m.user.isCamping && ", аялалд яваа"}
                     </div>

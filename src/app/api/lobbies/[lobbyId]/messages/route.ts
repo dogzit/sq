@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { rateLimit } from "@/lib/rate-limit";
 import { getCurrentUser } from "@/lib/auth";
 import { blockedByMe } from "@/lib/blocks";
 import { pushTo, lobbyChannel } from "@/lib/pusher-server";
@@ -29,7 +30,8 @@ export async function GET(
   }
 
   const { searchParams } = new URL(req.url);
-  const before = searchParams.get("before");
+  const cursor = searchParams.get("before");
+  const before = cursor && !Number.isNaN(Date.parse(cursor)) ? cursor : null;
 
   const messages = await prisma.lobbyMessage.findMany({
     where: {
@@ -76,6 +78,10 @@ export async function POST(
   if (!body) return NextResponse.json({ error: "Хоосон зурвас" }, { status: 400 });
   if (body.length > MAX_LEN) {
     return NextResponse.json({ error: `${MAX_LEN} тэмдэгтээс ихгүй` }, { status: 400 });
+  }
+
+  if (!(await rateLimit(`chat:${user.id}`, { maxRequests: 30, windowMs: 60_000 })).success) {
+    return NextResponse.json({ error: "Жаахан удаан бичээрэй" }, { status: 429 });
   }
 
   // Validate reply target belongs to the same lobby
@@ -139,7 +145,7 @@ export async function POST(
       createNotification({
         userId: m.user.id,
         type: "chat_mention",
-        title: "📣 Та-г нэрлэлээ",
+        title: "📣 Чатад чамайг дуудлаа",
         body: `${user.displayName}: ${body.slice(0, 80)}`,
         metadata: { lobbyId, messageId: created.id },
         fromUserId: user.id,

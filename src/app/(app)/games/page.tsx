@@ -158,7 +158,7 @@ export default function GamesHubPage() {
     <>
       <TopBar
         showBack
-        title="Тулаан"
+        title="Тоглоом"
         rightAction={
           <span className="inline-flex items-center gap-1.5 px-2 font-display text-[15px] font-bold text-neon-gold">
             <Coins size={18} aria-hidden="true" /> <span className="tnum">{coins.toLocaleString("en-US")}</span>
@@ -202,7 +202,7 @@ export default function GamesHubPage() {
           <section>
             <h2 className="mb-1 font-display text-xl font-bold">Явагдаж буй</h2>
             <ul>{activeMatches.map((m) => <MatchRow key={m.id} match={m} myId={user?.id} />)}</ul>
-            <p className="mt-2 text-[13px] text-muted-foreground">24 цагт дуусаагүй тоглолт цуцлагдаж, coin хоёр талд буцна.</p>
+            <p className="mt-2 text-[13px] text-muted-foreground">24 цаг нүүхгүй бол ялагдана. Хэн ч эхлээгүй тоглолтын coin хоёуланд буцна.</p>
           </section>
         )}
 

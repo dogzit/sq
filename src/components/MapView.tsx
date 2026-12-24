@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap, Circle } from "react-leaflet";
 import L from "leaflet";
 import { thumb } from "@/lib/media-url";
+import { FRAME_COLORS } from "@/lib/shop-catalog";
 import "leaflet/dist/leaflet.css";
 
 export interface FriendLocation {
@@ -49,19 +50,9 @@ function timeAgo(iso: string): { label: string; live: boolean } {
 
 function frameRingHtml(frame: string | null | undefined): string {
   // Lightweight HTML "frame" representation for the leaflet div icon — we can't
-  // mount React inside Leaflet, so we mimic the look with CSS animations.
-  if (!frame) return "";
-  const map: Record<string, { className: string; color: string }> = {
-    "neon-ring":       { className: "frame-anim-pulse",   color: "rgba(200, 255, 61, 0.95)" },
-    "rainbow-ring":    { className: "frame-anim-hue",     color: "rgba(255, 90, 180, 0.95)" },
-    "fire-ring":       { className: "frame-anim-flicker", color: "rgba(255, 120, 0, 0.95)" },
-    "ice-ring":        { className: "frame-anim-pulse",   color: "rgba(120, 220, 255, 0.95)" },
-    "gold-spin":       { className: "frame-anim-spin",    color: "rgba(245, 196, 81, 0.95)" },
-    "sparkle":         { className: "frame-anim-sparkle", color: "rgba(245, 196, 81, 0.95)" },
-  };
-  const f = map[frame];
-  if (!f) return "";
-  return `<span class="map-marker__frame ${f.className}" style="--map-frame-color: ${f.color}"></span>`;
+  // mount React inside Leaflet, so the marker wears a ring in the colour of the frame.
+  const color = frame && FRAME_COLORS[frame];
+  return color ? `<span class="map-marker__frame" style="--map-frame-color: ${color}"></span>` : "";
 }
 
 function avatarHtml(

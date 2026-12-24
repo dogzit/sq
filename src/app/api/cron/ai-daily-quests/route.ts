@@ -1,19 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { generateQuests } from "@/lib/ai-quest";
 import { getDayContext } from "@/lib/quest-context";
-import { lobbyBrief, questFields } from "@/lib/quests";
+import { fillDailyQuests, fillPublicQuests, QUESTS_PER_LOBBY } from "@/lib/quests";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { isCronRequest } from "@/lib/cron-auth";
-import { mongoliaEndOfDay, mongoliaStartOfDay } from "@/lib/mongolia-time";
 import { rateLimit } from "@/lib/rate-limit";
 import { resolveExpiredSubmissions } from "@/lib/submissions";
 
 // Vercel Cron — өдөр бүр өглөө 07:00 UTC+8 (Mongolia)
 // cron expression: "0 23 * * *"  → UTC 23:00 = UTC+8 07:00
-
-const QUESTS_PER_LOBBY = 5;
 
 export const maxDuration = 300;
 /** Lobbies written at the same time. More would hit the limits of the AI services and the database. */
@@ -53,14 +49,11 @@ async function generateAndInsert(evenIfDone: boolean) {
     });
     await resolveExpiredSubmissions({}, 100);
 
+    const ctx = await getDayContext(startedAt);
+    const publicQuests = await fillPublicQuests(ctx);
+
     const found = await prisma.lobby.findMany({
-      where: {
-        isActive: true,
-        // Two deployments share this database and both run this job. The second one finds nothing left to do.
-        ...(!evenIfDone && {
-          quests: { none: { questType: "DAILY", isAiGenerated: true, createdAt: { gte: mongoliaStartOfDay(startedAt) } } },
-        }),
-      },
+      where: { isActive: true, members: { some: {} } },
       select: { id: true, members: { select: { user: { select: { lastActiveAt: true } } } } },
     });
     // The groups that play the most come first, so a long list never costs them their AI quests
@@ -74,12 +67,10 @@ async function generateAndInsert(evenIfDone: boolean) {
         lobbies: 0,
         generated: 0,
         inserted: 0,
+        publicQuests,
         message: "Quest шаардлагатай баг алга",
       });
     }
-
-    const endOfDay = mongoliaEndOfDay(startedAt);
-    const ctx = await getDayContext(startedAt);
 
     const done = { inserted: 0, withAi: 0, fromPool: 0, failed: 0 };
     const queue = lobbies.values();
@@ -89,15 +80,12 @@ async function generateAndInsert(evenIfDone: boolean) {
       for (const lobby of queue) {
         const ai = Date.now() - startedAt.getTime() < AI_UNTIL_MS && startedAt.getTime() - lobby.seen < DORMANT_MS;
         try {
-          // The other deployment may be at the same lobby right now
+          // The job can be started twice in the same moment
           const claim = evenIfDone || (await rateLimit(`daily-quests:${lobby.id}`, { maxRequests: 1, windowMs: 10 * 60_000 })).success;
           if (!claim) continue;
-          const quests = await generateQuests(QUESTS_PER_LOBBY, { ...(await lobbyBrief(lobby.id)), ctx }, { ai });
-          const { count } = await prisma.quest.createMany({
-            data: quests.map((q) => ({ ...questFields(q), questType: "DAILY" as const, expiresAt: endOfDay, lobbyId: lobby.id })),
-          });
+          const count = await fillDailyQuests(lobby.id, { ai, ctx, more: evenIfDone ? QUESTS_PER_LOBBY : 0 });
           done.inserted += count;
-          done[ai ? "withAi" : "fromPool"]++;
+          if (count > 0) done[ai ? "withAi" : "fromPool"]++;
         } catch (err) {
           // One broken lobby must not take the morning from the others
           done.failed++;
@@ -111,6 +99,7 @@ async function generateAndInsert(evenIfDone: boolean) {
       success: true,
       lobbies: lobbies.length,
       requestedPerLobby: QUESTS_PER_LOBBY,
+      publicQuests,
       ...done,
       elapsedMs: Date.now() - startedAt.getTime(),
     });

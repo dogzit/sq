@@ -2,6 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { getJwtSecret } from "@/lib/jwt-secret";
 import { graceUntil, needOf } from "@/lib/legal";
+import { liveStreak } from "@/lib/streak";
 
 export interface JWTPayload {
   userId: string;
@@ -93,6 +94,7 @@ export async function getSessionUser() {
       isAdmin: true,
       plusUntil: true,
       equippedFrameValue: true,
+      equippedTitle: true,
       sessionVersion: true,
       createdAt: true,
       termsVersion: true,
@@ -102,7 +104,8 @@ export async function getSessionUser() {
   });
   if (!user) return null;
 
-  const { sessionVersion, createdAt, termsVersion, suspendedAt, guardianConsent, ...current } = user;
+  const { sessionVersion, createdAt, termsVersion, suspendedAt, guardianConsent, ...row } = user;
+  const current = { ...row, streak: liveStreak(row) };
   if ((payload.sv ?? 0) !== sessionVersion) return null;
 
   const state = { ...current, createdAt, termsVersion, suspendedAt, guardianConsent };

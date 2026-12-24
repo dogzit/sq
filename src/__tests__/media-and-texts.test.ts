@@ -1,7 +1,9 @@
 import { readFileSync } from "fs";
 import { describe, expect, it } from "vitest";
-import { medalText, shopText } from "@/lib/item-text";
+import { MEDALS } from "@/lib/medals";
 import { fitWidth, thumb } from "@/lib/media-url";
+import { effectPercent, FRAME_COLORS, SHOP_ITEMS, timeLeft } from "@/lib/shop-catalog";
+import { TRIVIA_BANK } from "@/lib/trivia-bank";
 
 const IMG = "https://res.cloudinary.com/demo/image/upload/v1/sidequest/submissions/a.jpg";
 const VID = "https://res.cloudinary.com/demo/video/upload/v1/sidequest/submissions/a.mp4";
@@ -22,19 +24,43 @@ describe("smaller copies of photos", () => {
   });
 });
 
-describe("Mongolian texts of seeded items", () => {
-  const seed = readFileSync("prisma/seed.ts", "utf8");
-  const [shop, medals] = seed.split("const achievements = [");
-  const field = (part: string, name: string) => [...part.matchAll(new RegExp(`\\b${name}: "([^"]+)"`, "g"))].map((m) => m[1]);
+describe("what the seed puts in the database", () => {
+  const mongolian = (t: string) => /[а-яөүё]/i.test(t);
+  const unique = (list: string[]) => new Set(list).size === list.length;
 
-  it("covers every shop description and every medal", () => {
-    const left = [
-      ...field(shop, "description").filter((t) => shopText(t) === t),
-      ...[...field(medals, "name"), ...field(medals, "description")].filter((t) => medalText(t) === t),
-    ];
-    expect(left).toEqual([]);
+  it("has a Mongolian text and a fair price for every shop item", () => {
+    expect(unique(SHOP_ITEMS.map((i) => i.name))).toBe(true);
+    expect(SHOP_ITEMS.filter((i) => !mongolian(i.name) || !mongolian(i.description) || i.price <= 0)).toEqual([]);
   });
-  it("shows a text that an admin wrote as it is", () => {
-    expect(medalText("Шинэ медаль")).toBe("Шинэ медаль");
+
+  it("draws every frame and moves the XP the way its shelf says", () => {
+    for (const i of SHOP_ITEMS) {
+      if (i.itemType === "AVATAR_FRAME") expect(FRAME_COLORS[i.value], i.name).toBeTruthy();
+      if (i.itemType === "XP_BOOST" || i.itemType === "BUFF") expect(Number(i.value), i.name).toBeGreaterThan(1);
+      if (i.itemType === "DEBUFF") expect(Number(i.value), i.name).toBeLessThan(1);
+    }
+  });
+
+  it("has a Mongolian text for every medal", () => {
+    expect(unique(MEDALS.map((m) => m.key))).toBe(true);
+    expect(MEDALS.filter((m) => !mongolian(m.name) || !mongolian(m.description))).toEqual([]);
+  });
+
+  it("gives every medal a rule that unlocks it", () => {
+    const rules = readFileSync("src/lib/achievements.ts", "utf8");
+    expect(MEDALS.filter((m) => !rules.includes(`"${m.key}"`)).map((m) => m.key)).toEqual([]);
+  });
+
+  it("asks clear questions with four different answers", () => {
+    expect(unique(TRIVIA_BANK.map((q) => q.question))).toBe(true);
+    expect(TRIVIA_BANK.filter((q) => q.options.length !== 4 || !unique([...q.options]))).toEqual([]);
+  });
+
+  it("writes the effect and the time left in short words", () => {
+    expect([effectPercent("1.30"), effectPercent(0.75)]).toEqual(["+30%", "−25%"]);
+    const now = Date.parse("2026-12-24T00:00:00Z");
+    expect(timeLeft("2026-12-24T05:12:00Z", now)).toBe("5 цаг 12 мин");
+    expect(timeLeft("2026-12-24T00:00:30Z", now)).toBe("1 мин");
+    expect(timeLeft("2026-12-24T00:00:00Z", now)).toBeNull();
   });
 });

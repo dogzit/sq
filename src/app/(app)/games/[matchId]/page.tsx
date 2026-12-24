@@ -183,7 +183,7 @@ export default function MatchPage() {
   if (!match || !user) {
     return (
       <>
-        <TopBar showBack title="Тулаан" />
+        <TopBar showBack title="Тоглоом" />
         <div className="skeleton-shimmer mx-4 mt-6 h-72 rounded-3xl" />
       </>
     );

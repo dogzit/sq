@@ -17,7 +17,8 @@ interface Question {
   options: string[];
   coinReward: number;
   xpReward: number;
-  creator: { displayName: string; username: string; avatarUrl: string | null };
+  /** Null when SIDEQUEST wrote it */
+  creator: { displayName: string; username: string; avatarUrl: string | null } | null;
 }
 
 interface Result {
@@ -34,6 +35,7 @@ export default function TriviaPage() {
   const { mutate: mutateUser } = useUser();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
+  const [left, setLeft] = useState(0);
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -43,6 +45,7 @@ export default function TriviaPage() {
     fetchJson("/api/trivia")
       .then((d) => {
         setQuestions(d.questions || []);
+        setLeft(d.left ?? 0);
         setIdx(0);
         setScore({ right: 0, run: 0, xp: 0, coins: 0 });
       })
@@ -111,8 +114,10 @@ export default function TriviaPage() {
           <div className="skeleton-shimmer h-[26rem] rounded-3xl" />
         ) : questions.length === 0 ? (
           <div className="py-16 text-center">
-            <h2 className="font-display text-2xl font-extrabold">Бүгдэд нь хариулчихлаа</h2>
-            <p className="mx-auto mt-2 max-w-xs text-muted-foreground">Шинэ асуулт алга. Найзуудаа гацаах асуулт өөрөө бичээд үз.</p>
+            <h2 className="font-display text-2xl font-extrabold">{left === 0 ? "Өнөөдрийнх дууслаа" : "Бүгдэд нь хариулчихлаа"}</h2>
+            <p className="mx-auto mt-2 max-w-xs text-muted-foreground">
+              {left === 0 ? "Маргааш шинэ асуултууд ирнэ. Тэр болтол найзуудаа гацаах асуулт бичээд үз." : "Шинэ асуулт алга. Найзуудаа гацаах асуулт өөрөө бичээд үз."}
+            </p>
             <Link href="/trivia/create" className="btn-game mt-6">Асуулт бичих</Link>
           </div>
         ) : done ? (
@@ -127,7 +132,8 @@ export default function TriviaPage() {
               <span className="inline-flex items-center gap-1.5 text-volt"><Zap size={20} fill="currentColor" aria-hidden="true" /> +{score.xp}</span>
               <span className="inline-flex items-center gap-1.5 text-neon-gold"><Coins size={20} aria-hidden="true" /> +{score.coins}</span>
             </p>
-            <button onClick={() => { setLoading(true); load(); }} className="btn-game-outline mt-8">Шинэ асуулт байна уу?</button>
+            <p className="mt-8 text-muted-foreground">Маргааш шинэ асуултууд ирнэ.</p>
+            <Link href="/quests" className="btn-game mt-4">Quest хийх</Link>
           </motion.div>
         ) : (
           <>
@@ -154,7 +160,7 @@ export default function TriviaPage() {
               >
                 <h2 className="mt-8 min-h-[7.5rem] font-display text-[1.6rem] font-extrabold leading-tight [overflow-wrap:anywhere]">{current.question}</h2>
                 <div className="mb-6 mt-3 flex items-center gap-2 text-sm text-muted-foreground">
-                  <UserAvatar user={current.creator} size={24} linkToProfile={false} /> {current.creator.displayName}
+                  {current.creator && <UserAvatar user={current.creator} size={24} linkToProfile={false} />} {current.creator?.displayName ?? "SIDEQUEST-ийн асуулт"}
                   <span className="ml-auto inline-flex items-center gap-1 font-bold text-volt tnum"><Zap size={15} fill="currentColor" aria-hidden="true" /> {current.xpReward}</span>
                   <span className="inline-flex items-center gap-1 font-bold text-neon-gold tnum"><Coins size={15} aria-hidden="true" /> {current.coinReward}</span>
                 </div>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import MediaThumb from "@/components/MediaThumb";
+import PastSeasons from "@/components/PastSeasons";
 import TopBar from "@/components/TopBar";
 import { fetchJson } from "@/lib/swr";
 import { SkeletonList } from "@/components/Skeleton";
@@ -107,6 +108,8 @@ export default function HistoryPage() {
             })}
           </ul>
         )}
+
+        <PastSeasons />
       </div>
     </>
   );

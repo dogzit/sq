@@ -6,6 +6,7 @@ import { isBlockedBy } from "@/lib/blocks";
 import { VISIBLE } from "@/lib/legal";
 import { ageFromBirthDate } from "@/lib/mongolia-time";
 import { isCamping } from "@/lib/safe-mode";
+import { liveStreak } from "@/lib/streak";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ username: string }> }) {
   const me = await getCurrentUser();
@@ -25,6 +26,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
       coins: true,
       level: true,
       streak: true,
+      lastStreakDate: true,
+      equippedTitle: true,
       createdAt: true,
       birthDate: true,
       isSafeMode: true,
@@ -46,9 +49,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
   // Anybody can sign up, and most players are minors. A stranger sees the name and the level only.
   // Friends and lobby mates also see photos, interests and the age, never the birth date itself.
   const close = me.id === found.id || me.isAdmin || (!blocked && (await areConnected(me.id, found.id)));
-  const { birthDate, isSafeMode, safeModeExpires, ...profile } = found;
+  const { birthDate, isSafeMode, safeModeExpires, lastStreakDate, ...profile } = found;
   const user = {
     ...profile,
+    streak: liveStreak({ streak: profile.streak, lastStreakDate }),
     bio: close ? profile.bio : null,
     interests: close ? profile.interests : [],
     age: close ? ageFromBirthDate(birthDate) : null,

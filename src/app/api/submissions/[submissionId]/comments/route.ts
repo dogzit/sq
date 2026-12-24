@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { blockedByMe } from "@/lib/blocks";
 import { canAccessQuest } from "@/lib/access";
 import { createNotification } from "@/lib/notifications";
+import { rateLimit } from "@/lib/rate-limit";
 
 const MAX_LEN = 300;
 
@@ -58,6 +59,10 @@ export async function POST(
   });
   if (!submission || !(await canAccessQuest(user, submission.quest))) {
     return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
+  }
+
+  if (!(await rateLimit(`comment:${user.id}`, { maxRequests: 30, windowMs: 60_000 })).success) {
+    return NextResponse.json({ error: "Жаахан удаан бичээрэй" }, { status: 429 });
   }
 
   const comment = await prisma.submissionComment.create({

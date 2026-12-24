@@ -3,6 +3,19 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isLobbyMember } from "@/lib/access";
 import { VISIBLE } from "@/lib/legal";
+import { liveStreak } from "@/lib/streak";
+
+const PLAYER = {
+  id: true, username: true, displayName: true,
+  avatarUrl: true, xp: true, coins: true, level: true, streak: true, lastStreakDate: true,
+  equippedFrameValue: true, equippedTitle: true,
+} as const;
+
+/** Shown to others: the streak of today, without the date behind it. */
+const shown = <T extends { streak: number; lastStreakDate: Date | null }>({ lastStreakDate, ...u }: T) => ({
+  ...u,
+  streak: liveStreak({ streak: u.streak, lastStreakDate }),
+});
 
 export async function GET(request: Request) {
   const user = await getCurrentUser();
@@ -20,23 +33,16 @@ export async function GET(request: Request) {
     const members = await prisma.lobbyMember.findMany({
       where: { lobbyId },
       include: {
-        user: {
-          select: {
-            id: true, username: true, displayName: true,
-            avatarUrl: true, xp: true, coins: true, level: true, streak: true,
-            equippedFrameValue: true,
-          },
-        },
+        user: { select: PLAYER },
       },
-      orderBy: { xpInLobby: "desc" },
+      orderBy: [{ xpInLobby: "desc" }, { joinedAt: "asc" }],
     });
 
     return NextResponse.json({
       leaderboard: members.map((m, i) => ({
         rank: i + 1,
-        ...m.user,
+        ...shown(m.user),
         xpInLobby: m.xpInLobby,
-        customTitle: m.customTitle,
       })),
     });
   }
@@ -44,16 +50,12 @@ export async function GET(request: Request) {
   // Global leaderboard
   const users = await prisma.user.findMany({
     where: VISIBLE,
-    select: {
-      id: true, username: true, displayName: true,
-      avatarUrl: true, xp: true, coins: true, level: true, streak: true,
-      equippedFrameValue: true,
-    },
-    orderBy: { xp: "desc" },
+    select: PLAYER,
+    orderBy: [{ xp: "desc" }, { createdAt: "asc" }],
     take: 50,
   });
 
   return NextResponse.json({
-    leaderboard: users.map((u, i) => ({ rank: i + 1, ...u })),
+    leaderboard: users.map((u, i) => ({ rank: i + 1, ...shown(u) })),
   });
 }

@@ -12,7 +12,7 @@ export async function POST() {
 
   await sendPushToUser(user.id, {
     title: "SideQuest",
-    body: "Push notification амжилттай тохирлоо! 🎉",
+    body: "Мэдэгдэл ажиллаж байна 🎉",
     url: "/dashboard",
     type: "test",
   });

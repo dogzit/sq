@@ -46,7 +46,7 @@ export async function POST(
     return NextResponse.json({ error: "Нийтийн quest-д санал хураалт байхгүй" }, { status: 400 });
   }
   if (!(await isLobbyMember(user.id, lobbyId))) {
-    return NextResponse.json({ error: "Та энэ lobby-д гишүүн биш байна" }, { status: 403 });
+    return NextResponse.json({ error: "Чи энэ багт байхгүй байна" }, { status: 403 });
   }
   if (target.userId === user.id) {
     return NextResponse.json({ error: "Өөрийнхөө илгээлтэд санал өгөх боломжгүй" }, { status: 400 });
@@ -118,11 +118,11 @@ export async function POST(
     type: verdict === "APPROVE" ? "vote_approve" : "vote_reject",
     title:
       verdict === "APPROVE"
-        ? `${user.displayName} approve дарлаа`
-        : `${user.displayName} reject дарлаа`,
+        ? `👍 ${user.displayName} зөвшөөрлөө`
+        : `👎 ${user.displayName} зөвшөөрсөнгүй`,
     body: changed
-      ? `Submission дээрх саналаа ${verdict === "APPROVE" ? "approve" : "reject"} болгож сольсон.`
-      : `Submission дээр чинь санал өглөө.`,
+      ? "Чиний зурагт өгсөн саналаа сольсон"
+      : "Чиний зурагт санал өглөө",
     metadata: {
       submissionId,
       questId: target.questId,

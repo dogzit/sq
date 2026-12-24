@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { checkAchievements } from "@/lib/achievements";
-import { shopText } from "@/lib/item-text";
 import { keepAlive } from "@/lib/keep-alive";
 
 export async function GET() {
@@ -13,15 +12,24 @@ export async function GET() {
     orderBy: [{ itemType: "asc" }, { price: "asc" }],
   });
 
-  // Get user's purchased items
-  const purchased = await prisma.userShopItem.findMany({
-    where: { userId: user.id },
-    include: { item: true },
-  });
+  const [purchased, effects] = await Promise.all([
+    // Get user's purchased items
+    prisma.userShopItem.findMany({
+      where: { userId: user.id },
+      include: { item: true },
+    }),
+    // What works on this player right now, the strongest first
+    prisma.activeEffect.findMany({
+      where: { targetId: user.id, expiresAt: { gt: new Date() } },
+      select: { id: true, multiplier: true, expiresAt: true, casterId: true, caster: { select: { displayName: true } } },
+      orderBy: { multiplier: "desc" },
+    }),
+  ]);
 
   return NextResponse.json({
-    items: items.map((i) => ({ ...i, description: shopText(i.description) })),
-    purchased: purchased.map((p) => ({ ...p, item: { ...p.item, description: shopText(p.item.description) } })),
+    items,
+    purchased,
+    effects: effects.map(({ casterId, caster, ...e }) => ({ ...e, from: casterId === user.id ? null : caster.displayName })),
     userCoins: user.coins,
   });
 }

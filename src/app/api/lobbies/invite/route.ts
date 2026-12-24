@@ -69,8 +69,8 @@ export async function POST(request: Request) {
   createNotification({
     userId: target.id,
     type: "lobby_invite",
-    title: "📩 Lobby урилга",
-    body: `${user.displayName} таныг "${invite.lobby.name}" lobby-д урьлаа`,
+    title: "📩 Багт урьж байна",
+    body: `${user.displayName} чамайг "${invite.lobby.name}" багтаа урьлаа`,
     metadata: { inviteId: invite.id, lobbyId },
   }).catch(() => {});
 
@@ -113,10 +113,10 @@ export async function PUT(request: Request) {
   // Accept (joinLobby also marks the invite as accepted)
   const result = await joinLobby(user.id, invite.lobbyId);
   if (result === "not-found") {
-    return NextResponse.json({ error: "Lobby олдсонгүй" }, { status: 404 });
+    return NextResponse.json({ error: "Энэ баг байхгүй болсон байна" }, { status: 404 });
   }
   if (result === "full") {
-    return NextResponse.json({ error: "Lobby дүүрсэн байна" }, { status: 400 });
+    return NextResponse.json({ error: "Энэ баг дүүрсэн байна" }, { status: 400 });
   }
 
   return NextResponse.json({ status: "accepted", lobbyId: invite.lobbyId });

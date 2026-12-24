@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import TopBar from "@/components/TopBar";
-import RewardSlider from "@/components/create/RewardSlider";
 import { toast } from "sonner";
 
 const TILE = ["bg-[#FF4D9A]", "bg-[#3DD6FF]", "bg-[#FFC83D]", "bg-[#B79CFF]"];
@@ -14,8 +13,6 @@ export default function CreateTriviaPage() {
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState(["", "", "", ""]);
   const [correctIndex, setCorrectIndex] = useState<number | null>(null);
-  const [coinReward, setCoinReward] = useState(10);
-  const [xpReward, setXpReward] = useState(20);
   const [submitting, setSubmitting] = useState(false);
 
   function updateOption(i: number, val: string) {
@@ -32,7 +29,7 @@ export default function CreateTriviaPage() {
       const res = await fetch("/api/trivia", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, options, correctIndex, coinReward, xpReward }),
+        body: JSON.stringify({ question, options, correctIndex }),
       });
       const data = await res.json();
       if (!res.ok) { toast.error(data.error ?? "Алдаа гарлаа"); return; }
@@ -57,6 +54,7 @@ export default function CreateTriviaPage() {
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Дэлхийн хамгийн хүйтэн нийслэл аль нь вэ?"
             rows={3}
+            maxLength={300}
             className="mt-3 w-full resize-none rounded-2xl border border-border bg-secondary px-4 py-3 text-lg font-semibold leading-snug outline-none placeholder:font-normal placeholder:text-muted-foreground focus:border-volt"
           />
         </label>
@@ -82,6 +80,7 @@ export default function CreateTriviaPage() {
                 <input
                   value={opt}
                   onChange={(e) => updateOption(i, e.target.value)}
+                  maxLength={120}
                   placeholder={`Хариулт ${letter}`}
                   aria-label={`Хариулт ${letter}`}
                   className="h-12 min-w-0 flex-1 bg-transparent pr-3 text-base outline-none placeholder:text-muted-foreground"
@@ -91,11 +90,7 @@ export default function CreateTriviaPage() {
           })}
         </div>
 
-        <div className="mt-7 grid gap-2">
-          <RewardSlider kind="coins" value={coinReward} min={1} max={100} onChange={setCoinReward} />
-          <RewardSlider kind="xp" value={xpReward} min={1} max={200} onChange={setXpReward} />
-        </div>
-        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Зөв хариулсан хүн энэ шагналыг авна. Админ шалгасны дараа гарна.</p>
+        <p className="mt-6 leading-relaxed text-muted-foreground">Админ батлангуут чамд 10 XP, 5 coin орно. Дараа нь хүн зөв хариулах бүрт дахиад 1 coin.</p>
 
         <button onClick={submit} disabled={submitting} className="btn-game mt-6 w-full !py-4 text-base">
           {submitting ? "Явуулж байна..." : "Явуулах"}

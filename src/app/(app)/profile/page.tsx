@@ -29,10 +29,10 @@ type SuggestedUser = Person & { friendship: FriendshipState };
 
 const LINKS = [
   { href: "/plus", label: "Plus ба багийн пасс", icon: Sparkles },
-  { href: "/achievements", label: "Цол, шагнал", icon: Medal },
+  { href: "/achievements", label: "Медаль", icon: Medal },
   { href: "/leaderboard", label: "Чансаа", icon: Trophy },
   { href: "/feed", label: "Найзуудын долоо хоног", icon: Users },
-  { href: "/albums", label: "Зургийн цомог", icon: Images },
+  { href: "/albums", label: "Дурсамжийн цомог", icon: Images },
   { href: "/history", label: "Quest-ийн түүх", icon: History },
   { href: "/safe-mode", label: "Амралтын горим", icon: Tent },
   { href: "/help", label: "Тусламж", icon: CircleHelp },

@@ -3,7 +3,7 @@ import type { BossState } from "@/lib/boss";
 import type { DayWeather } from "@/lib/weather";
 
 /** BossState after JSON: dates are strings. */
-export type BossBattle = Omit<BossState, "endsAt"> & { endsAt: string };
+export type BossBattle = Omit<BossState, "endsAt"> & { endsAt: string; unclaimed: { week: string; name: string; reward: { xp: number; coins: number } } | null };
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
@@ -113,6 +113,7 @@ export function useShop() {
   return {
     items: data?.items || [],
     purchased: data?.purchased || [],
+    effects: data?.effects || [],
     userCoins: data?.userCoins || 0,
     isLoading,
     isError: error,

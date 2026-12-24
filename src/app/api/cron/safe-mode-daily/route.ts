@@ -7,6 +7,7 @@ import { addReward } from "@/lib/economy";
 import { mongoliaDateKey, mongoliaStartOfDay } from "@/lib/mongolia-time";
 import { announcePaymentsStart, settleRecent } from "@/lib/plus";
 import { SAFE_MODE_DAILY_XP } from "@/lib/safe-mode";
+import { streakAlive } from "@/lib/streak";
 
 export const maxDuration = 300;
 
@@ -69,7 +70,7 @@ async function processSafeMode() {
       isSafeMode: true,
       safeModeExpires: { gt: now },
     },
-    select: { id: true },
+    select: { id: true, streak: true, lastStreakDate: true },
   });
 
   if (activeUsers.length === 0) {
@@ -92,13 +93,15 @@ async function processSafeMode() {
 
       // Streak-ийг өнөөдрийн огноогоор update хийж царцаана —
       // дараа өдөр streak логик "ѳчигдөр" гэж үзнэ
-      await addReward(tx, u.id, { xp: SAFE_MODE_DAILY_XP }, { lastStreakDate: todayMidnight });
+      // Аль хэдийн тасарсан streak-ийг амилуулахгүй
+      const kept = u.streak > 0 && streakAlive(u.lastStreakDate, now);
+      await addReward(tx, u.id, { xp: SAFE_MODE_DAILY_XP }, kept ? { lastStreakDate: todayMidnight } : {});
       await tx.notification.create({
         data: {
           userId: u.id,
           type: "SAFE_MODE_DAILY_XP",
-          title: "🏕️ Camping XP",
-          body: `Safe Mode-д +${SAFE_MODE_DAILY_XP} XP олголоо. Streak тань хадгалагдсан.`,
+          title: "🏕️ Аян сайхан байна уу?",
+          body: `+${SAFE_MODE_DAILY_XP} XP орлоо.${kept ? ` ${u.streak} хоног чинь хэвээр.` : ""}`,
           metadata: { xpAwarded: SAFE_MODE_DAILY_XP },
         },
       });

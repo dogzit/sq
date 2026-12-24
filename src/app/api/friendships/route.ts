@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isBlocked } from "@/lib/blocks";
+import { checkAchievements } from "@/lib/achievements";
+import { keepAlive } from "@/lib/keep-alive";
 import { createNotification } from "@/lib/notifications";
 
 // GET — list current user's friendships
@@ -44,7 +46,7 @@ export async function POST(request: Request) {
 
   const { addresseeId } = await request.json().catch(() => ({}));
   if (!addresseeId || typeof addresseeId !== "string") {
-    return NextResponse.json({ error: "addresseeId шаардлагатай" }, { status: 400 });
+    return NextResponse.json({ error: "Хүнээ сонгоно уу" }, { status: 400 });
   }
   if (addresseeId === user.id) {
     return NextResponse.json({ error: "Өөртөө хүсэлт илгээх боломжгүй" }, { status: 400 });
@@ -66,7 +68,7 @@ export async function POST(request: Request) {
 
   if (existing) {
     if (existing.status === "ACCEPTED") {
-      return NextResponse.json({ error: "Аль хэдийн найзууд" }, { status: 409 });
+      return NextResponse.json({ error: "Та хоёр аль хэдийн найз" }, { status: 409 });
     }
     if (existing.status === "PENDING") {
       // If they already sent you one, auto-accept it
@@ -75,11 +77,12 @@ export async function POST(request: Request) {
           where: { id: existing.id },
           data: { status: "ACCEPTED" },
         });
+        for (const id of [user.id, addresseeId]) keepAlive(checkAchievements(id, { friendAdded: true }));
         createNotification({
           userId: addresseeId,
           type: "friend_accepted",
-          title: "Найзын хүсэлт зөвшөөрөгдлөө!",
-          body: `${user.displayName} таны хүсэлтийг хүлээж авлаа`,
+          title: "Шинэ найзтай боллоо!",
+          body: `${user.displayName} чиний хүсэлтийг зөвшөөрлөө`,
           metadata: { friendshipId: accepted.id, userId: user.id, username: user.username },
         }).catch(() => {});
         return NextResponse.json({ friendship: accepted, autoAccepted: true });
@@ -100,7 +103,7 @@ export async function POST(request: Request) {
         userId: addresseeId,
         type: "friend_request",
         title: "Найзын хүсэлт",
-        body: `${user.displayName} танд найзын хүсэлт илгээлээ`,
+        body: `${user.displayName} чамтай найз болъё гэж байна`,
         metadata: { friendshipId: updated.id, userId: user.id, username: user.username },
       }).catch(() => {});
       return NextResponse.json({ friendship: updated });
@@ -115,7 +118,7 @@ export async function POST(request: Request) {
     userId: addresseeId,
     type: "friend_request",
     title: "Найзын хүсэлт",
-    body: `${user.displayName} танд найзын хүсэлт илгээлээ`,
+    body: `${user.displayName} чамтай найз болъё гэж байна`,
     metadata: { friendshipId: friendship.id, userId: user.id, username: user.username },
   }).catch(() => {});
 

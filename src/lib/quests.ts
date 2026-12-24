@@ -1,7 +1,10 @@
 import { prisma } from "@/lib/db";
 import { isQuestTheme } from "@/lib/plans";
 import { isActive } from "@/lib/plus";
-import type { AiQuest, QuestBrief } from "@/lib/ai-quest";
+import { generateQuests, type AiQuest, type QuestBrief } from "@/lib/ai-quest";
+import { mongoliaEndOfDay, mongoliaStartOfDay } from "@/lib/mongolia-time";
+import type { DayContext } from "@/lib/quest-context";
+import { rateLimit } from "@/lib/rate-limit";
 
 const RECENT_DAYS = 14;
 
@@ -19,6 +22,56 @@ export function questFields(q: AiQuest) {
     status: "ACTIVE" as const,
     isAiGenerated: true,
   };
+}
+
+export const QUESTS_PER_LOBBY = 5;
+
+/**
+ * Fill today's board of a lobby up to five open quests and say how many were added.
+ * Quests that members asked for earlier today count too.
+ */
+export async function fillDailyQuests(lobbyId: string, { ai, more = 0, ctx }: { ai: boolean; more?: number; ctx?: DayContext }): Promise<number> {
+  const now = new Date();
+  const open = await prisma.quest.count({
+    where: { lobbyId, questType: "DAILY", status: "ACTIVE", expiresAt: { gt: now }, createdAt: { gte: mongoliaStartOfDay(now) } },
+  });
+  const missing = more || QUESTS_PER_LOBBY - open;
+  if (missing <= 0) return 0;
+  const quests = await generateQuests(missing, { ...(await lobbyBrief(lobbyId)), ctx }, { ai });
+  const { count } = await prisma.quest.createMany({
+    data: quests.map((q) => ({ ...questFields(q), questType: "DAILY" as const, expiresAt: mongoliaEndOfDay(now), lobbyId })),
+  });
+  return count;
+}
+
+export const PUBLIC_PER_DAY = 3;
+
+/**
+ * Three quests a day for everybody, so that somebody without a team has something to do as well.
+ * No friend checks the photo, so they pay half. From the hand-written pool: no AI bill.
+ */
+export async function fillPublicQuests(ctx?: DayContext): Promise<number> {
+  const now = new Date();
+  const recent = await prisma.quest.findMany({
+    where: { lobbyId: null, forUserId: null, createdAt: { gte: new Date(now.getTime() - RECENT_DAYS * 24 * 60 * 60 * 1000) } },
+    select: { title: true, createdAt: true, isAiGenerated: true },
+  });
+  const today = recent.filter((q) => q.isAiGenerated && q.createdAt >= mongoliaStartOfDay(now)).length;
+  if (today >= PUBLIC_PER_DAY) return 0;
+  // Many people can open the page in the same second
+  if (!(await rateLimit("public-quests", { maxRequests: 1, windowMs: 60_000 })).success) return 0;
+
+  const quests = await generateQuests(PUBLIC_PER_DAY - today, { members: 1, maxMinutes: 60, recentTitles: recent.map((q) => q.title), ctx }, { ai: false });
+  const { count } = await prisma.quest.createMany({
+    data: quests.map((q) => ({
+      ...questFields(q),
+      xpReward: Math.round(q.rewardXP / 2),
+      coinReward: Math.round(q.rewardCoins / 2),
+      questType: "DAILY" as const,
+      expiresAt: mongoliaEndOfDay(now),
+    })),
+  });
+  return count;
 }
 
 /** What the quest writer may know about a lobby: size, classes and recent titles. No names. */

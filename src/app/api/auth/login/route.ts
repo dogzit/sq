@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { startSession, verifyPassword } from "@/lib/auth";
 import { findUserByEmail, issueUserOtp, normalizeEmail } from "@/lib/otp";
 import { rateLimit, rateLimitByIp } from "@/lib/rate-limit";
+import { liveStreak } from "@/lib/streak";
 import { loginSchema } from "@/lib/validations";
 
 export async function POST(request: Request) {
@@ -56,7 +57,7 @@ export async function POST(request: Request) {
         displayName: user.displayName,
         xp: user.xp,
         level: user.level,
-        streak: user.streak,
+        streak: liveStreak(user),
       },
     });
   } catch (error) {

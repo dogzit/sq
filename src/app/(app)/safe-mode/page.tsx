@@ -74,7 +74,7 @@ export default function SafeModePage() {
             <p className="mt-1 font-display text-4xl font-black text-volt tnum">{remaining}</p>
           </>
         ) : (
-          <h2 className="font-display text-2xl font-extrabold leading-tight">Хөдөө явах уу? Streak чинь хүлээнэ.</h2>
+          <h2 className="font-display text-2xl font-extrabold leading-tight">Хөдөө явах уу? Дараалсан өдрүүд чинь хүлээнэ.</h2>
         )}
         <p className="mt-3 text-[17px] leading-relaxed text-muted-foreground">
           Сүлжээгүй газар явахдаа асаа. Streak тасрахгүй, өдөр бүр {DAILY_XP} XP нэмэгдэнэ. Найзууд чинь чамайг амарч байгааг профайлаас харна.

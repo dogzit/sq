@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isLobbyMember } from "@/lib/access";
+import { blockedByMe } from "@/lib/blocks";
+import { fillPublicQuests } from "@/lib/quests";
+import { resolveExpiredSubmissions } from "@/lib/submissions";
 
 export async function GET(request: Request) {
   const user = await getCurrentUser();
@@ -13,6 +16,16 @@ export async function GET(request: Request) {
 
   if (lobbyId && !user.isAdmin && !(await isLobbyMember(user.id, lobbyId))) {
     return NextResponse.json({ error: "Гишүүн биш байна" }, { status: 403 });
+  }
+
+  // Votes that ran out are settled here, so nobody waits for the morning job
+  const mine = lobbyId ? [lobbyId] : (await prisma.lobbyMember.findMany({ where: { userId: user.id }, select: { lobbyId: true } })).map((m) => m.lobbyId);
+  await resolveExpiredSubmissions({ lobbyIds: mine });
+  const hidden = await blockedByMe(user.id);
+
+  // The first visitor of the day brings the public quests, even when the morning job did not run
+  if (!lobbyId && !(await prisma.quest.count({ where: { lobbyId: null, forUserId: null, status: "ACTIVE", expiresAt: { gt: now } } }))) {
+    await fillPublicQuests().catch((e) => console.error("Public quests failed:", e instanceof Error ? e.message : e));
   }
 
   const quests = await prisma.quest.findMany({
@@ -59,8 +72,9 @@ export async function GET(request: Request) {
         select: {
           submissions: {
             where: {
-              userId: { not: user.id },
+              userId: { notIn: [user.id, ...hidden] },
               vetoStatus: "PENDING",
+              vetoDeadline: { gt: now },
               votes: { none: { voterId: user.id } },
             },
           },

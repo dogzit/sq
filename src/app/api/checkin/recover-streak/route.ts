@@ -62,7 +62,7 @@ export async function POST() {
     select: { streak: true, lastStreakDate: true },
   });
   if (!fresh?.lastStreakDate || fresh.streak === 0) {
-    return NextResponse.json({ error: "Сэргээх streak алга" }, { status: 400 });
+    return NextResponse.json({ error: "Сэргээх зүйл алга" }, { status: 400 });
   }
 
   const today = getMongoliaDate();
@@ -70,7 +70,7 @@ export async function POST() {
   const daysMissed = daysBetween(today, last);
 
   if (daysMissed <= 1) {
-    return NextResponse.json({ error: "Streak алдаагүй байна" }, { status: 400 });
+    return NextResponse.json({ error: "Дараалал чинь тасраагүй байна" }, { status: 400 });
   }
   if (daysMissed > MAX_DAYS_MISSED + 1) {
     return NextResponse.json({ error: "Сэргээх хугацаа хэтэрсэн" }, { status: 400 });

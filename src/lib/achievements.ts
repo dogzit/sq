@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { PILLARS } from "@/lib/pillars";
 
 /**
  * Check achievements and create UserAchievement rows as **unclaimed**.
@@ -14,6 +15,11 @@ export async function checkAchievements(userId: string, context: {
   newStreak?: number;
   profileCompleted?: boolean;
   triviaCorrect?: boolean;
+  bossClaimed?: boolean;
+  friendAdded?: boolean;
+  gameWon?: boolean;
+  /** One of their own quests or questions was approved. */
+  authored?: boolean;
 }) {
   const unlocked: string[] = [];
 
@@ -42,13 +48,43 @@ export async function checkAchievements(userId: string, context: {
     if (count > 0) unlocked.push(key);
   }
 
-  // First Quest
+  // First Quest, the number of quests, and what they were good for
   if (context.questCompleted) {
-    const totalQuests = await prisma.questSubmission.count({
+    const done = await prisma.questSubmission.findMany({
       where: { userId, vetoStatus: "APPROVED" },
+      select: { quest: { select: { pillar: true } } },
     });
-    if (totalQuests >= 1) await tryUnlock("first_quest");
+    if (done.length >= 1) await tryUnlock("first_quest");
+    if (done.length >= 10) await tryUnlock("quests_10");
+    if (done.length >= 50) await tryUnlock("quests_50");
+    if (done.length >= 200) await tryUnlock("quests_200");
+    const pillars = done.map((s) => s.quest.pillar);
+    if (PILLARS.every((p) => pillars.includes(p))) await tryUnlock("all_pillars");
+    if (pillars.filter((p) => p === "KIND").length >= 10) await tryUnlock("kind_10");
   }
+
+  // Beaten bosses
+  if (context.bossClaimed) {
+    const bosses = await prisma.bossClaim.count({ where: { userId } });
+    if (bosses >= 1) await tryUnlock("boss_1");
+    if (bosses >= 4) await tryUnlock("boss_4");
+  }
+
+  // Friends
+  if (context.friendAdded) {
+    const friends = await prisma.friendship.count({
+      where: { status: "ACCEPTED", OR: [{ requesterId: userId }, { addresseeId: userId }] },
+    });
+    if (friends >= 5) await tryUnlock("friends_5");
+  }
+
+  // Games
+  if (context.gameWon) {
+    const wins = await prisma.gameMatch.count({ where: { winnerId: userId } });
+    if (wins >= 5) await tryUnlock("game_wins_5");
+  }
+
+  if (context.authored) await tryUnlock("author");
 
   // Emergency Hero
   if (context.isEmergencyQuest) {

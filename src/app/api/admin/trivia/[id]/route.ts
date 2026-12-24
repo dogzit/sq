@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/admin";
+import { checkAchievements } from "@/lib/achievements";
 import { addReward } from "@/lib/economy";
+import { keepAlive } from "@/lib/keep-alive";
 
 export async function PATCH(
   req: NextRequest,
@@ -37,11 +39,12 @@ export async function PATCH(
     ? { xp: existing.xpReward, coins: existing.coinReward }
     : null;
 
+  const short = existing.question.length > 60 ? `${existing.question.slice(0, 60)}…` : existing.question;
   const notifBody = isApprove
-    ? `"${existing.question.slice(0, 60)}…" асуулт нийтэд харагдах боллоо.${
-        creatorReward ? ` +${creatorReward.xp} XP, +${creatorReward.coins} 🪙` : ""
+    ? `"${short}" одоо бүгдэд харагдана.${
+        creatorReward ? ` +${creatorReward.xp} XP, +${creatorReward.coins} coin` : ""
       }`
-    : `"${existing.question.slice(0, 60)}…" асуулт татгалзагдсан${rejectReason ? `: ${rejectReason}` : "."}`;
+    : `"${short}" асуултыг авсангүй${rejectReason ? `: ${rejectReason}` : "."}`;
 
   const claimed = await prisma.$transaction(async (tx) => {
     // Claim the question first. A second click matches nothing and pays nothing.
@@ -55,12 +58,13 @@ export async function PATCH(
       },
     });
     if (claim.count === 0) return false;
+    if (!existing.creatorId) return true;
     if (creatorReward) await addReward(tx, existing.creatorId, creatorReward);
     await tx.notification.create({
       data: {
         userId: existing.creatorId,
         type: isApprove ? "TRIVIA_APPROVED" : "TRIVIA_REJECTED",
-        title: isApprove ? "✅ Trivia батлагдлаа" : "❌ Trivia татгалзагдлаа",
+        title: isApprove ? "✅ Асуулт чинь батлагдлаа" : "Асуултаа засаад дахин илгээгээрэй",
         body: notifBody,
       },
     });
@@ -70,6 +74,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Аль хэдийн шийдэгдсэн байна" }, { status: 409 });
   }
 
+  if (isApprove && existing.creatorId) keepAlive(checkAchievements(existing.creatorId, { authored: true }));
   return NextResponse.json({ success: true, action, creatorReward });
 }
 

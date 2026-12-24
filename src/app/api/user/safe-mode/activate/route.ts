@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { mongoliaDateKey } from "@/lib/mongolia-time";
+import { streakAlive } from "@/lib/streak";
 import {
   calculateCampingPassCost,
   isValidDays,
+  SAFE_MODE_DAILY_XP,
   SAFE_MODE_MAX_DAYS,
   SAFE_MODE_MIN_DAYS,
 } from "@/lib/safe-mode";
@@ -12,8 +15,7 @@ export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
-  const body = await req.json();
-  const { days } = body;
+  const { days } = (await req.json().catch(() => null)) ?? {};
 
   if (!isValidDays(days)) {
     return NextResponse.json(
@@ -24,46 +26,39 @@ export async function POST(req: NextRequest) {
 
   const cost = calculateCampingPassCost(days);
 
-  const fresh = await prisma.user.findUnique({
-    where: { id: user.id },
-    select: { coins: true, isSafeMode: true, safeModeExpires: true },
-  });
-  if (!fresh) return NextResponse.json({ error: "Хэрэглэгч олдсонгүй" }, { status: 404 });
-
-  if (fresh.coins < cost) {
-    return NextResponse.json(
-      { error: `Coin хүрэлцэхгүй байна. Шаардлагатай: ${cost}, танд: ${fresh.coins}` },
-      { status: 400 }
-    );
-  }
-
-  // Extend from current expiry if still active, else from now
-  const now = new Date();
-  const baseDate =
-    fresh.isSafeMode && fresh.safeModeExpires && fresh.safeModeExpires > now
-      ? fresh.safeModeExpires
-      : now;
-  const newExpiry = new Date(baseDate.getTime() + days * 24 * 60 * 60 * 1000);
-
-  // Atomic conditional decrement — prevents two concurrent requests both
-  // reading coins ≥ cost and double-charging (which could even push coins below 0).
   const updated = await prisma.$transaction(async (tx) => {
-    const charge = await tx.user.updateMany({
-      where: { id: user.id, coins: { gte: cost } },
+    // The row is locked first, so two taps cannot both extend from the same day and be charged twice
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${user.id} FOR UPDATE`;
+    const fresh = await tx.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { coins: true, isSafeMode: true, safeModeExpires: true, lastStreakDate: true },
+    });
+    if (fresh.coins < cost) throw new Error("INSUFFICIENT");
+
+    // Extend from current expiry if still active, else from now
+    const now = new Date();
+    const baseDate =
+      fresh.isSafeMode && fresh.safeModeExpires && fresh.safeModeExpires > now
+        ? fresh.safeModeExpires
+        : now;
+    const newExpiry = new Date(baseDate.getTime() + days * 24 * 60 * 60 * 1000);
+    await tx.user.update({
+      where: { id: user.id },
       data: {
         coins: { decrement: cost },
         isSafeMode: true,
         safeModeExpires: newExpiry,
+        // The pass covers today as well. A streak that is already lost stays lost.
+        ...(streakAlive(fresh.lastStreakDate) && { lastStreakDate: new Date(`${mongoliaDateKey(now)}T00:00:00Z`) }),
       },
     });
-    if (charge.count === 0) throw new Error("INSUFFICIENT");
 
     await tx.notification.create({
       data: {
         userId: user.id,
         type: "SAFE_MODE_ACTIVATED",
-        title: "🏕️ Camping Pass идэвхжлээ",
-        body: `Та ${days} хоног Safe Mode-д орлоо. Streak тань царцана, өдөр бүр +10 XP олно.`,
+        title: "🏕️ Амралтын горим аслаа",
+        body: `${days} хоног тайван яв. Дараалсан өдрүүд чинь тасрахгүй, өдөр бүр +${SAFE_MODE_DAILY_XP} XP орно.`,
         metadata: { days, cost, expiresAt: newExpiry.toISOString() },
       },
     });

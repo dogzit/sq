@@ -2,14 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import cloudinary from "@/lib/cloudinary";
+import { rateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
-  const form = await req.formData();
-  const file = form.get("file") as File | null;
-  if (!file) return NextResponse.json({ error: "Файл олдсонгүй" }, { status: 400 });
+  if (!(await rateLimit(`pfp:${user.id}`, { maxRequests: 10, windowMs: 10 * 60_000 })).success) {
+    return NextResponse.json({ error: "Хэт олон оролдлого. Түр хүлээнэ үү." }, { status: 429 });
+  }
+  const file = (await req.formData().catch(() => null))?.get("file");
+  if (!(file instanceof File)) return NextResponse.json({ error: "Файл олдсонгүй" }, { status: 400 });
 
   if (!file.type.startsWith("image/")) {
     return NextResponse.json({ error: "Зөвхөн зураг оруулна уу" }, { status: 400 });
@@ -38,7 +41,11 @@ export async function POST(req: NextRequest) {
       }
     );
     stream.end(buffer);
+  }).catch((e) => {
+    console.error("[pfp] upload failed:", e instanceof Error ? e.message : e);
+    return null;
   });
+  if (!result) return NextResponse.json({ error: "Зургийг хадгалж чадсангүй. Өөр зураг сонгоод үзээрэй" }, { status: 502 });
 
   await prisma.user.update({
     where: { id: user.id },

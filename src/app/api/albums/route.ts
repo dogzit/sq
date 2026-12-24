@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   });
   if (usable.length !== submissionIds.length) {
     return NextResponse.json(
-      { error: "Зөвхөн өөрийн батлагдсан, өөр album-д ороогүй зураг сонгоно уу" },
+      { error: "Зөвхөн өөрийн батлагдсан, өөр цомогт ороогүй зураг сонгоно уу" },
       { status: 400 }
     );
   }
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ album }, { status: 201 });
   } catch (e) {
     if (isUniqueViolation(e)) {
-      return NextResponse.json({ error: "Зарим зураг өөр album-д орсон байна" }, { status: 409 });
+      return NextResponse.json({ error: "Зарим зураг өөр цомогт орсон байна" }, { status: 409 });
     }
     throw e;
   }

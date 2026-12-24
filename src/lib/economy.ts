@@ -124,6 +124,12 @@ export async function addReward(
   return { xp, level, coins: user.coins };
 }
 
+/** Effects do not add up: only the strongest boost and the strongest prank count. */
+export function effectMultiplier(effects: { multiplier: number }[]): number {
+  const all = effects.map((e) => e.multiplier);
+  return Math.max(1, ...all) * Math.min(1, ...all);
+}
+
 interface AwardQuestXPParams {
   userId: string;
   quest: {
@@ -157,11 +163,10 @@ export async function awardQuestXP(tx: Tx, params: AwardQuestXPParams): Promise<
   if (!user) throw new Error("User not found");
 
   // Active effects are time-based and are not consumed
-  let multiplier = xpPercentage;
   const effects = await tx.activeEffect.findMany({
     where: { targetId: userId, expiresAt: { gt: now } },
   });
-  for (const effect of effects) multiplier *= effect.multiplier;
+  let multiplier = xpPercentage * effectMultiplier(effects);
 
   // Character class bonus (AI-аар тогтоосон bonusClass)
   if (quest.lobbyId && quest.bonusClass) {
@@ -172,13 +177,15 @@ export async function awardQuestXP(tx: Tx, params: AwardQuestXPParams): Promise<
     if (member?.characterClass === quest.bonusClass) multiplier *= 1.25;
   }
 
-  multiplier *= streakMultiplier(user.streak);
+  // The streak with today in it, so a streak that broke last week no longer helps
+  const { newStreak, lastStreakDate } = updateStreak(user.streak, user.lastStreakDate);
+  multiplier *= streakMultiplier(newStreak);
 
   // A personal quest pays nothing: more of them come with Plus, and money must not buy XP
   const personal = !!quest.forUserId;
   const xpAwarded = personal ? 0 : Math.round(quest.xpReward * multiplier);
-  const coinsAwarded = personal ? 0 : questCoinReward(quest.xpReward, quest.difficulty, multiplier, quest.coinReward);
-  const { newStreak, lastStreakDate } = updateStreak(user.streak, user.lastStreakDate);
+  // Boosts, classes and streaks are about XP. Coins follow the votes only.
+  const coinsAwarded = personal ? 0 : questCoinReward(quest.xpReward, quest.difficulty, xpPercentage, quest.coinReward);
 
   const { level: newLevel } = await addReward(
     tx,

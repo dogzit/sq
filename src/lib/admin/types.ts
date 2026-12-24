@@ -105,6 +105,7 @@ export type AdminShopItem = {
   value: string;
   iconEmoji: string;
   rarity: ItemRarity;
+  durationHours: number;
   createdAt: string;
   _count: { purchases: number };
 };
@@ -150,6 +151,7 @@ export type ShopItemPayload = {
   itemType: ShopItemType;
   value: string;
   iconEmoji: string;
+  durationHours: number;
 };
 
 export type QuestCreatePayload = {

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { computePushupStatus, COINS_PER_REP, PUSHUP_COOLDOWN_DAYS } from "@/lib/pushup";
+import { computePushupStatus, COINS_PER_REP, MAX_PAID_REPS, PUSHUP_COOLDOWN_DAYS } from "@/lib/pushup";
 
 const MAX_REPS_PER_SESSION = 200;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -14,18 +14,18 @@ export async function POST(request: Request) {
   const reps = Math.floor(Number(body.reps));
   if (!Number.isFinite(reps) || reps <= 0) {
     return NextResponse.json(
-      { error: "Reps буруу байна" },
+      { error: "Тоо буруу байна" },
       { status: 400 },
     );
   }
   if (reps > MAX_REPS_PER_SESSION) {
     return NextResponse.json(
-      { error: `Нэг удаагийн дээд хязгаар ${MAX_REPS_PER_SESSION}` },
+      { error: `Нэг удаад ${MAX_REPS_PER_SESSION}-аас ихийг тоолохгүй` },
       { status: 400 },
     );
   }
 
-  const coinsAwarded = reps * COINS_PER_REP;
+  const coinsAwarded = Math.min(reps, MAX_PAID_REPS) * COINS_PER_REP;
   const now = new Date();
   const cooldownThreshold = new Date(now.getTime() - PUSHUP_COOLDOWN_DAYS * MS_PER_DAY);
 

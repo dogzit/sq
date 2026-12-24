@@ -59,14 +59,14 @@ export default function BossStage({ lobbyId, linked = false }: { lobbyId?: strin
   const defeated = battle?.defeated ?? false;
   const health = battle ? battle.hp / battle.maxHp : 1;
 
-  async function claim() {
+  async function claim(week?: string) {
     if (!battle) return;
     setClaiming(true);
     try {
       const { reward } = await fetchJson("/api/boss", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lobbyId: battle.lobby.id }),
+        body: JSON.stringify({ lobbyId: battle.lobby.id, week }),
       });
       buzz([20, 40, 60]);
       confetti({ particleCount: 140, spread: 100, origin: { y: 0.35 }, colors: ["#C8FF3D", "#FF3D8B", "#FFC83D"], disableForReducedMotion: true });
@@ -141,8 +141,14 @@ export default function BossStage({ lobbyId, linked = false }: { lobbyId?: strin
         {battle ? (
           <div className="mt-3 space-y-3">
             <HpBar hp={battle.hp} max={battle.maxHp} />
+            {battle.unclaimed && (
+              <button onClick={() => claim(battle.unclaimed!.week)} disabled={claiming} className="btn-game btn-gold foil w-full">
+                <Trophy size={17} className="mr-1.5 inline -translate-y-px" aria-hidden="true" />
+                {battle.unclaimed.name} ялсан шагнал: {battle.unclaimed.reward.xp} XP, {battle.unclaimed.reward.coins} coin
+              </button>
+            )}
             {battle.canClaim ? (
-              <button onClick={claim} disabled={claiming} className="btn-game btn-gold foil w-full">
+              <button onClick={() => claim()} disabled={claiming} className="btn-game btn-gold foil w-full">
                 <Trophy size={17} className="mr-1.5 inline -translate-y-px" aria-hidden="true" />
                 Шагналаа ав: {battle.reward.xp} XP, {battle.reward.coins} coin
               </button>

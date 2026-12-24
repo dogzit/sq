@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { blockedEitherWay } from "@/lib/blocks";
 import { VISIBLE } from "@/lib/legal";
+import { liveStreak } from "@/lib/streak";
 
 export async function GET(request: Request) {
   const me = await getCurrentUser();
@@ -57,6 +58,8 @@ export async function GET(request: Request) {
       level: true,
       xp: true,
       streak: true,
+      lastStreakDate: true,
+      equippedTitle: true,
       equippedFrameValue: true,
     },
   });
@@ -97,8 +100,9 @@ export async function GET(request: Request) {
     );
   }
 
-  const enriched = users.map((u) => ({
+  const enriched = users.map(({ lastStreakDate, ...u }) => ({
     ...u,
+    streak: liveStreak({ streak: u.streak, lastStreakDate }),
     friendship: friendshipByUserId[u.id] ?? null,
   }));
 

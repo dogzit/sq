@@ -66,7 +66,7 @@ export default function FeedPage() {
   return (
     <>
       <TopBar
-        title="Найзуудын долоо хоног"
+        title="Найзууд"
         showBack
         rightAction={
           <button onClick={() => mutate()} aria-label="Шинэчлэх" className="press flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground">

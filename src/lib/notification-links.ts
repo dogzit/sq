@@ -39,7 +39,7 @@ export function notificationHref(
       return username ? `/users/${username}` : "/profile";
     case "buff_received":
     case "debuff_received":
-      return "/profile";
+      return "/shop";
     case "achievement_unlocked":
       return "/achievements";
     case "TRIVIA_APPROVED":

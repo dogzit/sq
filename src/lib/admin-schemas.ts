@@ -40,8 +40,10 @@ export const adminShopItemSchema = z
     itemType: z.enum(["TITLE", "BUFF", "DEBUFF", "XP_BOOST", "QUEST_REROLL", "AVATAR_FRAME"]),
     value: z.string().trim().min(1).max(100),
     iconEmoji: z.string().trim().max(16).optional(),
+    durationHours: whole(1, 168).default(24),
   })
   .refine(
-    (i) => !["BUFF", "DEBUFF", "XP_BOOST"].includes(i.itemType) || Number(i.value) > 0,
-    "Buff/Debuff-ийн value нь 0-ээс их тоо байх ёстой (жишээ нь 1.25)",
-  );
+    (i) => !["BUFF", "XP_BOOST"].includes(i.itemType) || (Number(i.value) > 1 && Number(i.value) <= 3),
+    "Хүч өгөх зүйлийн утга 1-ээс их, 3-аас ихгүй байна (жишээ нь 1.25)",
+  )
+  .refine((i) => i.itemType !== "DEBUFF" || (Number(i.value) > 0 && Number(i.value) < 1), "Шоглоомын утга 0-ээс их, 1-ээс бага байна (жишээ нь 0.75)");

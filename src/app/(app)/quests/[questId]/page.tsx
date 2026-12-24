@@ -6,11 +6,12 @@ import TopBar from "@/components/TopBar";
 import { motion } from "framer-motion";
 import { Camera, Check, Clock, Coins, Dices, Hourglass, ImagePlus, Pencil, Send, Sparkles, Timer, Trash2, Users, Globe, X, Zap } from "lucide-react";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
+import DiceSheet from "@/components/DiceSheet";
 import PillarIcon from "@/components/PillarIcon";
 import { Difficulty, formatTimeLeft, splitLeadingEmoji } from "@/components/QuestCard";
 import { buzz } from "@/lib/haptics";
 import { PILLAR_INFO, pillarOf } from "@/lib/pillars";
-import { ApiError, fetchJson, useUser } from "@/lib/swr";
+import { ApiError, fetchJson, useShop, useUser } from "@/lib/swr";
 import { CLASS_INFO } from "@/lib/character-class";
 import { toast } from "sonner";
 import { fitWidth } from "@/lib/media-url";
@@ -21,6 +22,7 @@ import SafetyMenu from "@/components/SafetyMenu";
 import UserAvatar from "@/components/UserAvatar";
 import Link from "next/link";
 
+const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 const MAX_PHOTOS = 10; // including the primary one
 
 interface Quest {
@@ -87,6 +89,8 @@ export default function QuestDetailPage() {
   const router = useRouter();
   const questId = params.questId as string;
   const [rerolling, setRerolling] = useState(false);
+  const [dice, setDice] = useState(false);
+  const { mutate: mutateShop } = useShop();
   const fileRef = useRef<HTMLInputElement>(null);
   const editFileRef = useRef<HTMLInputElement>(null);
 
@@ -418,17 +422,22 @@ export default function QuestDetailPage() {
     }
   }
 
-  async function handleReroll() {
-    if (!confirm("Энэ quest-ийг өөрөөр солих уу? Нэг Reroll зарцуулна.")) return;
+  async function handleReroll(golden: boolean) {
     setRerolling(true);
     try {
-      const res = await fetch(`/api/quests/${questId}/reroll`, { method: "POST" });
+      const res = await fetch(`/api/quests/${questId}/reroll`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ golden }),
+      });
       const data = await res.json();
       if (!res.ok) {
         toast.error(data.error || "Сольж чадсангүй");
         return;
       }
       toast.success("Шинэ quest ирлээ!");
+      setDice(false);
+      mutateShop();
       router.replace(`/quests/${data.quest.id}`);
     } catch {
       toast.error("Сүлжээний алдаа");
@@ -650,8 +659,8 @@ export default function QuestDetailPage() {
                     Зөвхөн өнөөдөр авсан зураг эсвэл видео. Зураг 10MB, видео 80MB хүртэл.
                   </p>
                   {quest.lobbyId && (
-                    <button onClick={handleReroll} disabled={rerolling} className="press mt-1 inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-semibold text-muted-foreground disabled:opacity-50">
-                      <Dices size={18} aria-hidden="true" /> {rerolling ? "Сольж байна" : "Өөр quest-ээр солих"}
+                    <button onClick={() => setDice(true)} className="press mt-1 inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-semibold text-muted-foreground disabled:opacity-50">
+                      <Dices size={18} aria-hidden="true" /> Өөр quest-ээр солих
                     </button>
                   )}
                 </div>
@@ -806,7 +815,7 @@ export default function QuestDetailPage() {
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[15px] font-bold leading-tight">{sub.user.displayName}</div>
                         <div className="text-xs text-muted-foreground tnum">
-                          {new Date(sub.createdAt).toLocaleTimeString("mn-MN", { hour: "2-digit", minute: "2-digit" })}
+                          {clock(sub.createdAt)}
                         </div>
                       </div>
                       <span className={`text-[13px] font-semibold ${sub.vetoStatus === "APPROVED" ? "text-neon-green" : sub.vetoStatus === "REJECTED" ? "text-neon-red" : "text-neon-gold"}`}>
@@ -920,7 +929,7 @@ export default function QuestDetailPage() {
                                 <div className="text-xs">
                                   <span className="font-semibold">{c.user.displayName}</span>
                                   <span className="text-muted-foreground/70 ml-2">
-                                    {new Date(c.createdAt).toLocaleTimeString("mn-MN", { hour: "2-digit", minute: "2-digit" })}
+                                    {clock(c.createdAt)}
                                   </span>
                                 </div>
                                 <div className="text-sm break-words whitespace-pre-wrap">{c.body}</div>
@@ -966,6 +975,8 @@ export default function QuestDetailPage() {
           </AnimatedItem>
         )}
       </AnimatedList>
+
+      <DiceSheet open={dice} onClose={() => setDice(false)} onRoll={handleReroll} rolling={rerolling} />
     </>
   );
 }

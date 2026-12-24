@@ -6,29 +6,31 @@ import { lobbyBrief, questFields } from "@/lib/quests";
 
 export const maxDuration = 60;
 
+/** Swap an open team quest for a new one. Costs one dice, or with `golden: true` one golden dice. */
 export async function POST(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ questId: string }> }
 ) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
   const { questId } = await params;
+  const golden = (await request.json().catch(() => null))?.golden === true;
 
   const quest = await prisma.quest.findUnique({ where: { id: questId } });
   if (!quest) return NextResponse.json({ error: "Quest олдсонгүй" }, { status: 404 });
   if (quest.status !== "ACTIVE" || quest.expiresAt <= new Date()) {
-    return NextResponse.json({ error: "Зөвхөн идэвхтэй quest reroll хийнэ" }, { status: 400 });
+    return NextResponse.json({ error: "Энэ quest дууссан байна" }, { status: 400 });
   }
   if (!quest.lobbyId) {
-    return NextResponse.json({ error: "Зөвхөн lobby quest reroll хийнэ" }, { status: 400 });
+    return NextResponse.json({ error: "Зөвхөн багийн quest-ийг солино" }, { status: 400 });
   }
 
   const member = await prisma.lobbyMember.findUnique({
     where: { userId_lobbyId: { userId: user.id, lobbyId: quest.lobbyId } },
     select: { id: true },
   });
-  if (!member) return NextResponse.json({ error: "Та энэ lobby-д гишүүн биш" }, { status: 403 });
+  if (!member) return NextResponse.json({ error: "Чи энэ багт байхгүй байна" }, { status: 403 });
 
   // User must not have already submitted to this quest (otherwise their submission
   // would orphan).
@@ -38,18 +40,18 @@ export async function POST(
   });
   if (mySubmission) {
     return NextResponse.json(
-      { error: "Submission илгээсэн quest-ийг reroll хийх боломжгүй" },
+      { error: "Зураг илгээсэн quest-ээ солих боломжгүй" },
       { status: 400 }
     );
   }
 
   // Atomically consume a QUEST_REROLL purchase belonging to the user.
   const reroll = await prisma.userShopItem.findFirst({
-    where: { userId: user.id, used: false, item: { itemType: "QUEST_REROLL" } },
+    where: { userId: user.id, used: false, item: { itemType: "QUEST_REROLL", value: golden ? "hard" : { not: "hard" } } },
     orderBy: { createdAt: "asc" },
   });
   if (!reroll) {
-    return NextResponse.json({ error: "Quest reroll-ын тоо хүрэлцэхгүй" }, { status: 400 });
+    return NextResponse.json({ error: golden ? "Алтан шоо алга. Дэлгүүрээс ав" : "Шоо алга. Дэлгүүрээс ав" }, { status: 400 });
   }
 
   const consumed = await prisma.userShopItem.updateMany({
@@ -57,20 +59,20 @@ export async function POST(
     data: { used: true },
   });
   if (consumed.count === 0) {
-    return NextResponse.json({ error: "Reroll аль хэдийн ашиглагдсан" }, { status: 409 });
+    return NextResponse.json({ error: "Энэ шоог аль хэдийн хаячихсан байна" }, { status: 409 });
   }
 
   // Generate a new quest via AI
   let aiQuest;
   try {
-    [aiQuest] = await generateQuests(1, await lobbyBrief(quest.lobbyId));
+    [aiQuest] = await generateQuests(1, { ...(await lobbyBrief(quest.lobbyId)), hard: golden });
   } catch {
     // Refund the reroll on AI failure
     await prisma.userShopItem.update({
       where: { id: reroll.id },
       data: { used: false },
     });
-    return NextResponse.json({ error: "AI quest үүсгэж чадсангүй" }, { status: 502 });
+    return NextResponse.json({ error: "Шинэ quest гарсангүй. Шоо чинь буцаад орлоо" }, { status: 502 });
   }
 
   const newQuest = await prisma.$transaction(async (tx) => {

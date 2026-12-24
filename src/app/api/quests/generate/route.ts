@@ -17,7 +17,7 @@ export async function POST(request: Request) {
 
   const { lobbyId } = await request.json().catch(() => ({}));
   if (typeof lobbyId !== "string" || !lobbyId) {
-    return NextResponse.json({ error: "lobbyId шаардлагатай" }, { status: 400 });
+    return NextResponse.json({ error: "Багаа сонгоно уу" }, { status: 400 });
   }
 
   // Зөвхөн lobby-ийн гишүүн л generate хийж чадна
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     select: { id: true },
   });
   if (!member) {
-    return NextResponse.json({ error: "Та энэ lobby-д гишүүн биш байна" }, { status: 403 });
+    return NextResponse.json({ error: "Чи энэ багт байхгүй байна" }, { status: 403 });
   }
 
   const createdToday = await prisma.quest.count({
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   });
   if (createdToday >= MAX_AI_QUESTS_PER_DAY) {
     return NextResponse.json(
-      { error: "Өнөөдрийн AI quest-ийн хязгаар дууссан. Маргааш дахин оролдоно уу" },
+      { error: "Өнөөдөр хангалттай quest гарсан. Маргааш өглөө шинэ нь ирнэ" },
       { status: 429 },
     );
   }
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
   const quests = await generateQuests(QUESTS_PER_REQUEST, await lobbyBrief(lobbyId));
   if (quests.length === 0) {
     return NextResponse.json(
-      { error: "AI quest үүсгэж чадсангүй" },
+      { error: "Шинэ quest гарсангүй. Дахин оролдоно уу" },
       { status: 502 },
     );
   }

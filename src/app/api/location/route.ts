@@ -88,7 +88,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const lobbyId = searchParams.get("lobbyId");
 
-  if (!lobbyId) return NextResponse.json({ error: "Lobby шаардлагатай" }, { status: 400 });
+  if (!lobbyId) return NextResponse.json({ error: "Багаа сонгоно уу" }, { status: 400 });
 
   const member = await prisma.lobbyMember.findUnique({
     where: { userId_lobbyId: { userId: user.id, lobbyId } },

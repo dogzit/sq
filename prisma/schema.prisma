@@ -35,6 +35,8 @@ model User {
   pushupTotalReps        Int                 @default(0)
   /// Currently equipped avatar frame `value` (e.g. "neon-ring"). Null = none.
   equippedFrameValue     String?
+  /// Text of the title this player wears. Null = none.
+  equippedTitle          String?
   /// Bumped on password reset so every older login token stops working.
   sessionVersion         Int                 @default(0)
   /// Last year the birthday gift was paid. Kept here because users can delete notifications.
@@ -83,6 +85,8 @@ model User {
   receivedReports        Report[]            @relation("ReportTarget")
   blocks                 Block[]             @relation("Blocker")
   blockedBy              Block[]             @relation("Blocked")
+  seasonResults          SeasonResult[]
+  pastQuests             PastQuest[]
 
   @@index([xp(sort: Desc)])
   @@index([coins(sort: Desc)])
@@ -248,26 +252,28 @@ model OtpCode {
 }
 
 model Lobby {
-  id         String         @id @default(cuid())
-  name       String
-  code       String         @unique
-  isActive   Boolean        @default(true)
-  maxMembers Int            @default(10)
-  ownerId    String
-  createdAt  DateTime       @default(now())
-  updatedAt  DateTime       @updatedAt
-  owner      User           @relation("LobbyOwner", fields: [ownerId], references: [id])
-  invites    LobbyInvite[]
-  members    LobbyMember[]
-  messages   LobbyMessage[]
-  quests     Quest[]
+  id             String         @id @default(cuid())
+  name           String
+  code           String         @unique
+  isActive       Boolean        @default(true)
+  maxMembers     Int            @default(10)
+  ownerId        String
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  owner          User           @relation("LobbyOwner", fields: [ownerId], references: [id])
+  invites        LobbyInvite[]
+  members        LobbyMember[]
+  messages       LobbyMessage[]
+  quests         Quest[]
   /// Party Pass is active until this moment. Null = never bought.
-  passUntil  DateTime?
+  passUntil      DateTime?
   /// Party Pass choices, keys from src/lib/plans.ts
-  questTheme String?
-  bossLook   String?
-  bossClaims BossClaim[]
-  payments   Payment[]
+  questTheme     String?
+  bossLook       String?
+  /// Week whose boss this lobby has beaten and been told about, so nobody is told twice.
+  bossBeatenWeek String?
+  bossClaims     BossClaim[]
+  payments       Payment[]
 
   @@index([code])
   @@index([ownerId])
@@ -468,17 +474,19 @@ model UserLocation {
 
 /// Items available in the XP shop
 model ShopItem {
-  id          String         @id @default(cuid())
-  name        String         @unique
-  description String
-  price       Int
-  itemType    ShopItemType
+  id            String         @id @default(cuid())
+  name          String         @unique
+  description   String
+  price         Int
+  itemType      ShopItemType
   /// For TITLE: the display text. For BUFF/DEBUFF: effect multiplier (e.g. 0.75 = -25%)
-  value       String
-  iconEmoji   String         @default("🎁")
-  createdAt   DateTime       @default(now())
-  rarity      ItemRarity     @default(COMMON)
-  purchases   UserShopItem[]
+  value         String
+  iconEmoji     String         @default("🎁")
+  createdAt     DateTime       @default(now())
+  rarity        ItemRarity     @default(COMMON)
+  /// How long an XP item works. Other items ignore it.
+  durationHours Int            @default(24)
+  purchases     UserShopItem[]
 }
 
 /// A user's purchased shop item instance
@@ -572,13 +580,14 @@ model TriviaQuestion {
   correctIndex Int
   coinReward   Int                @default(10)
   xpReward     Int                @default(20)
-  creatorId    String
+  /// Null for the questions of SIDEQUEST itself
+  creatorId    String?
   createdAt    DateTime           @default(now())
   rejectReason String?
   reviewedAt   DateTime?
   reviewedById String?
   status       TriviaStatus       @default(PENDING)
-  creator      User               @relation("TriviaCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  creator      User?              @relation("TriviaCreator", fields: [creatorId], references: [id], onDelete: Cascade)
   reviewedBy   User?              @relation("TriviaReviewer", fields: [reviewedById], references: [id])
   answers      UserTriviaAnswer[]
 
@@ -604,23 +613,25 @@ model UserTriviaAnswer {
 }
 
 model GameMatch {
-  id        String          @id @default(cuid())
-  gameType  GameType
-  status    GameMatchStatus @default(PENDING)
-  hostId    String
-  guestId   String
-  betAmount Int
-  winnerId  String?
-  isDraw    Boolean         @default(false)
-  state     Json?
+  id         String          @id @default(cuid())
+  gameType   GameType
+  status     GameMatchStatus @default(PENDING)
+  hostId     String
+  guestId    String
+  betAmount  Int
+  winnerId   String?
+  isDraw     Boolean         @default(false)
+  state      Json?
   /// Bumped on every move, so two simultaneous moves cannot overwrite each other.
-  version   Int             @default(0)
-  createdAt DateTime        @default(now())
-  startedAt DateTime?
-  endedAt   DateTime?
-  guest     User            @relation("MatchGuest", fields: [guestId], references: [id], onDelete: Cascade)
-  host      User            @relation("MatchHost", fields: [hostId], references: [id], onDelete: Cascade)
-  winner    User?           @relation("MatchWinner", fields: [winnerId], references: [id])
+  version    Int             @default(0)
+  createdAt  DateTime        @default(now())
+  startedAt  DateTime?
+  /// Whoever lets this get 24 hours old on their own turn loses the match.
+  lastMoveAt DateTime?
+  endedAt    DateTime?
+  guest      User            @relation("MatchGuest", fields: [guestId], references: [id], onDelete: Cascade)
+  host       User            @relation("MatchHost", fields: [hostId], references: [id], onDelete: Cascade)
+  winner     User?           @relation("MatchWinner", fields: [winnerId], references: [id])
 
   @@index([hostId, status])
   @@index([guestId, status])
@@ -836,4 +847,46 @@ enum PaymentStatus {
   PENDING
   PAID
   CANCELLED
+}
+
+/// What a player had when a season ended. Everybody starts the next one from zero, and this row keeps the old numbers.
+model SeasonResult {
+  id      String   @id @default(cuid())
+  season  Int
+  userId  String
+  xp      Int
+  coins   Int
+  level   Int
+  streak  Int
+  quests  Int
+  endedAt DateTime @default(now())
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, season])
+}
+
+/// A submission of a season that has ended. Its quest, its team and its votes are gone from the game.
+model PastQuest {
+  /// The id the submission had
+  id             String       @id
+  season         Int
+  userId         String
+  title          String
+  pillar         QuestPillar?
+  minutes        Int
+  /// Null for a public or a personal quest
+  teamName       String?
+  caption        String?
+  status         VetoStatus
+  mediaType      MediaType
+  mediaUrl       String
+  extraMediaUrls String[]     @default([])
+  approveCount   Int
+  rejectCount    Int
+  xpAwarded      Int
+  doneAt         DateTime
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, doneAt])
+  @@index([status, doneAt])
 }

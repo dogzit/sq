@@ -25,6 +25,7 @@ interface ProfileData {
     age: number | null;
     isCamping: boolean;
     equippedFrameValue: string | null;
+    equippedTitle: string | null;
     interests: string[];
     isProfileComplete: boolean;
     _count: { submissions: number; achievements: number };

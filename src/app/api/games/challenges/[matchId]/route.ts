@@ -41,8 +41,8 @@ export async function PATCH(
     createNotification({
       userId: match.hostId,
       type: "game_declined",
-      title: "Challenge татгалзагдлаа",
-      body: `${user.displayName} challenge-г татгалзлаа`,
+      title: "Энэ удаад тоглохгүй нь",
+      body: `${user.displayName} урилгаас чинь татгалзлаа`,
       metadata: { matchId },
     }).catch(() => {});
     return NextResponse.json({ ok: true, status: "CANCELLED" });
@@ -67,8 +67,8 @@ export async function PATCH(
     createNotification({
       userId: match.hostId,
       type: "game_accepted",
-      title: "🎮 Challenge зөвшөөрөгдлөө!",
-      body: `${user.displayName} тоглоход бэлэн. Орцгооё!`,
+      title: "🎮 Тоглоом эхэллээ!",
+      body: `${user.displayName} зөвшөөрлөө. Чамайг хүлээж байна`,
       metadata: { matchId },
     }).catch(() => {});
     return NextResponse.json({ ok: true, match: updated });

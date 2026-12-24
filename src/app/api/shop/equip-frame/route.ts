@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
   }
   if (purchase.item.itemType !== "AVATAR_FRAME") {
-    return NextResponse.json({ error: "Frame төрлийн бараа биш байна" }, { status: 400 });
+    return NextResponse.json({ error: "Энэ бол хүрээ биш" }, { status: 400 });
   }
 
   await prisma.user.update({

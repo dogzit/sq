@@ -28,7 +28,7 @@ export async function PATCH(
   }
   if (submission.vetoStatus !== "PENDING") {
     return NextResponse.json(
-      { error: "Зөвхөн vote хүлээж буй submission-ийг засах боломжтой" },
+      { error: "Санал хураалт дууссан тул засах боломжгүй" },
       { status: 409 }
     );
   }
@@ -109,7 +109,7 @@ export async function PATCH(
     return NextResponse.json({ submission: updated, mediaChanged });
   } catch (e) {
     if (e instanceof SubmissionLocked) {
-      return NextResponse.json({ error: "Submission аль хэдийн шийдэгдсэн байна" }, { status: 409 });
+      return NextResponse.json({ error: "Санал хураалт дөнгөж сая дууслаа" }, { status: 409 });
     }
     throw e;
   }
@@ -134,7 +134,7 @@ export async function DELETE(
   }
   if (submission.vetoStatus !== "PENDING") {
     return NextResponse.json(
-      { error: "Зөвхөн vote хүлээж буй submission-ийг устгах боломжтой" },
+      { error: "Санал хураалт дууссан тул устгах боломжгүй" },
       { status: 409 }
     );
   }
@@ -149,7 +149,7 @@ export async function DELETE(
     });
   } catch (e) {
     if (e instanceof SubmissionLocked) {
-      return NextResponse.json({ error: "Submission аль хэдийн шийдэгдсэн байна" }, { status: 409 });
+      return NextResponse.json({ error: "Санал хураалт дөнгөж сая дууслаа" }, { status: 409 });
     }
     throw e;
   }

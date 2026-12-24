@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { checkAchievements } from "@/lib/achievements";
+import { keepAlive } from "@/lib/keep-alive";
 import { createNotification } from "@/lib/notifications";
 
 // PATCH — accept/decline a pending request
@@ -29,11 +31,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   });
 
   if (action === "ACCEPT") {
+    for (const id of [friendship.requesterId, friendship.addresseeId]) keepAlive(checkAchievements(id, { friendAdded: true }));
     createNotification({
       userId: friendship.requesterId,
       type: "friend_accepted",
-      title: "Найзын хүсэлт зөвшөөрөгдлөө!",
-      body: `${user.displayName} таны хүсэлтийг хүлээж авлаа`,
+      title: "Шинэ найзтай боллоо!",
+      body: `${user.displayName} чиний хүсэлтийг зөвшөөрлөө`,
       metadata: { friendshipId: id, userId: user.id, username: user.username },
     }).catch(() => {});
   }

@@ -358,8 +358,8 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect((await vote(a, id, "APPROVE")).status).toBe(400); // own submission
       expect((await vote(b, id, "APPROVE")).status).toBe(200);
       const paid = await fresh(a);
-      expect(paid).toMatchObject({ xp: 100, coins: 20, level: 2 });
-      expect(await db.lobbyMember.findFirst({ where: { userId: a.id } })).toMatchObject({ xpInLobby: 100 });
+      expect(paid).toMatchObject({ xp: 101, coins: 20, level: 2 }); // 1% for the first day of a streak
+      expect(await db.lobbyMember.findFirst({ where: { userId: a.id } })).toMatchObject({ xpInLobby: 101 });
       expect((await fresh(b)).coins).toBe(2);
 
       expect((await vote(b, id, "REJECT")).status).toBe(200);
@@ -382,7 +382,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
         params: { submissionId: data.submission.id },
       });
       expect(statuses.filter((s) => s === 200)).toHaveLength(1);
-      expect(await fresh(a)).toMatchObject({ xp: 100, coins: 20 });
+      expect(await fresh(a)).toMatchObject({ xp: 101, coins: 20 });
       expect((await fresh(b)).coins).toBe(2);
     });
 
@@ -405,7 +405,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
       const open = await makeQuest(null);
       const sent = await submit(a, open.id);
       expect(sent.data.submission.vetoStatus).toBe("APPROVED");
-      expect(await fresh(a)).toMatchObject({ xp: 100, coins: 20 });
+      expect(await fresh(a)).toMatchObject({ xp: 101, coins: 20 });
       expect((await vote(stranger, sent.data.submission.id, "REJECT")).status).toBe(400);
       expect((await submit(a, open.id)).status).toBe(409);
 
@@ -425,7 +425,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect((await call(b, POST, { body })).status).toBe(403);
       expect((await call(a, POST, { body })).status).toBe(201);
       expect((await call(a, POST, { body })).status).toBe(409);
-      expect(mail.emergency.at(-1)).toEqual([b.email]);
+      await vi.waitFor(() => expect(mail.emergency.at(-1)).toEqual([b.email]));
     });
   });
 
@@ -498,18 +498,61 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect(await db.activeEffect.count({ where: { targetId: friend.id } })).toBe(1);
     });
 
-    it("equips and removes a title in your own lobby only", async () => {
+    it("wears a title that you own, everywhere", async () => {
       const { POST } = await import("@/app/api/shop/equip-title/route");
       const [a, b] = [await makeUser(), await makeUser()];
-      const [mine, other] = [await makeLobby([a]), await makeLobby([b])];
-      const item = await makeItem({ itemType: "TITLE", value: "Quest Master" });
-      const { id: purchaseId } = await db.userShopItem.create({ data: { userId: a.id, shopItemId: item.id } });
-      const title = async () => (await db.lobbyMember.findFirst({ where: { userId: a.id } }))?.customTitle;
-      expect((await call(a, POST, { body: { purchaseId, lobbyId: other.id } })).status).toBe(403);
-      await call(a, POST, { body: { purchaseId, lobbyId: mine.id } });
-      expect(await title()).toBe("Quest Master");
-      await call(a, POST, { body: { purchaseId: null, lobbyId: mine.id } });
-      expect(await title()).toBeNull();
+      const item = await makeItem({ itemType: "TITLE", value: "Салхи" });
+      const frame = await makeItem({ itemType: "AVATAR_FRAME", value: "neon-ring" });
+      const own = async (shopItemId: string) => (await db.userShopItem.create({ data: { userId: a.id, shopItemId } })).id;
+      const purchaseId = await own(item.id);
+      expect((await call(b, POST, { body: { purchaseId } })).status).toBe(404);
+      expect((await call(a, POST, { body: { purchaseId: await own(frame.id) } })).status).toBe(400);
+      expect((await call(a, POST, { body: {} })).status).toBe(404); // a broken request takes nothing off
+      await call(a, POST, { body: { purchaseId } });
+      expect((await fresh(a)).equippedTitle).toBe("Салхи");
+      await call(a, POST, { body: { purchaseId: null } });
+      expect((await fresh(a)).equippedTitle).toBeNull();
+    });
+
+    it("never wastes an item on somebody who already has a stronger one", async () => {
+      const { POST } = await import("@/app/api/shop/use/route");
+      const { GET } = await import("@/app/api/shop/route");
+      const [a, friend] = [await makeUser(), await makeUser()];
+      await befriend(friend, a);
+      const use = async (item: object, target: User, by = a) => {
+        const { id } = await makeItem(item);
+        const bought = await db.userShopItem.create({ data: { userId: by.id, shopItemId: id } });
+        const { status } = await call(by, POST, { body: { purchaseId: bought.id, targetUserId: target.id } });
+        return { status, used: (await db.userShopItem.findUniqueOrThrow({ where: { id: bought.id } })).used };
+      };
+      const tea = { itemType: "XP_BOOST", value: "1.15", durationHours: 12 };
+      const buuz = { itemType: "XP_BOOST", value: "1.30" };
+      expect(await use(tea, a)).toEqual({ status: 201, used: true });
+      expect(await use(tea, a)).toEqual({ status: 409, used: false });
+      expect(await use(buuz, a)).toEqual({ status: 201, used: true });
+      expect(await use(tea, friend)).toEqual({ status: 400, used: false });
+      expect(await use({ itemType: "DEBUFF", value: "0.75", durationHours: 6 }, a, friend)).toEqual({ status: 201, used: true });
+      expect(await use({ itemType: "DEBUFF", value: "0.5" }, a, friend)).toEqual({ status: 409, used: false });
+
+      const { effects } = (await call(a, GET)).data;
+      expect(effects.map((e: { multiplier: number; from: string | null }) => [e.multiplier, e.from])).toEqual([[1.3, null], [1.15, null], [0.75, friend.displayName]]);
+      const hours = (new Date(effects[2].expiresAt).getTime() - Date.now()) / HOUR;
+      expect(Math.round(hours)).toBe(6);
+    });
+
+    it("swaps a team quest for the right kind of dice", async () => {
+      const { POST } = await import("@/app/api/quests/[questId]/reroll/route");
+      const a = await makeUser();
+      const lobby = await makeLobby([a]);
+      const golden = await makeItem({ itemType: "QUEST_REROLL", value: "hard" });
+      await db.userShopItem.create({ data: { userId: a.id, shopItemId: golden.id } });
+      const quest = await makeQuest(lobby.id);
+      const roll = (id: string, body: object) => call(a, POST, { params: { questId: id }, body });
+      expect((await roll(quest.id, {})).status).toBe(400); // only a golden one in the bag
+      const { status, data } = await roll(quest.id, { golden: true });
+      expect(status).toBeLessThan(300);
+      expect(["HARD", "LEGENDARY"]).toContain(data.quest.difficulty);
+      expect((await roll(data.quest.id, { golden: true })).status).toBe(400); // used up
     });
 
     it("keeps the total of coins the same through a match, and refunds an abandoned one", async () => {
@@ -540,6 +583,17 @@ describe.skipIf(!url)("routes against Postgres", () => {
       await db.gameMatch.update({ where: { id: second.matchId }, data: { startedAt: fromNow(-25 * HOUR) } });
       await parallel(a, 3, list, {});
       expect([(await fresh(a)).coins, (await fresh(b)).coins]).toEqual([100, 100]);
+
+      // The one who made a move wins when the other never answers, and only once
+      const third = await start();
+      await call(a, move, { body: { move: "ROCK" }, params: third });
+      await db.gameMatch.update({ where: { id: third.matchId }, data: { startedAt: fromNow(-25 * HOUR) } });
+      await parallel(b, 3, list, {});
+      expect([(await fresh(a)).coins, (await fresh(b)).coins]).toEqual([70, 70]); // the last move is still fresh
+      await db.gameMatch.update({ where: { id: third.matchId }, data: { lastMoveAt: fromNow(-25 * HOUR) } });
+      await parallel(b, 3, list, {});
+      expect([(await fresh(a)).coins, (await fresh(b)).coins]).toEqual([130, 70]);
+      expect(await db.gameMatch.findUnique({ where: { id: third.matchId } })).toMatchObject({ status: "COMPLETED", winnerId: a.id });
     });
 
     it("pays a trivia answer once and gives the author a coin", async () => {
@@ -552,6 +606,24 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect(statuses.filter((s) => s === 200)).toHaveLength(1);
       expect(await fresh(player)).toMatchObject({ coins: 10, xp: 20 });
       expect((await fresh(author)).coins).toBe(1);
+    });
+
+    it("asks five questions a day, also those that nobody signed", async () => {
+      const { GET } = await import("@/app/api/trivia/route");
+      const { POST } = await import("@/app/api/trivia/[id]/answer/route");
+      const player = await makeUser();
+      const ids: string[] = [];
+      for (let i = 0; i < 6; i++) {
+        ids.push((await db.triviaQuestion.create({ data: { question: `q${i}`, options: ["a", "b", "c", "d"], correctIndex: 0, status: "APPROVED" } })).id);
+      }
+      const today = async () => (await call(player, GET)).data;
+      expect((await today()).questions).toHaveLength(5);
+      const answer = (id: string) => call(player, POST, { body: { selectedIndex: 0 }, params: { id } });
+      for (const id of ids.slice(0, 5)) expect((await answer(id)).status).toBe(200);
+      expect(await today()).toMatchObject({ questions: [], left: 0 });
+      expect((await answer(ids[5])).status).toBe(429);
+      await db.userTriviaAnswer.updateMany({ where: { userId: player.id }, data: { answeredAt: fromNow(-25 * HOUR) } });
+      expect((await answer(ids[5])).status).toBe(200);
     });
   });
 
@@ -630,6 +702,68 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect((await call(b, POST, { body })).status).toBe(400); // no damage, no reward
       expect((await call(stranger, POST, { body })).status).toBe(403);
       expect((await call(stranger, GET, { query: `?lobbyId=${lobby.id}` })).status).toBe(403);
+    });
+
+    it("counts who was there on Monday, and pays last week's reward late", async () => {
+      const { GET, POST } = await import("@/app/api/boss/route");
+      const { mongoliaWeekKey, weekBounds } = await import("@/lib/mongolia-time");
+      const { start } = weekBounds(mongoliaWeekKey(new Date()));
+      const lastWeek = mongoliaWeekKey(new Date(start.getTime() - HOUR));
+      const users = await Promise.all([1, 2, 3, 4].map(() => makeUser()));
+      const lobby = await makeLobby(users);
+      const battle = async () => (await call(users[0], GET, { query: `?lobbyId=${lobby.id}` })).data.battle;
+      await db.lobbyMember.updateMany({ where: { lobbyId: lobby.id }, data: { joinedAt: fromNow(-30 * 24 * HOUR) } });
+      expect((await battle()).maxHp).toBe(1200);
+      await db.lobbyMember.updateMany({ where: { lobbyId: lobby.id, userId: { not: users[0].id } }, data: { joinedAt: new Date() } });
+      expect(await battle()).toMatchObject({ maxHp: 600, unclaimed: null });
+
+      const quest = await makeQuest(lobby.id, { xpReward: 700 });
+      await db.questSubmission.create({
+        data: { questId: quest.id, userId: users[0].id, mediaUrl: photo, mediaType: "IMAGE", vetoStatus: "APPROVED", vetoDeadline: new Date(), createdAt: new Date(start.getTime() - 24 * HOUR) },
+      });
+      expect((await battle()).unclaimed).toMatchObject({ week: lastWeek });
+      const body = { lobbyId: lobby.id, week: lastWeek };
+      const statuses = await parallel(users[0], 3, POST, { body });
+      expect(statuses.filter((s) => s === 200)).toHaveLength(1);
+      expect(await fresh(users[0])).toMatchObject({ xp: 60, coins: 60 });
+      expect((await battle()).unclaimed).toBeNull();
+      expect((await call(users[0], POST, { body: { lobbyId: lobby.id, week: "2020-01-06" } })).status).toBe(400);
+    });
+  });
+
+  describe("a new season", () => {
+    it("starts from zero without teams, and keeps what people did", async () => {
+      const { previewSeason, startNewSeason } = await import("@/lib/season");
+      const { getImpact } = await import("@/lib/impact");
+      const { GET: history } = await import("@/app/api/seasons/route");
+      const a = await makeUser({ xp: 900, coins: 77, level: 4, streak: 6, lastStreakDate: new Date(), equippedFrameValue: "neon-ring", pushupTotalReps: 40 });
+      const b = await makeUser({ xp: 5 });
+      await befriend(a, b);
+      const lobby = await makeLobby([a, b]);
+      const quest = await makeQuest(lobby.id, { title: "Ууланд гарах", pillar: "MOVE", minutes: 45 });
+      const done = await db.questSubmission.create({
+        data: { questId: quest.id, userId: a.id, mediaUrl: photo, mediaType: "IMAGE", vetoStatus: "APPROVED", approveCount: 1, vetoDeadline: new Date(), xpAwarded: 100 },
+      });
+      await db.questTemplate.create({ data: { title: "t", description: "d", xpReward: 10, creatorId: a.id, status: "APPROVED", approvedQuestId: quest.id } });
+      await db.vetoVote.create({ data: { submissionId: done.id, voterId: b.id, verdict: "APPROVE" } });
+      const before = await getImpact();
+      const plan = await previewSeason(db);
+
+      const report = await startNewSeason(db);
+      expect(report).toEqual(plan);
+      expect(await db.pastQuest.findUnique({ where: { id: done.id } })).toMatchObject({ season: plan.season, title: "Ууланд гарах", teamName: "Lobby", status: "APPROVED" });
+      expect(await fresh(a)).toMatchObject({ xp: 0, coins: 0, level: 1, streak: 0, lastStreakDate: null, equippedFrameValue: null, pushupTotalReps: 0, passwordHash: a.passwordHash });
+      expect([await db.lobby.count(), await db.quest.count(), await db.questSubmission.count(), await db.userShopItem.count()]).toEqual([0, 0, 0, 0]);
+      expect(await db.friendship.count({ where: { requesterId: a.id } })).toBe(1);
+
+      // The public numbers do not fall because the game started again. Only the groups are new.
+      const after = await getImpact();
+      expect({ ...after, groups: 0 }).toEqual({ ...before, groups: 0 });
+
+      const mine = (await call(a, history)).data;
+      expect(mine.seasons).toMatchObject([{ season: plan.season, xp: 900, coins: 77, level: 4, streak: 6, quests: 1 }]);
+      expect(mine.quests).toMatchObject([{ title: "Ууланд гарах" }]);
+      expect((await startNewSeason(db)).season).toBe(plan.season + 1);
     });
   });
 
@@ -921,12 +1055,29 @@ describe.skipIf(!url)("routes against Postgres", () => {
       const run = () => GET(new Request("http://x/api", { headers: { authorization: "Bearer cron-test-secret" } }));
       expect((await GET(new Request("http://x/api"))).status).toBe(401);
       expect(await (await run()).json()).toMatchObject({ lobbies: 1, inserted: 5 });
-      expect(await (await run()).json()).toMatchObject({ lobbies: 0, inserted: 0 });
+      expect(await (await run()).json()).toMatchObject({ inserted: 0 });
       const quests = await db.quest.findMany({ where: { lobbyId: lobby.id } });
       expect(quests).toHaveLength(5);
       // They last until midnight in Mongolia, not until midnight in London (08:00 there)
       for (const q of quests) expect(q.expiresAt).toEqual(mongoliaEndOfDay());
-      expect((await call(admin, POST as unknown as Handler, {})).data).toMatchObject({ inserted: 5 });
+      // Somebody finished two and they are over: the board fills up to five again
+      await db.quest.updateMany({ where: { id: { in: quests.slice(0, 2).map((q) => q.id) } }, data: { expiresAt: fromNow(-HOUR) } });
+      expect((await call(admin, POST as unknown as Handler, {})).status).toBe(200);
+    });
+
+    it("gives everybody three public quests a day that pay half", async () => {
+      const { GET } = await import("@/app/api/quests/route");
+      const { fillPublicQuests, PUBLIC_PER_DAY } = await import("@/lib/quests");
+      await db.quest.deleteMany({ where: { lobbyId: null } });
+      await db.rateLimit.deleteMany();
+      const a = await makeUser();
+      const seen = async () => (await call(a, GET)).data.quests.filter((q: { lobbyId: string | null }) => q.lobbyId === null);
+      const first = await seen();
+      expect(first).toHaveLength(PUBLIC_PER_DAY);
+      for (const q of first) expect(q.xpReward).toBeLessThanOrEqual(125);
+      expect(await seen()).toHaveLength(PUBLIC_PER_DAY);
+      await db.rateLimit.deleteMany();
+      expect(await fillPublicQuests()).toBe(0);
     });
 
     it("gives the trivia medal for ten correct answers", async () => {

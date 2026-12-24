@@ -5,6 +5,7 @@ import { isUniqueViolation } from "@/lib/db-errors";
 import { checkAchievements } from "@/lib/achievements";
 import { addReward } from "@/lib/economy";
 import { keepAlive } from "@/lib/keep-alive";
+import { answersLeft } from "@/lib/trivia";
 
 /** The author earns this for every correct answer to their question. */
 const CREATOR_COINS = 1;
@@ -28,6 +29,9 @@ export async function POST(
   });
   if (existing) {
     return NextResponse.json({ error: "Та энэ асуултанд хариулсан байна" }, { status: 409 });
+  }
+  if ((await answersLeft(user.id)) === 0) {
+    return NextResponse.json({ error: "Өнөөдрийн асуултууд дууссан. Маргааш шинэ нь ирнэ" }, { status: 429 });
   }
 
   const question = await prisma.triviaQuestion.findUnique({
@@ -65,7 +69,7 @@ export async function POST(
       if (isCorrect) {
         const rewards = [
           { userId: user.id, amount: { xp: xpEarned, coins: coinsEarned } },
-          { userId: question.creatorId, amount: { xp: 0, coins: CREATOR_COINS } },
+          ...(question.creatorId ? [{ userId: question.creatorId, amount: { xp: 0, coins: CREATOR_COINS } }] : []),
         ];
         // Always lock users in the same order, so two people answering each other cannot deadlock
         rewards.sort((a, b) => (a.userId < b.userId ? -1 : 1));

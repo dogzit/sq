@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/admin";
+import { checkAchievements } from "@/lib/achievements";
 import { addReward } from "@/lib/economy";
+import { keepAlive } from "@/lib/keep-alive";
 
 const APPROVED_QUEST_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 хоног
 
@@ -95,12 +97,12 @@ export async function PATCH(
 
       // Мэдэгдлийн текст бэлдэх
       const notifBody = isApprove
-        ? `"${existing.title.slice(0, 60)}…" quest нийтэд харагдах боллоо.${
+        ? `"${existing.title}" одоо бүгдэд харагдана.${
             creatorReward
-              ? ` +${creatorReward.xp} XP, +${creatorReward.coins} 🪙`
+              ? ` +${creatorReward.xp} XP, +${creatorReward.coins} coin`
               : ""
           }`
-        : `"${existing.title.slice(0, 60)}…" quest татгалзагдсан${rejectReason ? `: ${rejectReason}` : "."}`;
+        : `"${existing.title}" quest-ийг авсангүй${rejectReason ? `: ${rejectReason}` : "."}`;
 
       // Template-ийн төлөвийг шинэчлэх (Quest-тэй холбох)
       await tx.questTemplate.update({
@@ -125,7 +127,7 @@ export async function PATCH(
           type: isApprove
             ? "QUEST_TEMPLATE_APPROVED"
             : "QUEST_TEMPLATE_REJECTED",
-          title: isApprove ? "✅ Quest батлагдлаа" : "❌ Quest татгалзагдлаа",
+          title: isApprove ? "✅ Quest чинь батлагдлаа" : "Quest-ээ засаад дахин илгээгээрэй",
           body: notifBody,
           metadata: createdQuestId ? { questId: createdQuestId } : undefined,
         },
@@ -137,6 +139,7 @@ export async function PATCH(
     if (!result) {
       return NextResponse.json({ error: "Аль хэдийн шийдэгдсэн байна" }, { status: 409 });
     }
+    if (isApprove) keepAlive(checkAchievements(existing.creatorId, { authored: true }));
     return NextResponse.json({ success: true, action, ...result });
   } catch (error) {
     console.error("Quest approval error:", error);

@@ -5,8 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import {
-  Brain, Camera, Dumbbell, Gamepad2, Home, Images, LifeBuoy, Map as MapIcon, Newspaper, Plus,
-  Search, Shield, ShoppingBag, Tent, Trophy, User, Users, Zap, type LucideIcon,
+  Brain, Camera, Dumbbell, Gamepad2, Home, Images, LifeBuoy, Map as MapIcon, Medal, Plus,
+  Search, Shield, ShoppingBag, Tent, Trophy, User, Users, UsersRound, Zap, type LucideIcon,
 } from "lucide-react";
 import PillarIcon from "@/components/PillarIcon";
 import { splitLeadingEmoji } from "@/components/QuestCard";
@@ -22,15 +22,16 @@ const TABS: { href: string; label: string; icon: LucideIcon }[] = [
 ];
 
 const PLACES: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/feed", label: "Мэдээ", icon: Newspaper },
+  { href: "/feed", label: "Найзууд", icon: UsersRound },
   { href: "/leaderboard", label: "Чансаа", icon: Trophy },
+  { href: "/achievements", label: "Медаль", icon: Medal },
   { href: "/shop", label: "Дэлгүүр", icon: ShoppingBag },
   { href: "/map", label: "Газрын зураг", icon: MapIcon },
-  { href: "/games", label: "Тулаан", icon: Gamepad2 },
-  { href: "/trivia", label: "Trivia", icon: Brain },
+  { href: "/games", label: "Тоглоом", icon: Gamepad2 },
+  { href: "/trivia", label: "Асуулт", icon: Brain },
   { href: "/albums", label: "Дурсамж", icon: Images },
   { href: "/pushups", label: "Суниалт", icon: Dumbbell },
-  { href: "/safe-mode", label: "Аялал", icon: Tent },
+  { href: "/safe-mode", label: "Амралт", icon: Tent },
   { href: "/users", label: "Хүн хайх", icon: Search },
   { href: "/help", label: "Тусламж", icon: LifeBuoy },
 ];

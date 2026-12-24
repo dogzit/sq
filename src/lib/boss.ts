@@ -14,6 +14,9 @@ export function bossMaxHp(members: number): number {
   return Math.max(MIN_HP, members * HP_PER_MEMBER);
 }
 
+/** Only people who were there when the week began make the boss stronger. A new friend never heals it. */
+const strength = (members: { joinedAt: Date }[], start: Date) => bossMaxHp(members.filter((m) => m.joinedAt < start).length);
+
 /**
  * The lobby's boss this week. Damage is the base XP of lobby quests that friends approved,
  * so it always matches the submissions and buffs cannot change it.
@@ -33,6 +36,7 @@ export async function getBoss(lobbyId: string, userId: string, now = new Date())
           select: {
             userId: true,
             characterClass: true,
+            joinedAt: true,
             user: { select: { id: true, username: true, displayName: true, avatarUrl: true, equippedFrameValue: true } },
           },
           orderBy: { joinedAt: "asc" },
@@ -56,7 +60,7 @@ export async function getBoss(lobbyId: string, userId: string, now = new Date())
     damage += h.quest.xpReward;
     byUser.set(h.userId, (byUser.get(h.userId) ?? 0) + h.quest.xpReward);
   }
-  const maxHp = bossMaxHp(lobby.members.length);
+  const maxHp = strength(lobby.members, start);
   const defeated = damage >= maxHp;
   return {
     lobby: { id: lobby.id, name: lobby.name },
@@ -79,27 +83,38 @@ export async function getBoss(lobbyId: string, userId: string, now = new Date())
 
 export type BossState = NonNullable<Awaited<ReturnType<typeof getBoss>>>;
 
-/** Tell the lobby when the last hit of `damage` took the boss from alive to beaten. */
-export async function announceBossDefeat(lobbyId: string, damage: number): Promise<void> {
+/** A reward of last week that this player has earned and not taken yet. */
+export async function unclaimedBoss(lobbyId: string, userId: string, now = new Date()) {
+  const { start } = weekBounds(mongoliaWeekKey(now));
+  const last = await getBoss(lobbyId, userId, new Date(start.getTime() - 1));
+  return last?.canClaim ? { week: last.week, name: last.boss.name, reward: last.reward } : null;
+}
+
+/** Tell the lobby once a week that the boss is beaten. Runs after every approved lobby quest. */
+export async function announceBossDefeat(lobbyId: string): Promise<void> {
   const week = mongoliaWeekKey();
   const { start, end } = weekBounds(week);
-  const [lobby, members, hits] = await Promise.all([
-    prisma.lobby.findUnique({ where: { id: lobbyId }, select: { passUntil: true, bossLook: true } }),
-    prisma.lobbyMember.count({ where: { lobbyId } }),
+  const [lobby, hits] = await Promise.all([
+    prisma.lobby.findUnique({ where: { id: lobbyId }, select: { passUntil: true, bossLook: true, members: { select: { joinedAt: true } } } }),
     prisma.questSubmission.findMany({
       where: { vetoStatus: "APPROVED", createdAt: { gte: start, lt: end }, quest: { lobbyId } },
       select: { quest: { select: { xpReward: true } } },
     }),
   ]);
   const total = hits.reduce((sum, h) => sum + h.quest.xpReward, 0);
-  const maxHp = bossMaxHp(members);
-  if (total < maxHp || total - damage >= maxHp) return;
-  const boss = dressBoss(bossOfWeek(week), lobby && isActive(lobby.passUntil) ? lobby.bossLook : null);
+  if (!lobby || total < strength(lobby.members, start)) return;
+  // Several photos can be approved in the same moment. Only one of them gets to write the week.
+  const { count } = await prisma.lobby.updateMany({
+    where: { id: lobbyId, OR: [{ bossBeatenWeek: null }, { bossBeatenWeek: { not: week } }] },
+    data: { bossBeatenWeek: week },
+  });
+  if (count === 0) return;
+  const boss = dressBoss(bossOfWeek(week), isActive(lobby.passUntil) ? lobby.bossLook : null);
   await notifyLobbyMembers({
     lobbyId,
     type: "boss_defeated",
     title: `${boss.name} уналаа!`,
-    body: "Баг чинь энэ долоо хоногийн boss-ыг яллаа. Шагналаа аваарай",
+    body: "Баг чинь энэ долоо хоногийн боссыг яллаа. Шагналаа аваарай",
     metadata: { lobbyId, week },
   });
 }

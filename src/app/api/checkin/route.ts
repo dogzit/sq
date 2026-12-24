@@ -11,6 +11,7 @@ import { checkAchievements } from "@/lib/achievements";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { keepAlive } from "@/lib/keep-alive";
 import { mongoliaDateKey } from "@/lib/mongolia-time";
+import { liveStreak } from "@/lib/streak";
 
 export async function POST() {
   const user = await getCurrentUser();
@@ -32,7 +33,7 @@ export async function POST() {
   });
   if (existing) {
     return NextResponse.json({
-      error: "Өнөөдөр аль хэдийн check-in хийсэн байна",
+      error: "Өнөөдрийн бэлгээ аль хэдийн авсан",
       reward: existing.reward,
       alreadyClaimed: true,
     }, { status: 409 });
@@ -68,7 +69,7 @@ export async function POST() {
   } catch (e) {
     if (isUniqueViolation(e)) {
       return NextResponse.json({
-        error: "Өнөөдөр аль хэдийн check-in хийсэн байна",
+        error: "Өнөөдрийн бэлгээ аль хэдийн авсан",
         alreadyClaimed: true,
       }, { status: 409 });
     }
@@ -106,6 +107,7 @@ export async function GET() {
   const previewStreak = todayCheckIn
     ? currentStreak
     : updateStreak(currentStreak, fullUser?.lastStreakDate || null).newStreak;
+  const shownStreak = fullUser ? liveStreak(fullUser) : 0;
   const pendingReward = todayCheckIn ? 0 : dailyCheckInReward(previewStreak);
   const pendingXpReward = todayCheckIn ? 0 : dailyCheckInXpReward(previewStreak);
 
@@ -115,7 +117,7 @@ export async function GET() {
     todayXpReward: todayCheckIn?.xpReward || 0,
     pendingReward,
     pendingXpReward,
-    streak: currentStreak,
-    nextMilestone: [7, 14, 21, 28].find((m) => m > currentStreak) || null,
+    streak: shownStreak,
+    nextMilestone: [7, 14, 21, 28].find((m) => m > shownStreak) || null,
   });
 }

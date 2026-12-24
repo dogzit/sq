@@ -1,5 +1,7 @@
 export const PUSHUP_COOLDOWN_DAYS = 5;
 export const COINS_PER_REP = 2;
+/** Reps that are paid in one session. The phone does the counting, so the reward stays small. */
+export const MAX_PAID_REPS = 50;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export interface PushupStatus {

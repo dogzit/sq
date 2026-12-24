@@ -8,8 +8,8 @@ export async function POST(req: Request) {
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
   const { achievementId } = await req.json().catch(() => ({}));
-  if (!achievementId) {
-    return NextResponse.json({ error: "achievementId шаардлагатай" }, { status: 400 });
+  if (typeof achievementId !== "string" || !achievementId) {
+    return NextResponse.json({ error: "Буруу хүсэлт" }, { status: 400 });
   }
 
   const ua = await prisma.userAchievement.findUnique({
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   });
 
   if (!ua) {
-    return NextResponse.json({ error: "Achievement түгжээтэй байна" }, { status: 404 });
+    return NextResponse.json({ error: "Энэ медаль хараахан нээгдээгүй байна" }, { status: 404 });
   }
   if (ua.claimed) {
     return NextResponse.json({ error: "Аль хэдийн авсан" }, { status: 400 });

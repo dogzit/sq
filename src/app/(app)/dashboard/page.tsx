@@ -39,7 +39,7 @@ function PlayerBar({ user }: { user: any }) {
         <div className="flex items-baseline justify-between gap-2">
           <span className="truncate text-[15px] font-bold">{user.displayName}</span>
           <span className="flex-shrink-0 text-xs font-medium text-muted-foreground tnum">
-            {level + 1}-р түвшин хүртэл {xpToNextLevel(user.xp)} XP
+            {xpToNextLevel(user.xp)} XP дутуу
           </span>
         </div>
         <div className="mt-1.5 flex items-center gap-2">

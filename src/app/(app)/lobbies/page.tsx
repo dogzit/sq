@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight, KeyRound, Plus, Zap } from "lucide-react";
+import Boss from "@/components/boss/Boss";
+import CityScene from "@/components/boss/CityScene";
 import TopBar from "@/components/TopBar";
 import { SkeletonList } from "@/components/Skeleton";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
@@ -111,7 +113,7 @@ export default function LobbiesPage() {
                     <ChevronRight size={20} className="flex-shrink-0 text-muted-foreground" aria-hidden="true" />
                   </div>
                   <div className="mt-3 flex items-center justify-between gap-3">
-                    <div className="flex -space-x-2.5">
+                    <div className="flex gap-2.5">
                       {lobby.members.slice(0, 6).map((m: any, i: number) => (
                         <span key={i} className="rounded-full ring-[3px] ring-card">
                           <UserAvatar user={m.user} size={36} linkToProfile={false} />
@@ -133,7 +135,10 @@ export default function LobbiesPage() {
           </AnimatedItem>
         ) : (
           <AnimatedItem>
-            <h2 className="font-display text-2xl font-extrabold leading-tight [text-wrap:balance]">Boss-ыг ганцаараа ялахгүй</h2>
+            <CityScene moon={false} className="flex h-60 items-end justify-center rounded-3xl pb-4">
+              <Boss id="SCROLL" className="h-48 w-auto" />
+            </CityScene>
+            <h2 className="mt-5 font-display text-2xl font-extrabold leading-tight [text-wrap:balance]">Boss-ыг ганцаараа ялахгүй</h2>
             <p className="mt-2 text-[15px] leading-snug text-muted-foreground">
               3-10 найзаараа баг бол. Өдөр бүр шинэ quest ирнэ, хийсэн бүрээ бие биедээ баталж boss-ыг цохино.
             </p>

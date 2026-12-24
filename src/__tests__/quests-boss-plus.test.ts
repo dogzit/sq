@@ -160,17 +160,20 @@ describe("Plus and payments", () => {
 });
 
 describe("impact export", () => {
-  const sub = (userId: string, createdAt: string, over: object = {}) => ({
+  const sub = (userId: string, at: string, over: object = {}) => ({
     userId,
-    createdAt: new Date(createdAt),
+    at: new Date(at),
     approveCount: 1,
-    quest: { pillar: "KIND", minutes: 30, lobbyId: "l" as string | null, ...over },
+    pillar: "KIND" as const,
+    minutes: 30,
+    inTeam: true,
+    ...over,
   });
   const pulse = (week: string, n: number) => ({ week, _avg: { connected: 3.26, outsideDays: 4 }, _count: { _all: n } });
 
   it("counts per week, and hides survey averages of small groups", () => {
     const rows = weeklyRows(
-      [sub("a", "2026-12-21T01:00:00Z"), sub("a", "2026-12-22T01:00:00Z", { lobbyId: null }), sub("b", "2026-12-15T01:00:00Z")],
+      [sub("a", "2026-12-21T01:00:00Z"), sub("a", "2026-12-22T01:00:00Z", { inTeam: false }), sub("b", "2026-12-15T01:00:00Z")],
       [pulse("2026-12-21", MIN_GROUP), pulse("2026-12-14", MIN_GROUP - 1)],
     );
     expect(rows).toMatchObject([

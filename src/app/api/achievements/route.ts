@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { checkAchievements } from "@/lib/achievements";
-import { medalText } from "@/lib/item-text";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -27,7 +26,7 @@ export async function GET() {
   ]);
 
   return NextResponse.json({
-    achievements: achievements.map((a) => ({ ...a, name: medalText(a.name), description: medalText(a.description) })),
+    achievements,
     unlocked,
   });
 }

@@ -46,7 +46,7 @@ export async function POST() {
         userId: user.id,
         type: yearKey,
         title: "🎂 Төрсөн өдрийн бэлэг",
-        body: `Төрсөн өдрийн баяр хүргэе! +${BIRTHDAY_COINS} Coin бэлэглэлээ.`,
+        body: `Төрсөн өдрийн баяр хүргэе! +${BIRTHDAY_COINS} coin бэлэглэлээ.`,
       },
     });
     return true;

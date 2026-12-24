@@ -34,6 +34,8 @@ export interface QuestBrief {
   /** Personal quest only: how the person feels, and how long they have. */
   mood?: Mood;
   maxMinutes?: number;
+  /** Golden dice: only HARD and LEGENDARY quests, which pay the most. */
+  hard?: boolean;
   ctx?: DayContext;
 }
 
@@ -92,7 +94,9 @@ function buildRequest(count: number, brief: QuestBrief, ctx: DayContext): string
       : null,
     "",
     `Яг ${count} quest зохио. Бүгд өөр чиглэлтэй байна${count > PILLARS.length ? " (чиглэл давтагдаж болно)" : ""}.`,
-    count >= 5 && !personal
+    brief.hard
+      ? "Хүндрэл: зөвхөн HARD эсвэл LEGENDARY. Хийхэд хүч, цаг орох ч ярих түүхтэй үлдэнэ."
+      : count >= 5 && !personal
       ? "Хүндрэл: 2 EASY, 1-2 MEDIUM, 1 HARD, 1 LEGENDARY. LEGENDARY нь баг хамтдаа хийх том үйл явдал байна."
       : personal
         ? "Ганцаараа эхлүүлж болох, бэлтгэл шаардахгүй байна. EASY эсвэл MEDIUM."
@@ -242,6 +246,7 @@ export async function generateQuests(count: number, brief: QuestBrief, { ai = tr
     try {
       good = keepGood(await ask(prompt), ctx, recent)
         .filter((q) => !brief.maxMinutes || q.minutes <= brief.maxMinutes)
+        .filter((q) => !brief.hard || q.difficulty === "HARD" || q.difficulty === "LEGENDARY")
         .slice(0, count);
       if (good.length > 0) break;
     } catch (err) {
@@ -261,6 +266,7 @@ export async function generateQuests(count: number, brief: QuestBrief, { ai = tr
         pillars: brief.mood ? [...MOODS[brief.mood].pillars] : open.length >= missing ? open : undefined,
         solo: brief.members <= 1,
         maxMinutes: brief.maxMinutes,
+        hard: brief.hard,
       }),
     );
   }

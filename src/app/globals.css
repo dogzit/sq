@@ -533,36 +533,34 @@ input[type="range"] { accent-color: var(--volt); }
 .cloud { animation: cloud-drift 18s ease-in-out infinite alternate; }
 .scene-paused .flake, .scene-paused .star, .scene-paused .cloud { animation-play-state: paused; }
 
-/* ── Animated avatar frames (ML-style) ── */
-@keyframes frame-spin {
-  to { transform: rotate(360deg); }
-}
-@keyframes frame-hue {
-  to { filter: hue-rotate(360deg); }
-}
-@keyframes frame-pulse-glow {
-  0%, 100% { box-shadow: 0 0 8px var(--frame-color), 0 0 16px var(--frame-color); transform: scale(1); }
-  50%      { box-shadow: 0 0 18px var(--frame-color), 0 0 36px var(--frame-color); transform: scale(1.03); }
-}
-@keyframes frame-sparkle {
-  0%, 100% { opacity: 0.4; transform: scale(0.9) rotate(0deg); }
-  50%      { opacity: 1;   transform: scale(1.1) rotate(180deg); }
-}
-@keyframes frame-flicker {
-  0%, 100% { opacity: 1; box-shadow: 0 0 18px rgba(120, 220, 255, 0.9), 0 0 36px rgba(120, 220, 255, 0.6); }
-  47%      { opacity: 1; }
-  48%      { opacity: 0.4; box-shadow: 0 0 6px rgba(120, 220, 255, 0.4); }
-  49%      { opacity: 1; box-shadow: 0 0 24px rgba(180, 240, 255, 1), 0 0 48px rgba(120, 220, 255, 0.8); }
-  53%      { opacity: 1; }
-  54%      { opacity: 0.5; }
-  55%      { opacity: 1; }
-}
+/* ── Animated avatar frames ──
+   Drawn as SVG around 0 0, so a rotation turns around the avatar. Only transform and opacity move. */
+@keyframes frame-orbit { to { transform: rotate(360deg); } }
+@keyframes frame-sway { 0%, 100% { transform: rotate(-3deg) scale(1); } 50% { transform: rotate(3deg) scale(1.03); } }
+@keyframes frame-flap { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(7deg); } }
+@keyframes frame-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
+@keyframes frame-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.55); } }
+@keyframes frame-shimmer { 0%, 100% { opacity: 1; } 50% { opacity: 0.68; } }
+@keyframes frame-eq { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.35); } }
+@keyframes frame-squish { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.06, 0.9); } }
+@keyframes frame-hop { 0%, 70%, 100% { transform: translateY(0); } 80% { transform: translateY(-4px); } }
+@keyframes frame-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+@keyframes frame-flash { 0%, 86%, 100% { opacity: 1; } 90% { opacity: 0.35; } }
 
-.frame-anim-spin   { animation: frame-spin 4s linear infinite; }
-.frame-anim-hue    { animation: frame-hue 6s linear infinite; }
-.frame-anim-pulse  { animation: frame-pulse-glow 1.8s ease-in-out infinite; }
-.frame-anim-sparkle{ animation: frame-sparkle 2.4s ease-in-out infinite; }
-.frame-anim-flicker{ animation: frame-flicker 3s linear infinite; }
+.frame-orbit   { animation: frame-orbit 16s linear infinite; }
+.frame-orbit-slow { animation-duration: 34s; }
+.frame-orbit-back { animation-duration: 40s; animation-direction: reverse; }
+.frame-eq      { animation: frame-eq 0.9s ease-in-out infinite; }
+.frame-squish  { animation: frame-squish 1.8s ease-in-out infinite; }
+.frame-hop     { animation: frame-hop 2.6s ease-in-out infinite; }
+.frame-twinkle-dot { animation: frame-dot 2.2s ease-in-out infinite; }
+.frame-sway    { animation: frame-sway 2.6s ease-in-out infinite; }
+.frame-flap    { animation: frame-flap 1.9s ease-in-out infinite; }
+.frame-bob     { animation: frame-bob 3.2s ease-in-out infinite; }
+.frame-twinkle { animation: frame-twinkle 2.8s ease-in-out infinite; }
+.frame-shimmer { animation: frame-shimmer 3.4s ease-in-out infinite; }
+.frame-flash   { animation: frame-flash 3.2s linear infinite; }
+.frame-still * { animation: none !important; }
 
 /* ═══════════════════════════════════════════
    SNAPCHAT-STYLE MAP MARKERS
@@ -856,11 +854,17 @@ input[type="range"] { accent-color: var(--volt); }
   .animate-sparkle-pop,
   .animate-glow-pulse,
   .foil::after,
-  .frame-anim-spin,
-  .frame-anim-hue,
-  .frame-anim-pulse,
-  .frame-anim-sparkle,
-  .frame-anim-flicker,
+  [class*="frame-orbit"],
+  .frame-eq,
+  .frame-squish,
+  .frame-hop,
+  .frame-twinkle-dot,
+  .frame-sway,
+  .frame-flap,
+  .frame-bob,
+  .frame-twinkle,
+  .frame-shimmer,
+  .frame-flash,
   .map-marker__pulse,
   .map-marker__status.is-live,
   .star,

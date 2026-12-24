@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Crown, Flame, UserPlus } from "lucide-react";
+import TitleTag from "@/components/TitleTag";
 import TopBar from "@/components/TopBar";
 import CountUp from "@/components/CountUp";
 import { SkeletonList } from "@/components/Skeleton";
@@ -21,7 +22,7 @@ type Entry = {
   xpInLobby?: number;
   level: number;
   streak: number;
-  customTitle?: string | null;
+  equippedTitle?: string | null;
 };
 
 const xpOf = (e: Entry) => e.xpInLobby ?? e.xp;
@@ -51,7 +52,7 @@ function Podium({ top, meId }: { top: Entry[]; meId?: string }) {
                   <UserAvatar user={e} size={e.rank === 1 ? 76 : 60} linkToProfile={false} />
                 </div>
                 <div className="mt-2 truncate text-[15px] font-bold leading-tight">{e.id === meId ? "Чи" : e.displayName}</div>
-                {e.customTitle && <div className="truncate text-xs font-semibold text-muted-foreground">{e.customTitle}</div>}
+                {e.equippedTitle && <TitleTag title={e.equippedTitle} className="mt-1" />}
               </motion.div>
               <motion.div
                 initial={{ scaleY: 0 }}
@@ -81,7 +82,9 @@ export default function LeaderboardPage() {
   const list = leaderboard as Entry[];
 
   const mine = list.findIndex((e) => e.id === user?.id);
-  const above = mine > 0 ? list[mine - 1] : null;
+  // The nearest person with more XP than me
+  const above = mine > 0 ? (list.slice(0, mine).reverse().find((e) => xpOf(e) > xpOf(list[mine])) ?? null) : null;
+  const podium = list.slice(0, 3).filter((e) => xpOf(e) > 0);
 
   return (
     <>
@@ -117,8 +120,19 @@ export default function LeaderboardPage() {
           <p className="py-16 text-center text-muted-foreground">Уншиж чадсангүй. Дахин оролдоно уу.</p>
         ) : (
           <div key={lobbyId}>
-            <Podium top={list.slice(0, 3)} meId={user?.id} />
-            <div className="border-t-4 border-secondary" />
+            {podium.length > 0 ? (
+              <>
+                <Podium top={podium} meId={user?.id} />
+                <div className="border-t-4 border-secondary" />
+              </>
+            ) : (
+              <div className="mt-4 rounded-3xl bg-neon-gold px-5 py-6 text-center text-[#241800]">
+                <Crown size={44} className="animate-wiggle mx-auto" fill="currentColor" aria-hidden="true" />
+                <p className="mt-2 font-display text-2xl font-extrabold leading-tight">Титэм эзэнгүй байна</p>
+                <p className="mt-1.5 text-[15px] leading-snug">Бүгд 0 XP-ээс эхэлж байна. Эхний quest-ийг хийсэн хүн тэргүүлнэ.</p>
+                <Link href="/quests" className="press mt-4 inline-flex min-h-12 items-center rounded-xl bg-[#241800] px-6 font-bold text-white">Quest сонгох</Link>
+              </div>
+            )}
 
             {above && (
               <p className="mt-4 rounded-xl bg-volt/12 px-4 py-3 text-[15px]">
@@ -127,20 +141,20 @@ export default function LeaderboardPage() {
               </p>
             )}
 
-            <ol start={4} className="mt-2">
-              {list.slice(3).map((e) => (
+            <ol start={podium.length + 1} className="mt-2">
+              {list.slice(podium.length).map((e) => (
                 <li key={e.id} className="border-b border-border last:border-0">
                   <Link
                     href={`/users/${e.username}`}
                     aria-current={e.id === user?.id ? "true" : undefined}
                     className={`flex items-center gap-3 py-3 ${e.id === user?.id ? "-mx-3 rounded-xl bg-secondary px-3" : ""}`}
                   >
-                    <span className="w-7 flex-shrink-0 text-center font-display text-[15px] font-bold text-muted-foreground tnum">{e.rank}</span>
+                    <span className="w-7 flex-shrink-0 text-center font-display text-[15px] font-bold text-muted-foreground tnum">{xpOf(e) > 0 ? e.rank : ""}</span>
                     <UserAvatar user={e} size={42} linkToProfile={false} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold leading-tight">{e.displayName}</span>
                       <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
-                        <span className="truncate">{e.customTitle ?? `${e.level}-р түвшин`}</span>
+                        {e.equippedTitle ? <TitleTag title={e.equippedTitle} /> : <span className="truncate">{e.level}-р түвшин</span>}
                         {e.streak > 0 && (
                           <span className="inline-flex items-center gap-0.5 text-neon-orange">
                             <Flame size={13} fill="currentColor" aria-hidden="true" /> <span className="tnum">{e.streak}</span>

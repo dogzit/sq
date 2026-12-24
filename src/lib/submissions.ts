@@ -88,10 +88,10 @@ export async function revertReward(tx: Tx, sub: Locked): Promise<void> {
   if (sub.xpAwarded === 0 && sub.coinsAwarded === 0) return;
   await addReward(tx, sub.userId, { xp: -sub.xpAwarded, coins: -sub.coinsAwarded });
   if (sub.quest.lobbyId) {
-    await tx.lobbyMember.updateMany({
-      where: { userId: sub.userId, lobbyId: sub.quest.lobbyId },
-      data: { xpInLobby: { decrement: sub.xpAwarded } },
-    });
+    // Somebody who left and came back starts from zero again, so this must not go below it
+    await tx.$executeRaw`
+      UPDATE "LobbyMember" SET "xpInLobby" = GREATEST(0, "xpInLobby" - ${sub.xpAwarded}::int)
+      WHERE "userId" = ${sub.userId} AND "lobbyId" = ${sub.quest.lobbyId}`;
   }
 }
 
@@ -119,7 +119,7 @@ export function announceVerdict(outcome: Outcome): void {
       type: "submission_approved",
       title: "Quest батлагдлаа!",
       body: lobbyId
-        ? `Boss-д ${outcome.questXp} цохилт өглөө. +${xpAwarded} XP, +${coinsAwarded} coin`
+        ? `Босс ${outcome.questXp} цохилт авлаа. +${xpAwarded} XP, +${coinsAwarded} coin`
         : outcome.personal
           ? "Энэ чинийх байлаа. Маргааш ч бас нэгийг хий"
           : `+${xpAwarded} XP, +${coinsAwarded} coin`,
@@ -132,7 +132,7 @@ export function announceVerdict(outcome: Outcome): void {
       },
     }),
   );
-  if (lobbyId) keepAlive(announceBossDefeat(lobbyId, outcome.questXp));
+  if (lobbyId) keepAlive(announceBossDefeat(lobbyId));
   keepAlive(
     checkAchievements(userId, {
       questCompleted: true,
@@ -151,11 +151,11 @@ export function expiredVotePercentage(approveCount: number, rejectCount: number)
 
 /** Settle submissions whose vote window has closed. Safe to run at the same time as votes. */
 export async function resolveExpiredSubmissions(
-  scope: { questId?: string; userId?: string } = {},
+  { lobbyIds, ...scope }: { questId?: string; userId?: string; lobbyIds?: string[] } = {},
   limit = 25,
 ): Promise<number> {
   const due = await prisma.questSubmission.findMany({
-    where: { ...scope, vetoStatus: "PENDING", vetoDeadline: { lt: new Date() } },
+    where: { ...scope, ...(lobbyIds && { quest: { lobbyId: { in: lobbyIds } } }), vetoStatus: "PENDING", vetoDeadline: { lt: new Date() } },
     select: { id: true },
     orderBy: { vetoDeadline: "asc" },
     take: limit,
@@ -178,13 +178,14 @@ export async function resolveExpiredSubmissions(
   return settled;
 }
 
-/** Status a submission has while its vote window is open. A tie at the threshold rejects. */
+/** Status a submission has while its vote window is open. A tie decides nothing: it waits for more votes or for the end. */
 export function statusFromVotes(
   votes: { approveCount: number; rejectCount: number },
   eligibleVoters: number,
 ): Status {
   const threshold = Math.ceil(Math.max(eligibleVoters, 1) / 2);
   if (votes.approveCount + votes.rejectCount < threshold) return "PENDING";
+  if (votes.approveCount === votes.rejectCount) return "PENDING";
   return votes.approveCount > votes.rejectCount ? "APPROVED" : "REJECTED";
 }
 

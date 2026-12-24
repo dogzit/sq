@@ -20,13 +20,13 @@ export async function POST(request: Request) {
   const result = lobby ? await joinLobby(user.id, lobby.id) : "not-found";
 
   if (!lobby || result === "not-found") {
-    return NextResponse.json({ error: "Lobby олдсонгүй" }, { status: 404 });
+    return NextResponse.json({ error: "Ийм кодтой баг олдсонгүй" }, { status: 404 });
   }
   if (result === "full") {
-    return NextResponse.json({ error: "Lobby дүүрсэн байна" }, { status: 400 });
+    return NextResponse.json({ error: "Энэ баг дүүрсэн байна" }, { status: 400 });
   }
   if (result === "already-member") {
-    return NextResponse.json({ error: "Аль хэдийн гишүүн байна" }, { status: 409 });
+    return NextResponse.json({ error: "Чи энэ багт аль хэдийн байгаа" }, { status: 409 });
   }
 
   const updated = await prisma.lobby.findUnique({

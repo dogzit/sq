@@ -7,12 +7,13 @@ import {
   mongoliaStartOfDay,
   previousDateKey,
 } from "@/lib/mongolia-time";
-import { questCoinReward, streakMultiplier, updateStreak } from "@/lib/economy";
+import { effectMultiplier, questCoinReward, streakMultiplier, updateStreak } from "@/lib/economy";
 import { expiredVotePercentage, statusFromVotes } from "@/lib/submissions";
-import { applyMove, initState, viewForPlayer, type GameState } from "@/lib/games-engine";
+import { applyMove, initState, timeoutWinner, viewForPlayer, type GameState } from "@/lib/games-engine";
 import { isOurCloudinaryUrl } from "@/lib/media-url";
 import { notificationHref } from "@/lib/notification-links";
 import { isCamping } from "@/lib/safe-mode";
+import { liveStreak, streakAlive } from "@/lib/streak";
 
 describe("mongolia-time", () => {
   it("changes day at 16:00 UTC", () => {
@@ -59,6 +60,21 @@ describe("streak", () => {
     expect(updateStreak(4, day("2026-06-08")).newStreak).toBe(1);
   });
 
+  it("shows a streak only while it can still go on", () => {
+    const now = new Date("2026-12-24T04:00:00Z");
+    const on = (day: string | null) => day && new Date(`${day}T00:00:00Z`);
+    expect(["2026-12-24", "2026-12-23", "2026-12-22", null].map((d) => streakAlive(on(d) as Date | null, now))).toEqual([true, true, false, false]);
+    expect(liveStreak({ streak: 9, lastStreakDate: on("2026-12-23") as Date }, now)).toBe(9);
+    expect(liveStreak({ streak: 9, lastStreakDate: on("2026-12-20") as Date }, now)).toBe(0);
+  });
+
+  it("counts the strongest boost and the strongest prank, never a pile of them", () => {
+    const e = (...m: number[]) => m.map((multiplier) => ({ multiplier }));
+    expect(effectMultiplier(e())).toBe(1);
+    expect(effectMultiplier(e(1.15, 1.5, 1.25))).toBeCloseTo(1.5);
+    expect(effectMultiplier(e(1.5, 0.5, 0.75))).toBeCloseTo(0.75);
+  });
+
   it("caps the bonus at 30%", () => {
     expect(streakMultiplier(10)).toBeCloseTo(1.1);
     expect(streakMultiplier(400)).toBeCloseTo(1.3);
@@ -82,7 +98,8 @@ describe("rewards and votes", () => {
   it("decides once half of the other members have voted", () => {
     expect(statusFromVotes({ approveCount: 1, rejectCount: 0 }, 4)).toBe("PENDING");
     expect(statusFromVotes({ approveCount: 2, rejectCount: 0 }, 4)).toBe("APPROVED");
-    expect(statusFromVotes({ approveCount: 1, rejectCount: 1 }, 4)).toBe("REJECTED");
+    expect(statusFromVotes({ approveCount: 1, rejectCount: 1 }, 4)).toBe("PENDING"); // a tie waits for one more
+    expect(statusFromVotes({ approveCount: 1, rejectCount: 2 }, 4)).toBe("REJECTED");
     expect(statusFromVotes({ approveCount: 1, rejectCount: 0 }, 1)).toBe("APPROVED");
   });
 });
@@ -93,6 +110,15 @@ describe("games engine", () => {
       (s, [who, move]) => s && applyMove(s, who, move, "host", "guest"),
       initState(type, "host"),
     );
+
+  it("gives a stopped match to the player who was waiting", () => {
+    const who = (s: GameState | null) => timeoutWinner(s!, "host", "guest");
+    expect(who(play("RPS", []))).toBeNull();
+    expect(who(play("RPS", [["guest", "ROCK"]]))).toBe("guest");
+    expect(who(play("TTT", []))).toBeNull();
+    expect(who(play("TTT", [["host", 0]]))).toBe("host"); // it is the guest's turn
+    expect(who(play("RPS", [["guest", "ROCK"], ["host", "PAPER"]]))).toBeNull(); // over already
+  });
 
   it("RPS: finds the winner, a draw, and refuses a second move", () => {
     expect(play("RPS", [["host", "ROCK"], ["guest", "SCISSORS"]])).toMatchObject({ done: true, winnerId: "host" });

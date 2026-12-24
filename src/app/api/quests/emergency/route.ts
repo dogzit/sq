@@ -86,7 +86,7 @@ export async function POST(request: Request) {
     lobbyId,
     excludeUserId: user.id,
     type: "quest_assigned",
-    title: `⚡ EMERGENCY: ${template.title}`,
+    title: `⚡ Яаралтай: ${template.title}`,
     body: `${DURATION_MIN} минутын дотор! ${template.description}`,
     metadata: { questId: quest.id, lobbyId },
   }).catch(() => {});

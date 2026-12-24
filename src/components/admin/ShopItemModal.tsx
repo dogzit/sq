@@ -12,15 +12,15 @@ export const ITEM_TYPE_MN: Record<ShopItemType, string> = {
   AVATAR_FRAME: "Хүрээ",
   XP_BOOST: "XP өсгөгч",
   QUEST_REROLL: "Quest солигч",
-  BUFF: "Ивээл",
-  DEBUFF: "Хараал",
+  BUFF: "Найздаа өгөх хүч",
+  DEBUFF: "Шоглоом",
 };
 
 const VALUE_HINT: Record<ShopItemType, string> = {
-  TITLE: "Профайл дээр гарах үг",
+  TITLE: "Нэрийн доор гарах үг",
   AVATAR_FRAME: "Хүрээний код, жишээ нь neon-ring",
-  XP_BOOST: "XP үржүүлэгч, жишээ нь 2",
-  QUEST_REROLL: "1 гэж бич",
+  XP_BOOST: "XP үржүүлэгч, 1.3 бол +30%",
+  QUEST_REROLL: "1 бол энгийн шоо, hard бол алтан шоо",
   BUFF: "XP үржүүлэгч, 1.25 бол +25%",
   DEBUFF: "XP үржүүлэгч, 0.75 бол -25%",
 };
@@ -35,6 +35,7 @@ export default function ShopItemModal({ item, onClose, onSave }: {
   const [price, setPrice] = useState(String(item?.price ?? 100));
   const [itemType, setItemType] = useState<ShopItemType>(item?.itemType || "TITLE");
   const [value, setValue] = useState(item?.value || "");
+  const [hours, setHours] = useState(String(item?.durationHours ?? 24));
   const [iconEmoji, setIconEmoji] = useState(item?.iconEmoji || "🎁");
 
   return (
@@ -54,9 +55,12 @@ export default function ShopItemModal({ item, onClose, onSave }: {
           <Field label="Үнэ, coin"><input type="number" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} className={fieldInput} /></Field>
         </div>
         <Field label="Утга" hint={VALUE_HINT[itemType]}><input type="text" value={value} onChange={(e) => setValue(e.target.value)} maxLength={100} className={fieldInput} /></Field>
+        {["XP_BOOST", "BUFF", "DEBUFF"].includes(itemType) && (
+          <Field label="Үргэлжлэх хугацаа, цаг"><input type="number" inputMode="numeric" min={1} max={168} value={hours} onChange={(e) => setHours(e.target.value)} className={fieldInput} /></Field>
+        )}
       </div>
       <button
-        onClick={() => onSave({ ...(item?.id ? { id: item.id } : {}), name, description, price: Number(price), itemType, value, iconEmoji })}
+        onClick={() => onSave({ ...(item?.id ? { id: item.id } : {}), name, description, price: Number(price), itemType, value, iconEmoji, durationHours: Number(hours) || 24 })}
         disabled={!name.trim() || !description.trim() || !value.trim()}
         className="btn-game mt-5 w-full"
       >

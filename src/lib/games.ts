@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/db";
 import type { Tx } from "@/lib/economy";
+import { checkAchievements } from "@/lib/achievements";
+import { timeoutWinner, type GameState } from "@/lib/games-engine";
+import { keepAlive } from "@/lib/keep-alive";
 import { createNotification } from "@/lib/notifications";
 import { pushToUsers } from "@/lib/realtime";
 
@@ -14,7 +17,7 @@ export const GAME_LABELS: Record<GameTypeStr, string> = {
 export const MIN_BET = 5;
 export const MAX_BET = 5000;
 
-/** An unfinished match is cancelled and refunded this long after it started. */
+/** A match ends this long after the last move. */
 export const MATCH_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 
 /** Reserve both players' bet by deducting from balances. Throws if insufficient. */
@@ -54,28 +57,42 @@ export async function payoutWinner(
   });
 }
 
-/** Cancel and refund a user's matches that nobody finished in time. */
+/**
+ * End a user's matches that stopped. The player everybody waits for loses, so nobody can escape a lost
+ * game by leaving it. A match without any move is refunded.
+ */
 export async function expireStaleMatches(userId: string): Promise<void> {
+  const limit = new Date(Date.now() - MATCH_TIMEOUT_MS);
   const stale = await prisma.gameMatch.findMany({
     where: {
       status: "ACTIVE",
-      startedAt: { lt: new Date(Date.now() - MATCH_TIMEOUT_MS) },
-      OR: [{ hostId: userId }, { guestId: userId }],
+      AND: [
+        { OR: [{ lastMoveAt: { lt: limit } }, { lastMoveAt: null, startedAt: { lt: limit } }] },
+        { OR: [{ hostId: userId }, { guestId: userId }] },
+      ],
     },
-    select: { id: true, hostId: true, guestId: true, betAmount: true },
+    select: { id: true, hostId: true, guestId: true, betAmount: true, state: true, version: true },
   });
 
   for (const m of stale) {
-    const refunded = await prisma.$transaction(async (tx) => {
+    const state = m.state as GameState | null;
+    const winnerId = state && timeoutWinner(state, m.hostId, m.guestId);
+    const ended = await prisma.$transaction(async (tx) => {
       const flip = await tx.gameMatch.updateMany({
-        where: { id: m.id, status: "ACTIVE" },
-        data: { status: "CANCELLED", endedAt: new Date() },
+        where: { id: m.id, status: "ACTIVE", version: m.version },
+        data: {
+          endedAt: new Date(),
+          version: { increment: 1 },
+          ...(winnerId ? { status: "COMPLETED", winnerId, state: { ...state, done: true, winnerId } as never } : { status: "CANCELLED" }),
+        },
       });
       if (flip.count === 0) return false;
-      await refundBet(tx, m.hostId, m.guestId, m.betAmount);
+      if (winnerId) await payoutWinner(tx, winnerId, m.betAmount);
+      else await refundBet(tx, m.hostId, m.guestId, m.betAmount);
       return true;
     });
-    if (!refunded) continue;
+    if (!ended) continue;
+    if (winnerId) keepAlive(checkAchievements(winnerId, { gameWon: true }));
 
     const players = [m.hostId, m.guestId];
     pushToUsers(players, "coins:changed", {});
@@ -83,8 +100,12 @@ export async function expireStaleMatches(userId: string): Promise<void> {
       createNotification({
         userId: id,
         type: "game_ended",
-        title: "⌛ Тоглолт цуцлагдлаа",
-        body: `24 цагт дуусаагүй тул ${m.betAmount} 🪙 буцаан олголоо`,
+        title: !winnerId ? "⌛ Тоглолт цуцлагдлаа" : winnerId === id ? "🏆 Чи хожлоо" : "⌛ Хугацаа дууслаа",
+        body: !winnerId
+          ? `24 цаг хэн ч эхлээгүй тул ${m.betAmount} coin чинь буцаж орлоо`
+          : winnerId === id
+            ? `Өрсөлдөгч чинь 24 цаг хариулсангүй. ${m.betAmount * 2} coin чинийх`
+            : `24 цаг хариулаагүй тул өрсөлдөгч чинь хожлоо`,
         metadata: { matchId: m.id },
       }).catch(() => {});
     }
