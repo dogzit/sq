@@ -353,6 +353,7 @@ model Lobby {
   bossClaims     BossClaim[]
   payments       Payment[]
   removals       LobbyRemoval[]
+  contests       Contest[]
 
   @@index([code])
   @@index([ownerId])
@@ -385,6 +386,20 @@ model LobbyRemoval {
 
   @@id([lobbyId, userId])
   @@index([userId])
+}
+
+/// Some weeks in which classes beat one boss together, made by an admin. Its rules are in `src/lib/contest-rules.ts`.
+model Contest {
+  id         String    @id @default(cuid())
+  title      String
+  /// First and last day in Mongolia as "yyyy-mm-dd", whole weeks from Monday to Sunday
+  first      String
+  last       String
+  /// The final table. Written once, on the morning after the last day, together with the prizes.
+  result     Json?
+  finishedAt DateTime?
+  createdAt  DateTime  @default(now())
+  classes    Lobby[]
 }
 
 model LobbyInvite {

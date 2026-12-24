@@ -6,7 +6,7 @@ import type { Prisma, PrismaClient } from "@/generated/prisma/client";
  */
 const CLEARED = [
   "submissionComment", "vetoVote", "albumPhoto", "album", "questSubmission", "quest",
-  "bossClaim", "lobbyMessage", "lobbyInvite", "lobbyRemoval", "lobbyMember", "lobby", "userLocation",
+  "bossClaim", "lobbyMessage", "lobbyInvite", "lobbyRemoval", "lobbyMember", "contest", "lobby", "userLocation",
   "userTriviaAnswer", "gameMatch", "userAchievement", "userShopItem", "activeEffect", "dailyCheckIn", "notification",
 ] as const;
 

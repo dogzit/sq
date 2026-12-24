@@ -93,7 +93,7 @@ function BossToy({ lang }: { lang: Lang }) {
             {line}
           </motion.p>
         </AnimatePresence>
-        {taps === 0 && <p className="absolute bottom-6 right-0 max-w-[7rem] text-right text-[13px] font-semibold leading-snug text-white/90">{t.tapHint}</p>}
+        {taps === 0 && <p className="absolute bottom-6 right-0 rounded-full bg-black/70 px-3 py-1.5 text-[13px] font-semibold leading-snug">{t.tapHint}</p>}
       </div>
     </div>
   );

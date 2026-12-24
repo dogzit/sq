@@ -57,6 +57,10 @@ export function notificationHref(
     case "event_start":
     case "event_reward":
       return "/event";
+    case "contest_new":
+    case "contest_start":
+    case "contest_end":
+      return "/contest";
     case "TRIVIA_APPROVED":
     case "TRIVIA_REJECTED":
       return "/trivia/mine";

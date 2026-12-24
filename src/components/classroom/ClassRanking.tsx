@@ -4,6 +4,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { Skull } from "lucide-react";
 import Boss from "@/components/boss/Boss";
+import ContestRow from "@/components/contest/ContestRow";
 import { SkeletonList } from "@/components/Skeleton";
 import { useClasses, useLobbies } from "@/lib/swr";
 
@@ -30,6 +31,7 @@ export default function ClassRanking() {
 
   return (
     <>
+      <ContestRow className="mt-4" />
       <p className="mt-4 text-[15px] leading-snug text-muted-foreground">Энэ долоо хоногт хамгийн олон хүн нь quest хийсэн анги тэргүүлнэ. Даваа гарагт шинээр эхэлнэ.</p>
       <ol className="mt-2">
         {classes.map((c, i) => {
@@ -42,7 +44,7 @@ export default function ClassRanking() {
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
                     <span className="truncate font-display text-lg font-bold leading-tight">{c.name}</span>
-                    {c.beaten && <Skull size={17} className="flex-shrink-0 text-neon-pink" role="img" aria-label="Boss-оо ялсан" />}
+                    {c.beaten && <Skull size={17} className="flex-shrink-0 text-neon-pink" role="img" aria-label="Боссоо ялсан" />}
                   </span>
                   <span className="block truncate text-[13px] text-muted-foreground">{c.school}</span>
                 </span>

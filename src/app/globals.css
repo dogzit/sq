@@ -30,14 +30,14 @@
   --destructive: #D92652;
   --border: #DAD7CC;
   --input: #DAD7CC;
-  --ring: #4B7300;
+  --ring: #497000;
 
   /* Game accent colors. The -ink values are for text on a light page. */
   --ink: #14170A;
   --volt: #C8FF3D;
   --volt-edge: #86B514;
-  --volt-ink: #4B7300;
-  --lime-ink: #4B7300;
+  --volt-ink: #497000;
+  --lime-ink: #497000;
   --neon-blue: #3DD9FF;
   --neon-blue-ink: #006E8C;
   --neon-gold: #FFC83D;
@@ -73,7 +73,7 @@
   --sidebar-accent: #E8E6DE;
   --sidebar-accent-foreground: #2B2735;
   --sidebar-border: #DAD7CC;
-  --sidebar-ring: #4B7300;
+  --sidebar-ring: #497000;
 }
 
 .dark {

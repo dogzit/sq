@@ -10,7 +10,7 @@ const VOLT = "#C8FF3D";
 const MID = A4.w / 2;
 
 const SAYS = ["Битгий", "уншуулаарай!"];
-const STEPS = ["Утасныхаа камераар уншуул", "Бүртгүүл. 18 хүрээгүй бол эцэг эхийн имэйл хэрэгтэй", "Өдөр бүр нэг quest хийж, boss-ыг ангиараа унагаа"];
+const STEPS = ["Утасныхаа камераар уншуул", "Бүртгүүл. 18 хүрээгүй бол эцэг эхийн имэйл хэрэгтэй", "Өдөр бүр нэг quest хийж, боссыг ангиараа унагаа"];
 
 export interface ClassSheet {
   name: string;
@@ -38,7 +38,7 @@ function head(ctx: Ctx, school: string) {
 
 /** The monster looks over the code and asks not to be scanned. `art` holds the drawings. */
 export async function drawPoster(art: HTMLElement, { name, school, code }: ClassSheet): Promise<HTMLCanvasElement> {
-  const { canvas, ctx } = await start(`${name} ${school} ${code} ${SAYS.join(" ")} ${STEPS.join(" ")} Утсаа тавь. Boss-ыг хамтдаа ял. Үнэгүй. Ангид чат, байршил байхгүй. SIDEQUEST ${SITE} 123`, A4.w, A4.h);
+  const { canvas, ctx } = await start(`${name} ${school} ${code} ${SAYS.join(" ")} ${STEPS.join(" ")} Утсаа тавь. Боссыг хамтдаа ял. Үнэгүй. Ангид чат, байршил байхгүй. SIDEQUEST ${SITE} 123`, A4.w, A4.h);
   paper(ctx);
   head(ctx, school);
 
@@ -58,7 +58,7 @@ export async function drawPoster(art: HTMLElement, { name, school, code }: Class
   ctx.fillRect(-MID - 40, -66, A4.w + 80, 118);
   ctx.fillStyle = INK;
   ctx.font = big(70);
-  ctx.fillText("Утсаа тавь. Boss-ыг хамтдаа ял.", 0, 20);
+  ctx.fillText("Утсаа тавь. Боссыг хамтдаа ял.", 0, 20);
   ctx.restore();
 
   const boss = await pictureOf(art.querySelector<SVGSVGElement>("[data-art=boss] svg")!, [-60, -50, 360, 420], 760, "[fill^='url(#aura']");

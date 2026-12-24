@@ -135,6 +135,18 @@ export type AdminLobby = {
   _count: { members: number; quests: number };
 };
 
+/** A class that an admin has approved, to choose from for a contest */
+export type AdminClass = { id: string; name: string; school: string; members: number };
+
+export type AdminContest = {
+  id: string;
+  title: string;
+  first: string;
+  last: string;
+  finishedAt: string | null;
+  classes: { name: string; school: string }[];
+};
+
 export type AdminData = {
   stats: AdminStats;
   inbox: AdminInbox;
@@ -144,9 +156,11 @@ export type AdminData = {
   lobbies: AdminLobby[];
   /** Names of the schools that already have a class, to write a new one the same way */
   schools: string[];
+  classes: AdminClass[];
+  contests: AdminContest[];
 };
 
-export type DeleteTargetType = "user" | "quest" | "shopItem" | "lobby";
+export type DeleteTargetType = "user" | "quest" | "shopItem" | "lobby" | "contest";
 
 export type DeleteTarget = {
   type: DeleteTargetType;

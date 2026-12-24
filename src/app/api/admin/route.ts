@@ -6,12 +6,14 @@ import { isAdmin } from "@/lib/admin";
 import { deleteLobby, deleteQuest, deleteUser } from "@/lib/admin-delete";
 import {
   adminClassroomSchema,
+  adminContestSchema,
   adminQuestCreateSchema,
   adminQuestStatusSchema,
   adminShopItemSchema,
   adminUserUpdateSchema,
 } from "@/lib/admin-schemas";
 import { CLASS_SIZE } from "@/lib/classroom-rules";
+import { createContest } from "@/lib/contest";
 import { isNotFound, isUniqueViolation } from "@/lib/db-errors";
 import { calculateLevel } from "@/lib/economy";
 import { createNotification } from "@/lib/notifications";
@@ -88,7 +90,7 @@ export async function GET() {
     take: 50,
   });
 
-  const [classRequests, schools] = await Promise.all([
+  const [classRequests, schools, classes, contests] = await Promise.all([
     prisma.lobby.findMany({
       where: { kind: "CLASSROOM", isActive: true, checkNote: { not: null } },
       orderBy: { updatedAt: "asc" },
@@ -102,6 +104,16 @@ export async function GET() {
       },
     }),
     prisma.lobby.findMany({ where: { approvedAt: { not: null } }, distinct: ["school"], orderBy: { school: "asc" }, select: { school: true } }),
+    prisma.lobby.findMany({
+      where: { approvedAt: { not: null }, isActive: true },
+      orderBy: [{ school: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, school: true, _count: { select: { members: true } } },
+    }),
+    prisma.contest.findMany({
+      orderBy: { first: "desc" },
+      take: 30,
+      select: { id: true, title: true, first: true, last: true, finishedAt: true, classes: { orderBy: [{ school: "asc" }, { name: "asc" }], select: { name: true, school: true } } },
+    }),
   ]);
 
   // ── Quick previews for the notification bell ──
@@ -169,6 +181,8 @@ export async function GET() {
     shopItems,
     lobbies,
     schools: schools.map((s) => s.school),
+    classes: classes.map(({ _count, ...c }) => ({ ...c, members: _count.members })),
+    contests,
   });
 }
 
@@ -206,6 +220,11 @@ export async function DELETE(request: Request) {
       }
       case "lobby": {
         await deleteLobby(id);
+        return NextResponse.json({ deleted: true });
+      }
+      case "contest": {
+        // The quests, their XP and the prizes that were won stay
+        await prisma.contest.delete({ where: { id } });
         return NextResponse.json({ deleted: true });
       }
       default:
@@ -315,6 +334,12 @@ export async function POST(request: Request) {
         data: { ...parsed.data, iconEmoji: parsed.data.iconEmoji || "🎁" },
       });
       return NextResponse.json({ item });
+    }
+    case "contest": {
+      const parsed = adminContestSchema.safeParse(body);
+      if (!parsed.success) return invalid(parsed.error);
+      const made = await createContest(parsed.data);
+      return "error" in made ? NextResponse.json(made, { status: 409 }) : NextResponse.json({ contest: made });
     }
     case "quest": {
       const parsed = adminQuestCreateSchema.safeParse(body);

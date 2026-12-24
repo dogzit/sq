@@ -175,7 +175,7 @@ export default function ProfilePage() {
             </ul>
           )}
           {friends.length === 0 ? (
-            <p className="text-muted-foreground">Найз хараахан алга. Boss-ыг ганцаараа ялах хэцүү шүү.</p>
+            <p className="text-muted-foreground">Найз хараахан алга. Боссыг ганцаараа ялах хэцүү шүү.</p>
           ) : (
             <ul>{friends.map((p) => <PersonRow key={p.id} person={p} />)}</ul>
           )}

@@ -53,7 +53,7 @@ export async function POST(request: Request) {
 
   const item = await prisma.shopItem.findUnique({ where: { id: shopItemId } });
   if (!item) return NextResponse.json({ error: "Бараа олдсонгүй" }, { status: 404 });
-  if (item.price <= 0) return NextResponse.json({ error: "Үүнийг зарахгүй. Event-ийн quest хийж авна" }, { status: 409 });
+  if (item.price <= 0) return NextResponse.json({ error: "Үүнийг зарахгүй. Event, тэмцээнээр л авна" }, { status: 409 });
 
   // A frame for two is one frame in two halves: whoever pays, both get it
   const pair = isPairFrame(item.value) ? await activePair(user.id) : null;

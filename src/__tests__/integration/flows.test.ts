@@ -925,6 +925,173 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect(place(secret)).toBe(-1);
       expect((await call(null, GET)).status).toBe(401);
     });
+
+    describe("in a contest", () => {
+      const at = (day: string, time = "12:00") => new Date(`${day}T${time}:00+08:00`);
+      const first = "2027-02-15";
+      const last = "2027-02-28";
+      const view = async (u: User, now: Date) => (await import("@/lib/contest")).contestFor(u.id, now);
+      const morning = async (now: Date) => (await import("@/lib/contest")).contestMorning(now);
+      const bag = async (u: User) => (await db.userShopItem.findMany({ where: { userId: u.id }, include: { item: true } })).map((p) => p.item.value).sort();
+
+      /** A checked class whose people have been there since the autumn */
+      const oldClass = async (students: number, name: string, where = school) => {
+        const made = await openClass(students, true);
+        await db.lobby.update({ where: { id: made.id }, data: { name, school: where } });
+        await db.lobbyMember.updateMany({ where: { lobbyId: made.id }, data: { joinedAt: at("2026-10-01") } });
+        return made;
+      };
+      const hit = async (u: User, lobbyId: string | null, when: Date, vetoStatus: "APPROVED" | "REJECTED" | "PENDING" = "APPROVED") => {
+        const quest = await makeQuest(lobbyId);
+        await db.questSubmission.create({ data: { questId: quest.id, userId: u.id, mediaUrl: shot(), mediaType: "IMAGE", vetoStatus, createdAt: when } });
+      };
+      beforeEach(() => db.contest.deleteMany());
+      const contest = (...ids: string[]) => db.contest.create({ data: { title: "Тулаан", first, last, classes: { connect: ids.map((id) => ({ id })) } } });
+      const prizes = async () => {
+        const { PRIZES } = await import("@/lib/contest-rules");
+        const { SHOP_ITEMS } = await import("@/lib/shop-catalog");
+        for (const { name, description, price, itemType, iconEmoji, rarity, value } of SHOP_ITEMS.filter((i) => Object.values<string>(PRIZES).includes(i.value))) {
+          await db.shopItem.upsert({ where: { name }, create: { name, description, price, itemType, iconEmoji, rarity, value }, update: { value, price } });
+        }
+        return PRIZES;
+      };
+
+      it("is made by an admin, with checked classes that are free in those weeks", async () => {
+        const { POST, DELETE, GET } = await import("@/app/api/admin/route");
+        const { GET: mine } = await import("@/app/api/contest/route");
+        const { mongoliaWeekKey } = await import("@/lib/mongolia-time");
+        const admin = await makeUser({ isAdmin: true });
+        const [a, b, unchecked] = [await oldClass(1, "10А"), await oldClass(1, "10Б"), await openClass(0)];
+        const monday = mongoliaWeekKey(fromNow(8 * 24 * HOUR));
+        const make = (data: object = {}, who = admin) => call(who, POST, { body: { type: "contest", title: "Тулаан", first: monday, weeks: 2, classIds: [a.id, b.id], ...data } });
+
+        expect((await make({}, a.teacher)).status).toBe(403);
+        expect((await make({ classIds: [a.id] })).status).toBe(400);
+        expect((await make({ classIds: [a.id, a.id] })).data.error).toContain("Хоёроос дээш");
+        expect((await make({ weeks: 9 })).status).toBe(400);
+        expect((await make({ classIds: [a.id, unchecked.id] })).status).toBe(409);
+        expect((await make({ first: "2020-01-06" })).status).toBe(409);
+        expect((await make({ first: monday.replace(/\d$/, (d) => String((Number(d) + 1) % 10)) })).status).toBe(409);
+        expect(await db.contest.count({ where: { classes: { some: { id: a.id } } } })).toBe(0);
+
+        const { status, data } = await make();
+        expect(status).toBe(200);
+        for (const u of [a.teacher, a.students[0], b.students[0]]) await vi.waitFor(async () => expect(await news(u.id, "contest_new")).toBe(1));
+        expect((await make({ title: "Давхар", classIds: [b.id, a.id], weeks: 1 })).data.error).toContain("«Тулаан»");
+        expect((await call(admin, GET)).data.contests.find((c: { id: string }) => c.id === data.contest.id)).toMatchObject({ first: monday, classes: [{ name: "10А" }, { name: "10Б" }] });
+
+        expect((await call(null, mine)).status).toBe(401);
+        expect((await call(admin, mine)).data.contest).toBeNull();
+        const seen = (await call(a.students[0], mine)).data.contest;
+        // Both come from one school, so every class is a side
+        expect(seen).toMatchObject({ phase: "soon", bySchool: false, me: { className: "10А", student: true, late: false, days: [] } });
+        expect(seen.sides.map((s: { name: string; mine: boolean }) => [s.name, s.mine]).sort()).toEqual([["10А", true], ["10Б", false]]);
+        // No student is named to the other classes
+        expect(JSON.stringify(seen)).not.toContain(b.students[0].username);
+
+        const drop = () => call(admin, DELETE, { body: { type: "contest", id: data.contest.id } });
+        expect((await drop()).status).toBe(200);
+        expect((await drop()).status).toBe(404);
+        expect(await db.lobby.count({ where: { id: { in: [a.id, b.id] } } })).toBe(2);
+      });
+
+      it("counts one hit a day of the students who were there when it began", async () => {
+        const [a, b] = [await oldClass(3, "10А"), await oldClass(2, "9В", "84-р сургууль")];
+        await contest(a.id, b.id);
+        const [kid, late, gone] = a.students;
+        await db.lobbyMember.updateMany({ where: { lobbyId: a.id, userId: late.id }, data: { joinedAt: at("2027-02-16") } });
+
+        await hit(kid, a.id, at("2027-02-14", "23:59"));
+        await hit(kid, a.id, at("2027-02-15", "00:01"));
+        await hit(kid, a.id, at("2027-02-15", "18:00"));
+        // Half an hour apart, and two days
+        await hit(kid, a.id, at("2027-02-17", "23:45"));
+        await hit(kid, a.id, at("2027-02-18", "00:15"));
+        await hit(kid, a.id, at("2027-02-19"), "REJECTED");
+        await hit(kid, a.id, at("2027-02-19"), "PENDING");
+        await hit(kid, null, at("2027-02-19"));
+        await hit(late, a.id, at("2027-02-18"));
+        await hit(a.teacher, a.id, at("2027-02-18"));
+        await hit(b.students[0], b.id, at("2027-02-16"));
+
+        const now = at("2027-02-18", "20:00");
+        const seen = await view(kid, now);
+        expect(seen).toMatchObject({ phase: "live", bySchool: true, maxHp: 14_000, hp: 14_000 - 400, me: { days: [0, 2, 3], hitToday: 1, late: false } });
+        // Three hits by a class that counts as twenty
+        expect(seen!.sides).toMatchObject([
+          { name: school, classes: ["10А"], students: 2, hits: 3, score: 3 / 20, mine: true, winner: false },
+          { name: "84-р сургууль", students: 2, hits: 1, mine: false },
+        ]);
+        expect((await view(late, now))!.me).toMatchObject({ late: true, days: [] });
+        expect((await view(a.teacher, now))!.me).toMatchObject({ student: false, late: false, days: [] });
+
+        // Sending quiet students away does not make a class better
+        const { DELETE: remove } = await membersRoute();
+        expect((await call(a.teacher, remove, { params: { lobbyId: a.id, userId: gone.id } })).status).toBe(200);
+        const { start } = (await import("@/lib/events")).eventBounds({ first, last });
+        await db.lobbyRemoval.updateMany({ where: { lobbyId: a.id }, data: { createdAt: new Date(start.getTime() + HOUR) } });
+        expect((await view(kid, now))!.sides[0]).toMatchObject({ students: 2, hits: 3 });
+        expect(await view(gone, now)).toBeNull();
+      });
+
+      it("hands out the prizes once, on the morning after", async () => {
+        const { title, frame } = await prizes();
+        const [a, b] = [await oldClass(10, "10А"), await oldClass(2, "10Б")];
+        const { id } = await contest(a.id, b.id);
+        const { contestDays } = await import("@/lib/contest-rules");
+        const days = contestDays({ first, last });
+        for (const day of days) {
+          const quest = await makeQuest(a.id);
+          await db.questSubmission.createMany({ data: a.students.map((u) => ({ questId: quest.id, userId: u.id, mediaUrl: shot(), mediaType: "IMAGE" as const, vetoStatus: "APPROVED" as const, createdAt: at(day) })) });
+        }
+        const [three, two] = b.students;
+        for (const day of days.slice(0, 3)) await hit(three, b.id, at(day));
+        for (const day of days.slice(0, 2)) await hit(two, b.id, at(day));
+
+        // On the first morning everybody hears that it began, and nothing ends before its time
+        expect((await morning(at(first, "07:00"))).sort()).toEqual([a, b].flatMap((c) => [c.teacher.id, ...c.students.map((u) => u.id)]).sort());
+        expect(await morning(at(last, "20:00"))).toEqual([]);
+        expect((await view(two, at("2027-03-01", "00:30")))!.phase).toBe("counting");
+        expect(await bag(a.students[0])).toEqual([]);
+
+        const told = await Promise.all([1, 2, 3].map(() => morning(at("2027-03-01", "07:00"))));
+        expect(told.map((t) => t.length).sort((x, y) => x - y)).toEqual([0, 0, 14]);
+        expect(await morning(at("2027-03-02", "07:00"))).toEqual([]);
+
+        const both = [frame, title].sort();
+        expect(await bag(a.students[0])).toEqual(both);
+        expect(await bag(a.teacher)).toEqual(both);
+        expect(await bag(three)).toEqual([title]);
+        expect(await bag(two)).toEqual([]);
+        for (const u of [a.students[0], a.teacher, three, two]) expect(await news(u.id, "contest_end")).toBe(1);
+        expect(await db.notification.findFirst({ where: { userId: a.students[0].id, type: "contest_end" } })).toMatchObject({ title: expect.stringContaining("10А"), body: expect.stringContaining("«Аварга»") });
+        expect(await db.notification.findFirst({ where: { userId: two.id, type: "contest_end" } })).toMatchObject({ body: "10А түрүүллээ. Дүнгээ хараарай" });
+
+        // The table is written down, so nothing that happens later can change it
+        await db.lobbyMember.deleteMany({ where: { lobbyId: a.id } });
+        const later = await view(three, at("2027-03-10"));
+        expect(later).toMatchObject({ phase: "done", hp: 0, me: { days: [0, 1, 2] }, owned: { [title]: expect.any(String) } });
+        expect(later!.sides).toMatchObject([{ name: "10А", winner: true, hits: 140, score: 7 }, { name: "10Б", winner: false, mine: true, hits: 5 }]);
+        expect(await view(three, at("2027-03-20"))).toBeNull();
+
+        // Nobody can buy them, and somebody who has none does not see them in the shop
+        const { GET: shop, POST: buy } = await import("@/app/api/shop/route");
+        const item = await db.shopItem.findFirstOrThrow({ where: { value: frame } });
+        expect((await call(await makeUser({ coins: 9999 }), buy, { body: { shopItemId: item.id } })).status).toBe(409);
+        expect((await call(two, shop)).data.items.some((i: { id: string }) => i.id === item.id)).toBe(false);
+        expect(await db.contest.count({ where: { id, finishedAt: { not: null } } })).toBe(1);
+      });
+
+      it("has no winner when nobody did anything", async () => {
+        await prizes();
+        const [a, b] = [await oldClass(1, "10А"), await oldClass(1, "10Б")];
+        await contest(a.id, b.id);
+        await morning(at("2027-03-01", "07:00"));
+        expect((await view(a.students[0], at("2027-03-02")))!.sides.map((s) => s.winner)).toEqual([false, false]);
+        expect([...(await bag(a.teacher)), ...(await bag(a.students[0]))]).toEqual([]);
+        expect(await db.notification.findFirst({ where: { userId: a.students[0].id, type: "contest_end" } })).toMatchObject({ title: "Тулаан дууслаа", body: "Дүнгээ хараарай" });
+      });
+    });
   });
 
   describe("coins", () => {

@@ -1,4 +1,5 @@
 import { getBoss } from "@/lib/boss";
+import { contestMorning } from "@/lib/contest";
 import { prisma } from "@/lib/db";
 import { liveEvent, type GameEvent } from "@/lib/events";
 import { needOf } from "@/lib/legal";
@@ -11,7 +12,7 @@ import { isActive } from "@/lib/plus";
 import { timeWords } from "@/lib/time-words";
 
 // Two reminders a day at most: one quest in the morning, and in the evening a streak that ends tonight.
-// On the first day of an event its news takes the place of the quest.
+// On the first day of an event its news takes the place of the quest, and so does the news of a contest of classes.
 // They go to the phone only. The list of notifications inside the app stays for things that happened.
 
 const HOUR = 60 * 60 * 1000;
@@ -82,13 +83,13 @@ const claim = async (slot: string, now: Date) =>
   (await rateLimit(`reminder:${slot}:${mongoliaDateKey(now)}`, { maxRequests: 1, windowMs: 20 * HOUR })).success;
 
 /** An event begins a few times a year, so this one also goes to people who have been away. */
-async function announceEvent(event: GameEvent, now: Date): Promise<number> {
+async function announceEvent(event: GameEvent, now: Date, told: Set<string>): Promise<number> {
   const title = `🎄 ${event.name} эхэллээ`;
   const body = `${event.boss.name} хотод орж ирлээ. ${event.line}.`;
   const everybody = await prisma.user.findMany({ where: { suspendedAt: null }, select: { id: true } });
   await prisma.notification.createMany({ data: everybody.map((u) => ({ userId: u.id, type: "event_start", title, body, metadata: { eventId: event.id } })) });
 
-  const ids = (await listeners(now, 365)).filter((u) => !justHere(u, now)).map((u) => u.id);
+  const ids = (await listeners(now, 365)).filter((u) => !justHere(u, now) && !told.has(u.id)).map((u) => u.id);
   await sendPushToUsers(ids, { ...REMINDER, title, body, url: "/event" });
   return ids.length;
 }
@@ -126,10 +127,11 @@ async function lastCall(event: GameEvent, users: Listener[]): Promise<string[]> 
 export async function remindMorning(now = new Date()): Promise<number> {
   const early = new Date(now.getTime() + 8 * HOUR).getUTCHours() < 9;
   if (early === isFreeDay(now) || !(await claim("morning", now))) return 0;
+  const told = new Set(await contestMorning(now));
   const event = liveEvent(now);
-  if (event?.first === mongoliaDateKey(now)) return announceEvent(event, now);
+  if (event?.first === mongoliaDateKey(now)) return announceEvent(event, now, told);
 
-  const users = (await listeners(now)).filter((u) => !justHere(u, now));
+  const users = (await listeners(now)).filter((u) => !justHere(u, now) && !told.has(u.id));
   if (users.length === 0) return 0;
   const lobbyIds = [...new Set(users.flatMap((u) => u.lobbyId ?? []))];
   const quests = await prisma.quest.findMany({

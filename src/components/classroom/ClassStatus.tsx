@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BadgeCheck, ChevronRight, Hourglass, Printer, School, Trophy, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import ClassFields, { type ClassForm } from "@/components/classroom/ClassFields";
+import ContestRow from "@/components/contest/ContestRow";
 import Sheet from "@/components/Sheet";
 import { TEAM_SIZE } from "@/lib/classroom-rules";
 import { ApiError, fetchJson } from "@/lib/swr";
@@ -66,6 +67,7 @@ export default function ClassStatus({ lobby, leads, onChange }: {
         </p>
       )}
 
+      <ContestRow />
       {leads && (
         <Link href={`/lobbies/${lobby.id}/poster`} className={row}>
           <Printer size={21} className="flex-shrink-0 text-volt" aria-hidden="true" />

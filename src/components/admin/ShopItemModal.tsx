@@ -52,7 +52,7 @@ export default function ShopItemModal({ item, onClose, onSave }: {
               {Object.entries(ITEM_TYPE_MN).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </Field>
-          <Field label="Үнэ, coin"><input type="number" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} className={fieldInput} /></Field>
+          <Field label="Үнэ, coin" hint="0 бол зарахгүй: event, тэмцээнээр л авна."><input type="number" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} className={fieldInput} /></Field>
         </div>
         <Field label="Утга" hint={VALUE_HINT[itemType]}><input type="text" value={value} onChange={(e) => setValue(e.target.value)} maxLength={100} className={fieldInput} /></Field>
         {["XP_BOOST", "BUFF", "DEBUFF"].includes(itemType) && (

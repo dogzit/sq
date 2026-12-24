@@ -126,9 +126,9 @@ function Lobbies() {
           <CityScene moon={false} className="flex h-60 items-end justify-center rounded-3xl pb-4">
             <Boss id="SCROLL" className="h-48 w-auto" />
           </CityScene>
-          <h2 className="mt-5 font-display text-2xl font-extrabold leading-tight [text-wrap:balance]">Boss-ыг ганцаараа ялахгүй</h2>
+          <h2 className="mt-5 font-display text-2xl font-extrabold leading-tight [text-wrap:balance]">Боссыг ганцаараа ялахгүй</h2>
           <p className="mt-2 text-[15px] leading-snug text-muted-foreground">
-            3-10 найзаараа баг бол. Өдөр бүр шинэ quest ирнэ, хийсэн бүрээ бие биедээ баталж boss-ыг цохино.
+            3-10 найзаараа баг бол. Өдөр бүр шинэ quest ирнэ, хийсэн бүрээ бие биедээ баталж боссыг цохино.
           </p>
         </AnimatedItem>
       )}

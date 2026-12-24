@@ -886,6 +886,58 @@ const FRAMES: Record<string, { back?: (id: string) => ReactNode; front: (id: str
       </>
     ),
   },
+  // Only for the side that won a contest of classes: laurel, a blue khadag and the cup
+  "champion": {
+    back: () => (
+      <Both>
+        {[150, 131, 112, 93, 74, 55, 37].map((deg, i) => (
+          <g key={deg} transform={`${place(48, deg, deg - 58)} scale(${1.08 - i * 0.055})`}>
+            <path d="M0 3 C-7 -3 -7 -14 0 -21 C7 -14 7 -3 0 3Z" fill={i % 2 ? "#F2A81D" : "#FFC83D"} {...ink} />
+            <path d="M0 0 V-15" fill="none" stroke="#8A5200" strokeWidth="1.3" strokeLinecap="round" />
+          </g>
+        ))}
+      </Both>
+    ),
+    front: (id) => (
+      <>
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#FFF6C2" />
+            <stop offset=".5" stopColor="#FFC83D" />
+            <stop offset="1" stopColor="#D9820F" />
+          </linearGradient>
+        </defs>
+        <circle r="46" fill="none" stroke={INK} strokeWidth="8" />
+        <circle r="46" fill="none" stroke={`url(#${id})`} strokeWidth="5" />
+        <path d={ringArc(47, -72, -24)} fill="none" stroke="#FFFBE6" strokeWidth="1.5" strokeLinecap="round" />
+        <Both>
+          {[141, 122, 103, 84, 65, 47].map((deg, i) => (
+            <g key={deg} transform={`${place(47, deg, deg - 98)} scale(${0.72 - i * 0.03})`}>
+              <path d="M0 3 C-6 -3 -6 -13 0 -19 C6 -13 6 -3 0 3Z" fill="#FFE27A" {...ink} />
+            </g>
+          ))}
+          <g className="frame-sway">
+            <path d="M2 47 C14 50 20 60 34 55 L30 62 L37 66 C24 72 11 66 0 55Z" fill="#2F8CFF" {...ink} />
+            <path d="M8 53 C14 57.500 19 61 26 61" fill="none" stroke="#9CCBFF" strokeWidth="1.6" strokeLinecap="round" />
+          </g>
+        </Both>
+        <path d="M-7.500 43.500 H7.500 C10 47 10 53 7.500 56.500 H-7.500 C-10 53 -10 47 -7.500 43.500Z" fill="#1F6FE0" {...ink} />
+        <path d="M-4 46.500 V53.500 M0 46 V54 M4 46.500 V53.500" fill="none" stroke="#9CCBFF" strokeWidth="1.3" strokeLinecap="round" />
+        <g transform="translate(0 -55)">
+          <g className="frame-bob">
+            <path d="M-10 -9 C-19 -11 -19 1 -8 2 M10 -9 C19 -11 19 1 8 2" fill="none" stroke={INK} strokeWidth="6" strokeLinecap="round" />
+            <path d="M-10 -9 C-19 -11 -19 1 -8 2 M10 -9 C19 -11 19 1 8 2" fill="none" stroke="#FFC83D" strokeWidth="2.800" strokeLinecap="round" />
+            <path d="M-2.800 6 H2.800 V12 H-2.800Z M-8.500 11 H8.500 V16 H-8.500Z" fill="#E08A12" {...ink} />
+            <path d="M-12 -13 H12 C12 1 8 8 0 8.500 C-8 8 -12 1 -12 -13Z" fill={`url(#${id})`} {...ink} />
+            <path d="M0 -10.500 L2.100 -6 L7 -5.500 L3.400 -2.200 L4.400 2.600 L0 .2 L-4.400 2.600 L-3.400 -2.200 L-7 -5.500 L-2.100 -6Z" fill="#fff" stroke="#A8650A" strokeWidth="1" strokeLinejoin="round" />
+          </g>
+        </g>
+        <Spark r={63} deg={-24} size={6} />
+        <Spark r={64} deg={26} size={5} fill="#FFF3B8" i={1} />
+        <Spark r={66} deg={82} size={4} i={2} />
+      </>
+    ),
+  },
   // Only for people who finished three quests of the New Year event
   "newyear-2027": {
     front: (id) => (

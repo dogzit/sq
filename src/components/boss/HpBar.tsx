@@ -9,7 +9,7 @@ export default function HpBar({ hp, max, className = "" }: { hp: number; max: nu
     <div
       className={`relative h-5 overflow-hidden rounded-[7px] bg-black/55 ring-2 ring-black/70 ${className}`}
       role="meter"
-      aria-label="Boss-ын амь"
+      aria-label="Боссын амь"
       aria-valuemin={0}
       aria-valuemax={max}
       aria-valuenow={hp}

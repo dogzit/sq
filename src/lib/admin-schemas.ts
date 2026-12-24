@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_WEEKS, MIN_CLASSES } from "@/lib/contest-rules";
 import { PILLARS } from "@/lib/pillars";
 
 const whole = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
@@ -20,6 +21,14 @@ export const adminClassroomSchema = z.object({
   name: z.string().trim().min(1).max(50),
   school: z.string().trim().min(2).max(60),
   reason: z.string().trim().max(200).optional(),
+});
+
+/** A contest of classes. contest.ts checks the days and the classes themselves. */
+export const adminContestSchema = z.object({
+  title: z.string().trim().min(3).max(40),
+  first: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  weeks: whole(1, MAX_WEEKS).default(2),
+  classIds: z.array(z.string().min(1)).min(MIN_CLASSES, "Хоёроос дээш анги сонгоно уу").max(100),
 });
 
 export const adminQuestStatusSchema = z.object({
@@ -45,7 +54,8 @@ export const adminShopItemSchema = z
   .object({
     name: z.string().trim().min(1).max(60),
     description: z.string().trim().min(1).max(300),
-    price: whole(1, 1_000_000),
+    /** 0: the shop does not sell it, an event or a contest gives it */
+    price: whole(0, 1_000_000),
     itemType: z.enum(["TITLE", "BUFF", "DEBUFF", "XP_BOOST", "QUEST_REROLL", "AVATAR_FRAME"]),
     value: z.string().trim().min(1).max(100),
     iconEmoji: z.string().trim().max(16).optional(),

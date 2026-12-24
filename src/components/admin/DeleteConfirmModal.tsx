@@ -8,6 +8,7 @@ const WHAT_GOES: Record<DeleteTarget["type"], string> = {
   quest: "Энэ quest дээр ирсэн зургууд хамт устна.",
   shopItem: "Худалдаж авсан хүмүүсийн цүнхнээс ч алга болно.",
   lobby: "Багийн quest, чат, зургууд хамт устна.",
+  contest: "Тэмцээний дүн устна. Хийсэн quest, XP, авсан шагнал үлдэнэ.",
 };
 
 export default function DeleteConfirmModal({ target, onClose, onConfirm }: { target: DeleteTarget; onClose: () => void; onConfirm: () => void }) {

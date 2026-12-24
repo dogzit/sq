@@ -52,7 +52,7 @@ export default function LoginPage() {
   return (
     <AuthScreen
       title="Буцаад ирсэн үү?"
-      lead="Boss чамайг хүлээж байна."
+      lead="Босс чамайг хүлээж байна."
       footer={
         <>
           Бүртгэлгүй юу?{" "}

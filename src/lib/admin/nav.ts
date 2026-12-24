@@ -1,4 +1,4 @@
-import { Camera, Clock3, Flag, Gauge, Medal, Megaphone, MessageCircleQuestion, PencilLine, ShoppingBag, Sparkles, UserRound, Users, Zap, type LucideIcon } from "lucide-react";
+import { Camera, Clock3, Flag, Gauge, Medal, Megaphone, MessageCircleQuestion, PencilLine, ShoppingBag, Sparkles, Swords, UserRound, Users, Zap, type LucideIcon } from "lucide-react";
 import type { AdminStats } from "./types";
 
 type NavItem = { href: string; label: string; icon: LucideIcon; count?: (s: AdminStats) => number };
@@ -12,6 +12,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/quests", label: "Идэвхтэй quest", icon: Zap },
   { href: "/admin/users", label: "Хүмүүс", icon: UserRound },
   { href: "/admin/lobbies", label: "Баг, анги", icon: Users, count: (s) => s.classRequestCount },
+  { href: "/admin/contests", label: "Тэмцээн", icon: Swords },
   { href: "/admin/shop", label: "Дэлгүүр", icon: ShoppingBag },
   { href: "/admin/achievements", label: "Шагнал", icon: Medal },
   { href: "/admin/effects", label: "Ид шид", icon: Sparkles },

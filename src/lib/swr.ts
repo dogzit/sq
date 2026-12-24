@@ -3,6 +3,7 @@ import useSWR, { type SWRConfiguration } from "swr";
 import type { BossState } from "@/lib/boss";
 import type { ClassRank } from "@/lib/classroom";
 import { everyMinute } from "@/lib/clock";
+import type { ContestView } from "@/lib/contest";
 import { eventById, liveEvent, shownEvent } from "@/lib/events";
 import type { PairState, SingleState } from "@/lib/pair";
 import type { MonthPhotos, Recap } from "@/lib/recap";
@@ -122,6 +123,14 @@ export function useLobby(lobbyId: string) {
 export function useClasses() {
   const { data, error, isLoading } = useSWR<{ classes: ClassRank[] }>("/api/classes", fetcher, { ...defaultConfig, dedupingInterval: 60_000 });
   return { classes: data?.classes ?? [], isLoading, isError: error };
+}
+
+/** The contest that my class is in. Only people in a class ask for it. */
+export function useContest() {
+  const { lobbies, isLoading: waits } = useLobbies();
+  const inClass = (lobbies as { kind: string }[]).some((l) => l.kind === "CLASSROOM");
+  const { data, error, isLoading, mutate } = useSWR<{ contest: ContestView | null }>(inClass ? "/api/contest" : null, fetcher, defaultConfig);
+  return { contest: data?.contest ?? null, isLoading: waits || isLoading, isError: error, mutate };
 }
 
 export function useSubmissions(questId?: string) {

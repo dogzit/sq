@@ -3,12 +3,14 @@ import Link from "next/link";
 import { Check, Clock } from "lucide-react";
 import Boss from "@/components/boss/Boss";
 import CityScene from "@/components/boss/CityScene";
+import FourBosses from "@/components/contest/FourBosses";
 import PillarIcon from "@/components/PillarIcon";
 import QrCode from "@/components/QrCode";
 import { appBaseUrl } from "@/lib/app-url";
 import { getSessionUser } from "@/lib/auth";
 import { CLASS_QUESTS } from "@/lib/class-quests";
 import { CLASS_SIZE, TEAM_SIZE } from "@/lib/classroom-rules";
+import { CONTACT_EMAIL } from "@/lib/legal";
 import { PILLAR_INFO } from "@/lib/pillars";
 import { StartClass, TellTeacher } from "./ClassButtons";
 
@@ -20,7 +22,7 @@ export const metadata: Metadata = {
 const STEPS = [
   { title: "Ангиа үүсгэнэ", text: `Ангийн нэр, сургуулиа бичээд явуулна. Жинхэнэ анги мөн эсэхийг бид шалгадаг. Тэр болтол ${TEAM_SIZE} хүн, дараа нь ${CLASS_SIZE} хүртэл хүн орно.` },
   { title: "Зурагт хуудсаа хадна", text: "QR кодтой хуудас, эцэг эхэд өгөх захидал хоёр бэлэн гарч ирнэ. Хэвлээд тараахад л болно." },
-  { title: "Өглөө бүр даалгавар ирнэ", text: "Өдөрт таван даалгавар. Сурагч дуртайгаа хийгээд зургаа авна. Ангийнхан нь баталбал долоо хоногийн boss цохиулна." },
+  { title: "Өглөө бүр даалгавар ирнэ", text: "Өдөрт таван даалгавар. Сурагч дуртайгаа хийгээд зургаа авна. Ангийнхан нь баталбал долоо хоногийн босс цохиулна." },
 ];
 
 /** One real quest of each kind */
@@ -31,12 +33,12 @@ const SAFE = [
   "Зураг ангиасаа гардаггүй. Ангийнхан, багш, манай админ л харна.",
   "Зохисгүй зураг, сэтгэгдлийг та өөрөө шууд устгана.",
   "18 хүрээгүй сурагч эцэг эх нь имэйлээр зөвшөөрсний дараа л ордог.",
-  "Ангиудын чансаанд анги, сургуулийн нэр л гарна. Хүүхдийн нэр гарахгүй.",
+  "Чансаа, тэмцээнд анги, сургуулийн нэр л гарна. Хүүхдийн нэр гарахгүй.",
   "Зар сурталчилгаа, төлбөр байхгүй.",
 ];
 
 const NEEDS = [
-  { title: "Өдөрт хэдхэн минут", text: "Шинэ зургуудыг гүйлгэж хараад, тохирохгүйг нь устгана. Даалгавар, оноо, boss өөрөө явна." },
+  { title: "Өдөрт хэдхэн минут", text: "Шинэ зургуудыг гүйлгэж хараад, тохирохгүйг нь устгана. Даалгавар, оноо, босс өөрөө явна." },
   { title: "Хичээлийн цаг орохгүй", text: "Даалгавар бүр завсарлага эсвэл хичээлийн дараа багтана. Амралтын өдөр гэрт хийх даалгавар ирнэ." },
   { title: "Хэнийг ч албадахгүй", text: "Орох эсэхээ сурагч, эцэг эх хоёр шийднэ. Ангийн дүн, ирцтэй холбоогүй." },
 ];
@@ -50,7 +52,7 @@ function Poster({ url }: { url: string }) {
       <span className="absolute -left-6 -top-2 h-7 w-20 -rotate-[38deg] bg-[#F4E3A1]/85" aria-hidden="true" />
       <span className="absolute -right-6 -top-2 h-7 w-20 rotate-[34deg] bg-[#F4E3A1]/85" aria-hidden="true" />
       <p className="font-display text-6xl font-black leading-none">10А</p>
-      <p className="-mx-7 mt-3 -rotate-1 bg-[#C8FF3D] py-1.5 font-display text-[13px] font-extrabold">Утсаа тавь. Boss-ыг хамтдаа ял.</p>
+      <p className="-mx-7 mt-3 -rotate-1 bg-[#C8FF3D] py-1.5 font-display text-[13px] font-extrabold">Утсаа тавь. Боссыг хамтдаа ял.</p>
       <div className="relative mt-2 h-24 overflow-hidden">
         <Boss id="SCROLL" className="absolute -left-1 top-0 w-36" />
         <p className="absolute right-0 top-2 rounded-2xl rounded-bl-sm bg-[#14101F] px-3 py-2 text-[13px] font-bold leading-tight text-white">Битгий<br />уншуулаарай!</p>
@@ -74,7 +76,7 @@ export default async function ClassPage() {
             <div>
               <h1 className="font-display text-[clamp(2.1rem,8.4vw,4.1rem)] font-black leading-[1.04] [text-shadow:0_3px_24px_rgba(0,0,0,.45)] [text-wrap:balance]">Завсарлагаанаар бие биеэ хардаг анги</h1>
               <p className="mt-4 max-w-[34rem] text-[17px] font-medium leading-relaxed text-white/90 [text-shadow:0_1px_10px_rgba(0,0,0,.6)]">
-                SideQuest өдөр бүр ангид тань утасгүй хийх богино даалгавар өгнө. Сурагчид хийснээ бие биедээ баталж, долоо хоногийн boss-ыг ангиараа ялна. Үнэгүй.
+                SideQuest өдөр бүр ангид тань утасгүй хийх богино даалгавар өгнө. Сурагчид хийснээ бие биедээ баталж, долоо хоногийн боссыг ангиараа ялна. Үнэгүй.
               </p>
               <div className="mt-6"><StartClass signedIn={!!user} /></div>
             </div>
@@ -111,6 +113,19 @@ export default async function ClassPage() {
         </ul>
       </section>
 
+      <section className="mt-14 bg-[#3B1A94]">
+        <div className="mx-auto grid max-w-5xl items-center gap-x-14 gap-y-6 px-5 py-14 md:grid-cols-2">
+          <FourBosses hp={1} maxHp={1} className="mx-auto w-full max-w-[24rem]" />
+          <div>
+            <h2 className={H2}>Хоёр анги бол тэмцээн</h2>
+            <p className="mt-4 max-w-md text-[17px] font-medium leading-relaxed text-white/90">
+              Хоёр долоо хоног, дөрвөн босс, бүгд нэг дор. Сурагч бүр өдөрт нэг л удаа цохино. Тиймээс ганц хурдан хүүхэд биш, бүх анги хэрэг болно.
+            </p>
+            <p className="mt-3 max-w-md text-[17px] font-medium leading-relaxed text-white/90">Өөр анги, өөр сургуультай өрсөлдөх бол {CONTACT_EMAIL ? <a href={`mailto:${CONTACT_EMAIL}`} className="font-bold underline underline-offset-4">бидэнд бичээрэй</a> : "бидэнд хэлээрэй"}. Тэмцээнийг бид нээж өгнө.</p>
+          </div>
+        </div>
+      </section>
+
       <section className="mx-auto grid max-w-5xl gap-14 px-5 py-20 md:grid-cols-2">
         <div>
           <h2 className={H2}>Хүүхдийн аюулгүй байдал</h2>
@@ -137,7 +152,7 @@ export default async function ClassPage() {
       </section>
 
       <CityScene sky="clear" moon={false} className="px-5 pb-4 pt-24 text-center">
-        <h2 className="mx-auto max-w-2xl font-display text-[clamp(1.9rem,7vw,3.2rem)] font-black leading-[1.05] [text-wrap:balance]">Boss танай ангийг хүлээж байна</h2>
+        <h2 className="mx-auto max-w-2xl font-display text-[clamp(1.9rem,7vw,3.2rem)] font-black leading-[1.05] [text-wrap:balance]">Босс танай ангийг хүлээж байна</h2>
         <div className="mt-8"><StartClass signedIn={!!user} /></div>
         <div className="mt-10">
           <p className="mb-3 font-semibold">Сурагч уу?</p>
