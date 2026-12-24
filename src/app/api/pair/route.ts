@@ -11,8 +11,9 @@ import { resolveExpiredSubmissions } from "@/lib/submissions";
 export const GET = pairRoute(async (user) => {
   const pair = await activePair(user.id);
   if (!pair) return { pair: null, single: await singleState(user.id) };
-  const [{ date, harsh }] = await Promise.all([getDayContext(), resolveExpiredSubmissions({ pairId: pair.id })]);
-  return { pair: await pairState(pair, user.id, { month: Number(date.slice(5, 7)), harsh }), single: null };
+  const both = await prisma.user.findMany({ where: { id: { in: [pair.askerId, pair.partnerId] } }, select: { town: true } });
+  const [{ date, harsh, away, apart }] = await Promise.all([getDayContext(both.map((u) => u.town)), resolveExpiredSubmissions({ pairId: pair.id })]);
+  return { pair: await pairState(pair, user.id, { month: Number(date.slice(5, 7)), harsh, capital: !away && !apart }), single: null };
 });
 
 /** Ask a friend to become a pair. */

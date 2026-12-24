@@ -34,6 +34,8 @@ export interface DateIdea {
   long?: true;
   /** Months (1-12) in which it makes sense */
   months?: number[];
+  /** Only where its places are */
+  capital?: true;
 }
 
 const WINTER = [11, 12, 1, 2, 3];
@@ -50,10 +52,10 @@ export const DATE_IDEAS: DateIdea[] = [
   { id: "one-earphone", title: "🎧 Нэг чихэвч, хоёр дуу", description: "Чихэвчээ хуваагаад тус бүр нэг дуу сонсго. Яагаад энэ дуу гэдгээ хэл.", pillar: "CONNECT", minutes: 15 },
   { id: "read-aloud", title: "📚 Чанга унших цаг", description: "Нэг ном сонгоод ээлжлээд нэг нэг хуудас чанга унш. Дүр бүрийг өөр хоолойгоор.", pillar: "CONNECT", minutes: 30 },
   { id: "museum-hunt", title: "🏛️ Музейн хамгийн хачин зүйл", description: "Тус бүр хамгийн хачин үзмэрээ олоод нөгөөдөө тайлбарла. Зураг авч болох эсэхийг эхлээд асуу.", pillar: "EXPLORE", minutes: 90, places: ["chinggis", "national", "choijin", "bogd"] },
-  { id: "bridge-wish", title: "🌉 Гүүрэн дээрх хүсэл", description: "Гүүрний дундаас хотоо харж байгаад нэг нэг хүсэл хэл. Биелэх нь удахгүй.", pillar: "CONNECT", minutes: 20, places: ["bridge"] },
+  { id: "bridge-wish", title: "🌉 Гүүрэн дээрх хүсэл", description: "Гүүрний дундаас хотоо харж байгаад нэг нэг хүсэл хэл. Биелэх нь удахгүй.", pillar: "CONNECT", minutes: 20, places: ["bridge"], capital: true },
   { id: "minute-portrait", title: "🎨 60 секундийн хөрөг", description: "Цаг тавиад бие биеэ нэг минутад зур. Арилгуур хэрэглэхгүй. Хоёр зургаа зэрэгцүүлээд ав.", pillar: "CREATE", minutes: 10 },
   { id: "one-song-dance", title: "🕺 Нэг дууны бүжиг", description: "Нэг дуунд зориулж дөрвөн хөдөлгөөн зохиогоод хамт бүжигл. Хэн ч харахгүй байгаа.", pillar: "MOVE", minutes: 20 },
-  { id: "pigeons", title: "🕊️ Гандангийн тагтаа", description: "Гандан орж тагтаанд тариа цацаж өг. Нэг тагтаанд хамтдаа нэр өг.", pillar: "KIND", minutes: 40, places: ["gandan"], long: true },
+  { id: "pigeons", title: "🕊️ Гандангийн тагтаа", description: "Гандан орж тагтаанд тариа цацаж өг. Нэг тагтаанд хамтдаа нэр өг.", pillar: "KIND", minutes: 40, places: ["gandan"], long: true, capital: true },
   { id: "future-letter", title: "💌 Нэг сарын дараах захидал", description: "Бие биедээ богино захидал бичээд дугтуйл. Дээр нь нэг сарын дараах огноог бич, түүнээс өмнө онгойлгохгүй.", pillar: "CREATE", minutes: 20 },
   { id: "good-deed", title: "🧣 Хоёр хүний сайн үйл", description: "Хамтдаа нэг хүнд тусал: цас цэвэрлэ, юм өргөлц, хаалга бариарай. Талархсан үгийг нь санаж ав.", pillar: "KIND", minutes: 30 },
   { id: "three-ingredients", title: "🍳 Гурван орцтой хоол", description: "Хөргөгчнөөс гурван орц сонгоод хамт хоол хий. Нэрийг нь хоёулаа зохио.", pillar: "CREATE", minutes: 45 },
@@ -61,7 +63,7 @@ export const DATE_IDEAS: DateIdea[] = [
   { id: "shagai", title: "🐏 Дөрвөн бэрх", description: "Дөрвөн шагай хаяад хоёулаа нэг нэг юм таамагла. Дөрвөн бэрх буутал нь зогсохгүй.", pillar: "CONNECT", minutes: 20 },
   { id: "new-year-lights", title: "🎄 Гэрлийн зам", description: "Шинэ жилийн гэрэл чимэглэл хамгийн гоё газрыг олоод тэр дор нь зургаа ав.", pillar: "EXPLORE", minutes: 30, months: [12, 1], places: ["square", "store"] },
   { id: "colour-hunt", title: "🟡 Нэг өнгийн ан", description: "Нэг өнгө сонго. Тэр өнгөтэй арван зүйлийг гудамжнаас хэн түрүүлж олох вэ?", pillar: "EXPLORE", minutes: 30, places: ["garden", "square"], long: true },
-  { id: "zaisan-steps", title: "⛰️ Зайсангийн шат", description: "Шатны гишгүүрийг хоёулаа тоолоод ор. Өөр өөр тоо гарвал дахиад нэг удаа!", pillar: "MOVE", minutes: 45, places: ["zaisan"], long: true },
+  { id: "zaisan-steps", title: "⛰️ Зайсангийн шат", description: "Шатны гишгүүрийг хоёулаа тоолоод ор. Өөр өөр тоо гарвал дахиад нэг удаа!", pillar: "MOVE", minutes: 45, places: ["zaisan"], long: true, capital: true },
   { id: "winter-ice-cream", title: "🍦 Хүйтэнд зайрмаг", description: "Гадаа хүйтэн байхад дотор зайрмаг ид. Хэн түрүүлж тархиа хөлдөөх вэ?", pillar: "CONNECT", minutes: 20, months: WINTER },
   { id: "one-plant", title: "🌱 Нэг ургамал, хоёр эзэн", description: "Нэг үр эсвэл мөчир тариад нэр өг. Долоо хоног бүр ээлжилж усална.", pillar: "CREATE", minutes: 20 },
   { id: "childhood", title: "🧸 Хүүхэд насны түүх", description: "Хамгийн хөгжилтэй хүүхэд насны түүхээ бие биедээ ярь. Инээж байгаа царайгаа зургаар ав.", pillar: "CONNECT", minutes: 20 },
@@ -92,11 +94,19 @@ const hash = (text: string) => {
   return h >>> 0;
 };
 
+/** What the cards depend on. It is the same for both people of a pair. */
+export interface PairDay {
+  month: number;
+  harsh: boolean;
+  /** Both live in Ulaanbaatar, where the places are */
+  capital?: boolean;
+}
+
 /** The cards still to swipe, in the same order for both people, so that likes can meet. */
-export function deckFor(pairId: string, seen: string[], { month, harsh }: { month: number; harsh: boolean }): DateIdea[] {
+export function deckFor(pairId: string, seen: string[], { month, harsh, capital = true }: PairDay): DateIdea[] {
   const gone = new Set(seen);
   return DATE_IDEAS
-    .filter((i) => !gone.has(i.id) && (!i.months || i.months.includes(month)) && !(i.long && harsh))
+    .filter((i) => !gone.has(i.id) && (!i.months || i.months.includes(month)) && !(i.long && harsh) && (capital || !i.capital))
     .sort((a, b) => hash(pairId + a.id) - hash(pairId + b.id));
 }
 

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { INVITE_MARK } from "@/lib/invite-rules";
 import { ADULT_AGE, MIN_AGE } from "@/lib/legal";
 import { ageFromBirthDate } from "@/lib/mongolia-time";
+import { isTown } from "@/lib/towns";
 
 export const loginSchema = z.object({
   email: z.string().email("Имэйл буруу байна"),
@@ -98,6 +99,7 @@ export const completeProfileSchema = z.object({
   phone: z.string().trim().max(20, "Утасны дугаар хэт урт").nullish(),
   interests: z.array(z.string().trim().min(1).max(40)).max(20, "Сонирхол 20-оос ихгүй"),
   bio: z.string().trim().max(120, "Bio 120 тэмдэгтээс ихгүй").nullish(),
+  town: z.string().refine(isTown, "Амьдардаг газраа жагсаалтаас сонгоно уу").optional(),
 });
 
 export const REPORT_REASONS = ["BULLYING", "SEXUAL", "DANGER", "HATE", "SPAM", "OTHER"] as const;

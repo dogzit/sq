@@ -9,6 +9,7 @@ import TopBar from "@/components/TopBar";
 import UserAvatar from "@/components/UserAvatar";
 import { FadeIn } from "@/components/AnimatedList";
 import { useLobbies, useLocations, useUser } from "@/lib/swr";
+import { townOf } from "@/lib/towns";
 import { getPusherClient, lobbyChannelName, userChannelName } from "@/lib/pusher-client";
 import type { FriendLocation } from "@/components/MapView";
 
@@ -303,14 +304,14 @@ export default function MapPage() {
           <EmptyState />
         ) : fogOfWar && !isLoading ? (
           <>
-            <MapView locations={[]} myPosition={myPos} me={user ? {
+            <MapView locations={[]} myPosition={myPos} home={townOf(user?.town).at} me={user ? {
               displayName: user.displayName,
               avatarUrl: user.avatarUrl ?? null,
               equippedFrameValue: user.equippedFrameValue ?? null,
             } : null} />
             <FogOverlay />
           </>
-        ) : isLoading ? (
+        ) : isLoading || !user ? (
           <div className="h-full">
             <div className="skeleton-shimmer h-full w-full" />
           </div>
@@ -318,6 +319,7 @@ export default function MapPage() {
           <MapView
             locations={mergedLocations}
             myPosition={myPos}
+            home={townOf(user?.town).at}
             me={user ? {
               displayName: user.displayName,
               avatarUrl: user.avatarUrl ?? null,

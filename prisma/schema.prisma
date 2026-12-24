@@ -54,6 +54,8 @@ model User {
   invitedById            String?
   /// Morning and evening reminders on the phone
   reminders              Boolean             @default(true)
+  /// Where the weather and the quests are for, a key from src/lib/towns.ts. Chosen by hand. Null = the capital.
+  town                   String?
   sentEffects            ActiveEffect[]      @relation("EffectCaster")
   receivedEffects        ActiveEffect[]      @relation("EffectTarget")
   albums                 Album[]

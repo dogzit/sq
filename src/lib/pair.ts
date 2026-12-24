@@ -4,7 +4,7 @@ import type { Tx } from "@/lib/economy";
 import { ADULT_AGE, MIN_AGE, VISIBLE } from "@/lib/legal";
 import { ageFromBirthDate, mongoliaDateKey, mongoliaStartOfDay, previousDateKey } from "@/lib/mongolia-time";
 import { createNotification } from "@/lib/notifications";
-import { DATE_IDEAS, deckFor, kmBetween, milestoneOn, nextMilestone, petStage, questionFor } from "@/lib/pair-content";
+import { DATE_IDEAS, deckFor, kmBetween, milestoneOn, nextMilestone, petStage, questionFor, type PairDay } from "@/lib/pair-content";
 
 const DAY_MS = 86_400_000;
 /** People this far apart in age cannot become a pair. */
@@ -259,7 +259,7 @@ const PHOTOS = 30;
 const MEMORIES = 14;
 
 /** Everything the page of the two needs, seen from one side. */
-export async function pairState(pair: Pair, userId: string, { month, harsh }: { month: number; harsh: boolean }) {
+export async function pairState(pair: Pair, userId: string, { month, harsh, capital }: Required<PairDay>) {
   const side = sideOf(pair, userId);
   const other: Side = side === "asker" ? "partner" : "asker";
   const now = Date.now();
@@ -328,7 +328,9 @@ export async function pairState(pair: Pair, userId: string, { month, harsh }: { 
       .filter((d) => d !== page && d.askerAnswer && d.partnerAnswer)
       .slice(0, MEMORIES)
       .map((d) => ({ day: d.day.toISOString().slice(0, 10), question: d.question, mine: own<string>(d, side, "Answer"), theirs: own<string>(d, other, "Answer") })),
-    deck: deckFor(pair.id, swipes.map((s) => s.ideaId), { month, harsh }).map((i) => i.id),
+    deck: deckFor(pair.id, swipes.map((s) => s.ideaId), { month, harsh, capital }).map((i) => i.id),
+    /** Whether the places of the ideas are near them */
+    capital,
     passed: swipes.filter((s) => !s.liked).length,
     liked,
     canStart: startedToday === 0,

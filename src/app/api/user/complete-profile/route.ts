@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
   }
-  const { phone, interests, bio } = parsed.data;
+  const { phone, interests, bio, town } = parsed.data;
 
   const updated = await prisma.user.update({
     where: { id: user.id },
@@ -22,6 +22,7 @@ export async function POST(req: NextRequest) {
       ...(phone !== undefined && { phone: phone || null }),
       interests,
       bio: bio || null,
+      town,
       isProfileComplete: true,
     },
     select: {

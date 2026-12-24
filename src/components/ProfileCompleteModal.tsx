@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useUser } from "@/lib/swr";
-import { ArrowLeft, Check, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, X } from "lucide-react";
 import { toast } from "sonner";
 import AvatarUpload from "@/components/AvatarUpload";
+import TownOptions from "@/components/TownOptions";
 import Boss from "@/components/boss/Boss";
+import { CAPITAL, townOf } from "@/lib/towns";
 
 const INTERESTS = [
   "Гадаа спорт",
@@ -40,6 +42,7 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
   const { user, isLoading, mutate } = useUser();
   const [step, setStep] = useState(0);
   const [bio, setBio] = useState("");
+  const [town, setTown] = useState(CAPITAL.id);
   const [selected, setSelected] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -52,6 +55,7 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
       lastOpen.current = true;
       setStep(0);
       setBio(user.bio ?? "");
+      setTown(townOf(user.town).id);
       setSelected(user.interests ?? []);
     } else if (!open) {
       lastOpen.current = false;
@@ -78,7 +82,7 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
       const res = await fetch("/api/user/complete-profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ interests: selected, bio }),
+        body: JSON.stringify({ interests: selected, bio, town }),
       });
       if (!res.ok) throw new Error();
       await mutate(undefined, { revalidate: true });
@@ -156,6 +160,16 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
                   placeholder="Шөнө скроллддог, өглөө харамсдаг"
                   className={`mt-2 resize-none py-3 font-normal ${FIELD}`}
                 />
+              </label>
+              <label className="mt-4 block font-semibold">
+                Хаана амьдардаг вэ?
+                <span className="relative mt-2 block">
+                  <select value={town} onChange={(e) => setTown(e.target.value)} aria-describedby="town-why" className={`min-h-12 appearance-none pr-10 font-normal ${FIELD}`}>
+                    <TownOptions />
+                  </select>
+                  <ChevronDown size={19} aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                </span>
+                <span id="town-why" className="mt-1.5 block text-sm font-normal leading-snug text-muted-foreground">Quest-ийг чинь тэндхийн цаг агаарт тохируулна. Бусдад харагдахгүй.</span>
               </label>
             </div>
           )}

@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import Boss from "@/components/boss/Boss";
 import CityScene from "@/components/boss/CityScene";
 import HpBar from "@/components/boss/HpBar";
+import WeatherChip from "@/components/boss/WeatherChip";
 import UserAvatar from "@/components/UserAvatar";
 import { bossOfWeek, tauntFor } from "@/lib/bosses";
 import { buzz } from "@/lib/haptics";
@@ -96,12 +97,7 @@ export default function BossStage({ lobbyId, linked = false }: { lobbyId?: strin
                 <Clock size={12} aria-hidden="true" /> {timeLeft(battle.endsAt)}
               </span>
             )}
-            {weather && (
-              <span className="rounded-full bg-black/45 px-2.5 py-1 backdrop-blur-sm tnum" title="Цаг агаарын мэдээ: MET Norway, CC BY 4.0">
-                {weather.now > 0 ? "+" : ""}
-                {weather.now}° <span className="font-normal text-white/75">MET Norway</span>
-              </span>
-            )}
+            <WeatherChip />
           </div>
         </div>
 

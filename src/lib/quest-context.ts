@@ -1,4 +1,5 @@
 import { mongoliaDateKey } from "@/lib/mongolia-time";
+import { CAPITAL, townsOf } from "@/lib/towns";
 import { getWeather, type DayWeather } from "@/lib/weather";
 
 const WEEKDAYS = ["Ням", "Даваа", "Мягмар", "Лхагва", "Пүрэв", "Баасан", "Бямба"];
@@ -32,6 +33,12 @@ export interface DayContext {
   weather: DayWeather | null;
   /** No long outdoor quests today */
   harsh: boolean;
+  /** Most of them live outside the capital */
+  away?: boolean;
+  /** They live in different towns and cannot meet today */
+  apart?: boolean;
+  /** Somebody lives in a town without city buses */
+  noBus?: boolean;
 }
 
 export function isHarsh(weather: DayWeather | null, month: number): boolean {
@@ -39,11 +46,16 @@ export function isHarsh(weather: DayWeather | null, month: number): boolean {
   return month === 12 || month === 1;
 }
 
-export async function getDayContext(now = new Date()): Promise<DayContext> {
+/**
+ * The day of a group, by the towns that its people chose. The words go by the town where most of them live,
+ * the care by the worst weather of all: nobody is sent out into -30° because the others have it warmer.
+ */
+export async function getDayContext(people: (string | null)[] = [], now = new Date()): Promise<DayContext> {
   const date = mongoliaDateKey(now);
   const month = Number(date.slice(5, 7));
   const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
-  const weather = await getWeather();
+  const towns = townsOf(people);
+  const forecasts = await Promise.all(towns.map((t) => getWeather(t)));
   let occasion = DAYS[date.slice(5)] ?? null;
   if (!occasion && month === 12 && Number(date.slice(8)) >= 20) occasion = "Шинэ жилийн өмнөх өдрүүд";
   return {
@@ -52,8 +64,11 @@ export async function getDayContext(now = new Date()): Promise<DayContext> {
     weekend: dow === 0 || dow === 6,
     season: SEASONS[month],
     occasion,
-    weather,
-    harsh: isHarsh(weather, month),
+    weather: forecasts[0],
+    harsh: forecasts.some((weather) => isHarsh(weather, month)),
+    away: towns[0] !== CAPITAL,
+    apart: towns.length > 1,
+    noBus: towns.some((t) => !t.buses),
   };
 }
 
@@ -66,8 +81,10 @@ export function describeDay(ctx: DayContext): string {
     `Огноо: ${ctx.date}, ${ctx.weekday} гараг (${ctx.weekend ? "амралтын өдөр" : "хичээлийн өдөр"}), ${ctx.season}.`,
     ctx.occasion ? `Онцлог: ${ctx.occasion}.` : null,
     w
-      ? `Улаанбаатарын цаг агаар: ${w.min}°-аас ${w.max}°, ${SKY_MN[w.sky]}${w.windy ? ", салхитай" : ""}.`
+      ? `${ctx.away ? "Аймгийн төвийн" : "Улаанбаатарын"} цаг агаар: ${w.min}°-аас ${w.max}°, ${SKY_MN[w.sky]}${w.windy ? ", салхитай" : ""}.`
       : null,
+    ctx.away ? "Тоглогчид аймгийн төвд амьдардаг. Зөвхөн Улаанбаатарт байдаг газар, үйлчилгээг бүү дурд." : null,
+    ctx.apart ? "Багийнхан өөр өөр хотод байгаа тул өнөөдөр уулзаж чадахгүй. Хүн бүр байгаа газраа хийж чадах quest зохио." : null,
     ctx.harsh
       ? "Гадаа удаан байхад аюултай. Гадаа хийх quest 10 минутаас хэтрэхгүй, дулаан хувцастай, хөдөлж байж хийнэ. Гадаа зогсоож, даартал эсвэл цантах хүртэл хүлээлгэж болохгүй."
       : null,

@@ -1813,6 +1813,49 @@ describe.skipIf(!url)("routes against Postgres", () => {
     });
   });
 
+  describe("the town somebody lives in", () => {
+    it("is chosen from the list, shapes the day of the team, and stays private", async () => {
+      const { PUT: choose } = await import("@/app/api/user/town/route");
+      const { GET: me } = await import("@/app/api/auth/me/route");
+      const { GET: profile } = await import("@/app/api/users/[username]/route");
+      const { POST: complete } = await import("@/app/api/user/complete-profile/route");
+      const { lobbyBrief, fillDailyQuests } = await import("@/lib/quests");
+      const [a, b] = [await makeUser(), await makeUser()];
+      await befriend(a, b);
+      const team = await makeLobby([a, b]);
+      expect((await call(a, me)).data.user.town).toBeNull();
+      for (const town of ["Уханы", "toString", null, 5]) expect((await call(a, choose, { body: { town } })).status).toBe(400);
+      expect((await call(a, choose, { body: { town: "khovd" } })).status).toBe(200);
+      expect((await call(a, me)).data.user.town).toBe("khovd");
+      expect((await lobbyBrief(team.id)).towns!.sort()).toEqual(["khovd", null]);
+      expect(await fillDailyQuests(team.id, { ai: false })).toBe(5);
+
+      const seen = await call(b, profile, { params: { username: a.username } });
+      expect(seen.status).toBe(200);
+      expect(JSON.stringify(seen.data)).not.toMatch(/town|khovd/);
+
+      // The profile form sends it too, and an old app that does not know it changes nothing
+      const body = { interests: ["Кино", "Кофе"], bio: "" };
+      expect((await call(a, complete, { body: { ...body, town: "atlantis" } })).status).toBe(400);
+      expect((await call(a, complete, { body })).status).toBe(200);
+      expect((await fresh(a))!.town).toBe("khovd");
+      expect((await call(a, complete, { body: { ...body, town: "darkhan" } })).status).toBe(200);
+      expect((await fresh(a))!.town).toBe("darkhan");
+    });
+
+    it("gives both of a pair the same cards", async () => {
+      const { GET } = await import("@/app/api/pair/route");
+      const [a, b] = [await makeUser({ birthDate: new Date(birthday(20)), town: "murun" }), await makeUser({ birthDate: new Date(birthday(20)) })];
+      await db.pair.create({ data: { askerId: a.id, partnerId: b.id, startedAt: new Date() } });
+      const [one, two] = [(await call(a, GET)).data.pair, (await call(b, GET)).data.pair];
+      expect(one.capital).toBe(false);
+      expect(one.deck).toEqual(two.deck);
+      expect(one.deck).not.toContain("bridge-wish");
+      await db.user.update({ where: { id: a.id }, data: { town: "ulaanbaatar" } });
+      expect((await call(b, GET)).data.pair).toMatchObject({ capital: true, deck: expect.arrayContaining(["bridge-wish"]) });
+    });
+  });
+
   describe("certificates", () => {
     const route = () => import("@/app/api/certificates/route");
     const done = async (u: User, times: number) => {

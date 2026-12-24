@@ -23,6 +23,8 @@ interface MapViewProps {
   locations: FriendLocation[];
   myPosition: { lat: number; lng: number; accuracy?: number | null } | null;
   me?: { displayName: string; avatarUrl: string | null; equippedFrameValue?: string | null } | null;
+  /** Where the map starts when nobody is on it */
+  home: readonly [number, number];
   focusUserId?: string | null;
   onFocused?: () => void;
 }
@@ -176,6 +178,7 @@ export default function MapView({
   locations,
   myPosition,
   me,
+  home,
   focusUserId,
   onFocused,
 }: MapViewProps) {
@@ -190,7 +193,7 @@ export default function MapView({
     ? [myPosition.lat, myPosition.lng]
     : locations.length > 0
       ? [locations[0].latitude, locations[0].longitude]
-      : [47.9184, 106.9177];
+      : [home[0], home[1]];
 
   const allPositions: [number, number][] = useMemo(() => {
     const arr: [number, number][] = locations.map((l) => [l.latitude, l.longitude]);

@@ -10,6 +10,8 @@ export interface PoolQuest {
   bonusClass: "TANK" | "MAGE" | "CLOWN" | "NONE";
   /** Needs the whole team, so nobody gets it alone */
   team?: true;
+  /** Needs city buses */
+  bus?: true;
   /** Only in this season, as quest-context.ts names it */
   season?: "өвөл" | "зун";
 }
@@ -24,7 +26,7 @@ export const QUEST_POOL: PoolQuest[] = [
   { title: "🪜 Лифтгүй өдөр", description: "Өнөөдөр лифтээр биш шатаар 5 давхар өгс. Дээд давхрын дугаартай зураг ав.", pillar: "MOVE", difficulty: "EASY", minutes: 10, outdoor: false, bonusClass: "TANK" },
   { title: "🧱 Ханын хаан", description: "Хананд нуруугаа наан сууж 90 секунд тэс. Хажууд чинь хэн нэгэн секунд тоолж, зургийг чинь авна.", pillar: "MOVE", difficulty: "MEDIUM", minutes: 10, outdoor: false, bonusClass: "TANK" },
   { title: "💃 Дэлгэцгүй бүжиг", description: "Нэг дууг эхнээс нь дуустал зогсолтгүй бүжиглэ. Хамгийн галзуу хөдөлгөөнөө зураг болго.", pillar: "MOVE", difficulty: "MEDIUM", minutes: 10, outdoor: false, bonusClass: "CLOWN" },
-  { title: "🚌 Нэг буудал эрт", description: "Автобуснаас нэг буудлын өмнө бууж, үлдсэн замаа алх. Замд харсан хамгийн сонин зүйлээ зураг ав.", pillar: "MOVE", difficulty: "MEDIUM", minutes: 20, outdoor: true, bonusClass: "TANK" },
+  { title: "🚌 Нэг буудал эрт", description: "Автобуснаас нэг буудлын өмнө бууж, үлдсэн замаа алх. Замд харсан хамгийн сонин зүйлээ зураг ав.", pillar: "MOVE", difficulty: "MEDIUM", minutes: 20, outdoor: true, bonusClass: "TANK", bus: true },
   { title: "🏔️ Оргилын зураг", description: "Ойролцоох толгой, гүүр, давхрын хамгийн өндөр цэгт гарч, хотоо доороо үлдээсэн зураг ав.", pillar: "MOVE", difficulty: "HARD", minutes: 60, outdoor: true, bonusClass: "TANK" },
   { title: "🤸 Багийн 100", description: "Баг нийлээд нийт 100 суулт хий. Хэн хэдийг хийснээ цаасан дээр бичиж хамт зургаа ав.", pillar: "MOVE", difficulty: "HARD", minutes: 25, outdoor: false, bonusClass: "TANK", team: true },
   { title: "🪞 Толин тусгал", description: "Найзтайгаа 2 минут толь бол: нэг нь хөдөлнө, нөгөө нь яг давтана. Хамгийн сонин мөчөө бичлэг хий.", pillar: "MOVE", difficulty: "EASY", minutes: 5, outdoor: false, bonusClass: "CLOWN" },
@@ -138,7 +140,7 @@ export const QUEST_POOL: PoolQuest[] = [
   { title: "🛍️ Уутны туслах", description: "Гэрийнхэн, хөрш эсвэл таньдаг хүнийхээ хүнд уутыг зөөж өг. Уутаа зураг ав.", pillar: "KIND", difficulty: "EASY", minutes: 10, outdoor: false, bonusClass: "TANK" },
   { title: "🧸 Дүүгийн баатар", description: "Дүү эсвэл бага насны хамаатантайгаа түүний сонгосон тоглоомоор 20 минут тогло. Тоглоомоо зураг ав.", pillar: "KIND", difficulty: "EASY", minutes: 20, outdoor: false, bonusClass: "CLOWN" },
   { title: "🐕 Амьтны найз", description: "Гэрийн тэжээвэртээ 15 минут бүтэн анхаарлаа өг: тогло, самна, усыг нь соль. Чинийх биш бол найзынхаа амьтныг асуу. Зургийг нь ав.", pillar: "KIND", difficulty: "EASY", minutes: 15, outdoor: false, bonusClass: "NONE" },
-  { title: "💺 Суудлаа өг", description: "Автобусанд суудлаа хэрэгтэй хүнд тавьж өг. Зогсож явахдаа юу анзаарснаа бичээд буусан буудлаа зураг ав.", pillar: "KIND", difficulty: "EASY", minutes: 15, outdoor: false, bonusClass: "NONE" },
+  { title: "💺 Суудлаа өг", description: "Автобусанд суудлаа хэрэгтэй хүнд тавьж өг. Зогсож явахдаа юу анзаарснаа бичээд буусан буудлаа зураг ав.", pillar: "KIND", difficulty: "EASY", minutes: 15, outdoor: false, bonusClass: "NONE", bus: true },
   { title: "🧽 Таван ширээ", description: "Хичээл тарсны дараа ангийнхаа таван ширээг арч, самбарыг цэвэрлэ. Гялалзсан ангиа зураг ав.", pillar: "KIND", difficulty: "EASY", minutes: 15, outdoor: false, bonusClass: "TANK" },
   { title: "🌱 Нэг мод", description: "Гэр эсвэл сургуулийнхаа нэг мод, бутыг хувинтай усаар усал. Чийгтэй хөрсийг нь зураг ав.", pillar: "KIND", difficulty: "EASY", minutes: 15, outdoor: true, bonusClass: "NONE", season: "зун" },
   { title: "🧤 Дулаан хайрцаг", description: "Хэрэглэдэггүй бээлий, малгай, ороолтоо цуглуулж хэрэгтэй хүнд өгөхөөр бэлд. Бэлдсэнээ зураг ав.", pillar: "KIND", difficulty: "MEDIUM", minutes: 20, outdoor: false, bonusClass: "NONE", season: "өвөл" },
@@ -161,7 +163,7 @@ export const QUEST_POOL: PoolQuest[] = [
   { title: "🏛️ Музейн нэг цаг", description: "Музей, номын сан, галерейн аль нэгэнд ор. Хамгийн удаан ширтсэн зүйлийнхээ хажууд зургаа ав.", pillar: "EXPLORE", difficulty: "HARD", minutes: 60, outdoor: false, bonusClass: "MAGE" },
   { title: "🧪 Гал тогооны туршилт", description: "Гэртээ аюулгүй нэг туршилт хий: ус хэдэн минутад хөлдөх, давс мөсийг хэрхэн хайлуулах. Үр дүнгээ бичээд зураг ав.", pillar: "EXPLORE", difficulty: "MEDIUM", minutes: 30, outdoor: false, bonusClass: "MAGE" },
   { title: "🎤 Ганц хэцүү асуулт", description: "Таньдаг том хүнээс мэргэжлийнх нь хамгийн хэцүү хэсгийг асуу. Хариултыг нь нэг өгүүлбэрт багтааж бичээд цаасаа зураг ав.", pillar: "EXPLORE", difficulty: "MEDIUM", minutes: 15, outdoor: false, bonusClass: "CLOWN" },
-  { title: "🚏 Эцсийн буудал", description: "Өдрийн цагаар найзтайгаа нэг чиглэлийн автобусны эцсийн буудал хүртэл яв. Тэнд юу байгааг зураг ав.", pillar: "EXPLORE", difficulty: "LEGENDARY", minutes: 120, outdoor: false, bonusClass: "TANK" },
+  { title: "🚏 Эцсийн буудал", description: "Өдрийн цагаар найзтайгаа нэг чиглэлийн автобусны эцсийн буудал хүртэл яв. Тэнд юу байгааг зураг ав.", pillar: "EXPLORE", difficulty: "LEGENDARY", minutes: 120, outdoor: false, bonusClass: "TANK", bus: true },
   { title: "👅 Нүдээ боосон амтлагч", description: "Найз чинь нүдийг чинь боогоод 5 өөр зүйл амсуулна. Хэдийг нь таасан бэ? Харшилтай зүйлээ эхлээд хэлээрэй. Царайгаа зураг ав.", pillar: "EXPLORE", difficulty: "EASY", minutes: 10, outdoor: false, bonusClass: "CLOWN" },
   { title: "🌇 Нар жаргах минут", description: "Өнөөдөр нар хэдэн цагт жаргахыг таагаад, яг тэр мөчийн зургийг ав. Таасан цагаа бич.", pillar: "EXPLORE", difficulty: "EASY", minutes: 10, outdoor: true, bonusClass: "NONE" },
   { title: "🔤 Монгол бичгээр", description: "Багийнхныхаа нэрийг монгол бичгээр бич. Цаасаа зураг авч, хэнийх нь хамгийн гоё болсныг бич.", pillar: "EXPLORE", difficulty: "MEDIUM", minutes: 20, outdoor: false, bonusClass: "MAGE", team: true },
@@ -201,7 +203,7 @@ const plain = (title: string) => title.replace(/[^\p{L}\p{N} ]/gu, "").trim().to
 /** Pick quests from different pillars that suit the day and were not used lately. */
 export function pickFromPool(
   count: number,
-  opts: { from?: PoolQuest[]; harsh?: boolean; season?: string; avoid?: string[]; pillars?: Pillar[]; solo?: boolean; maxMinutes?: number; hard?: boolean } = {},
+  opts: { from?: PoolQuest[]; harsh?: boolean; season?: string; avoid?: string[]; pillars?: Pillar[]; solo?: boolean; apart?: boolean; noBus?: boolean; maxMinutes?: number; hard?: boolean } = {},
 ): PoolQuest[] {
   const avoid = new Set((opts.avoid ?? []).map(plain));
   const safe = (opts.from ?? QUEST_POOL).filter((q) => {
@@ -209,6 +211,7 @@ export function pickFromPool(
     if (opts.harsh && q.outdoor && q.minutes > 10) return false;
     if (q.season && opts.season && q.season !== opts.season) return false;
     if (opts.solo && (q.team || q.difficulty === "LEGENDARY")) return false;
+    if ((opts.apart && q.team) || (opts.noBus && q.bus)) return false;
     return !opts.maxMinutes || q.minutes <= opts.maxMinutes;
   });
   const wanted = safe.filter((q) => !opts.pillars || opts.pillars.includes(q.pillar));

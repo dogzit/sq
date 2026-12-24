@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { getDayContext } from "@/lib/quest-context";
 
-/** City weather for the home scene. The same answer for everyone. */
-export async function GET() {
-  const { weather, occasion } = await getDayContext();
+/** Weather of a town for the home scene. The same answer for everyone who asks for that town. */
+export async function GET(request: Request) {
+  const { weather, occasion } = await getDayContext([new URL(request.url).searchParams.get("town")]);
   return NextResponse.json(
     { weather, occasion },
     { headers: { "Cache-Control": "private, max-age=900" } },

@@ -10,9 +10,11 @@ interface Props {
   size?: number;
   onUpload?: (url: string) => void;
   frameValue?: string | null;
+  /** On the night scene, which is dark in both themes */
+  onScene?: boolean;
 }
 
-export default function AvatarUpload({ avatarUrl, displayName = "?", size = 80, onUpload, frameValue }: Props) {
+export default function AvatarUpload({ avatarUrl, displayName = "?", size = 80, onUpload, frameValue, onScene = false }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -106,7 +108,7 @@ export default function AvatarUpload({ avatarUrl, displayName = "?", size = 80, 
         type="button"
         onClick={() => !uploading && inputRef.current?.click()}
         disabled={uploading}
-        className="-my-2 min-h-11 px-3 text-sm font-semibold text-white transition-colors [text-shadow:0_1px_6px_rgba(0,0,0,.8)] disabled:opacity-50 disabled:cursor-not-allowed"
+        className={`-my-2 min-h-11 px-3 text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${onScene ? "text-white [text-shadow:0_1px_6px_rgba(0,0,0,.8)]" : ""}`}
       >
         {uploading ? "Хуулж байна..." : "Зураг солих"}
       </button>

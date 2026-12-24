@@ -9,6 +9,7 @@ import { eventById, liveEvent, shownEvent } from "@/lib/events";
 import type { PairState, SingleState } from "@/lib/pair";
 import type { MonthPhotos, Recap } from "@/lib/recap";
 import { isLive, onLiveChange } from "@/lib/pusher-client";
+import { townOf } from "@/lib/towns";
 import type { DayWeather } from "@/lib/weather";
 
 /** BossState after JSON: dates are strings. */
@@ -282,9 +283,10 @@ export function useBoss(lobbyId?: string) {
   };
 }
 
-/** City weather for the scene. Rarely changes, so one request per visit. */
+/** Weather of the town that the player chose, for the scene. Rarely changes, so one request per visit. */
 export function useWeather() {
-  const { data } = useSWR("/api/weather", fetcher, { ...defaultConfig, dedupingInterval: 900_000, revalidateIfStale: false });
+  const { user } = useUser();
+  const { data } = useSWR(user ? `/api/weather?town=${townOf(user.town).id}` : null, fetcher, { ...defaultConfig, dedupingInterval: 900_000, revalidateIfStale: false });
   return { weather: (data?.weather ?? null) as DayWeather | null, occasion: (data?.occasion ?? null) as string | null };
 }
 

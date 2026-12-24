@@ -1,4 +1,5 @@
 import { mongoliaDateKey } from "@/lib/mongolia-time";
+import { CAPITAL, type Town } from "@/lib/towns";
 
 export type Sky = "clear" | "cloud" | "snow" | "rain";
 export interface DayWeather {
@@ -10,10 +11,8 @@ export interface DayWeather {
   windy: boolean;
 }
 
-// Ulaanbaatar. The forecast is for the city, never for a user's own position.
-const LAT = "47.92";
-const LON = "106.92";
-const URL = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${LAT}&lon=${LON}`;
+// The forecast is for the centre of a town, never for a user's own position.
+const urlFor = ([lat, lon]: Town["at"]) => `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat}&lon=${lon}`;
 
 function skyFrom(symbol: string): Sky {
   if (/snow|sleet/.test(symbol)) return "snow";
@@ -54,10 +53,22 @@ export function readForecast(series: Entry[], now = new Date()): DayWeather | nu
   };
 }
 
-/** Today's weather in Ulaanbaatar, or null when the service does not answer. Data: MET Norway, CC BY 4.0. */
-export async function getWeather(): Promise<DayWeather | null> {
+/** The morning job asks for the same few towns once per team. A service that is down costs one wait, not one per team. */
+const KEEP_MS = 5 * 60_000;
+const asked = new Map<string, { until: number; answer: Promise<DayWeather | null> }>();
+
+/** Today's weather in a town, or null when the service does not answer. Data: MET Norway, CC BY 4.0. */
+export function getWeather(town: Town = CAPITAL): Promise<DayWeather | null> {
+  const known = asked.get(town.id);
+  if (known && known.until > Date.now()) return known.answer;
+  const answer = ask(town);
+  asked.set(town.id, { until: Date.now() + KEEP_MS, answer });
+  return answer;
+}
+
+async function ask(town: Town): Promise<DayWeather | null> {
   try {
-    const res = await fetch(URL, {
+    const res = await fetch(urlFor(town.at), {
       headers: { "User-Agent": process.env.WEATHER_USER_AGENT || "daily-quest-app/1.0" },
       next: { revalidate: 1800 },
       signal: AbortSignal.timeout(6000),

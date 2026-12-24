@@ -16,9 +16,10 @@ import PairAvatars from "./PairAvatars";
 import { sendPair } from "./send";
 import { findMe, type Spot } from "./where";
 
-function IdeaFace({ idea, here }: { idea: DateIdea; here: Spot | null }) {
+/** `near`: both live where the places are */
+function IdeaFace({ idea, here, near }: { idea: DateIdea; here: Spot | null; near: boolean }) {
   const { emoji, rest } = splitLeadingEmoji(idea.title);
-  const place = placeOf(idea, here);
+  const place = near ? placeOf(idea, here) : null;
   return (
     <div data-pillar={idea.pillar} className="pillar-solid relative flex h-full flex-col overflow-hidden rounded-[1.75rem] p-5">
       <PillarIcon pillar={idea.pillar} size={210} strokeWidth={1.4} className="absolute -bottom-10 -right-10 opacity-[0.13]" />
@@ -86,7 +87,7 @@ export default function PairDates({ pair, refresh }: { pair: PairView; refresh: 
   }
 
   const idea = date && ideaById(date.ideaId);
-  const place = idea && placeOf(idea, here);
+  const place = idea && pair.capital ? placeOf(idea, here) : null;
   return (
     <section>
       <h2 className="font-display text-xl font-bold">{date ? "Товлосон болзоо" : "Дараагийн болзоо"}</h2>
@@ -139,13 +140,13 @@ export default function PairDates({ pair, refresh }: { pair: PairView; refresh: 
               const depth = all.length - k;
               return (
                 <div key={i.id} aria-hidden="true" className="absolute inset-0 origin-bottom" style={{ transform: `translateY(${depth * 0.7}rem) scale(${1 - depth * 0.06})`, opacity: depth === 1 ? 0.75 : 0.45 }}>
-                  <IdeaFace idea={i} here={here} />
+                  <IdeaFace idea={i} here={here} near={pair.capital} />
                 </div>
               );
             })}
             <AnimatePresence initial={false} custom={right}>
               <SwipeCard key={top.id} yes="ТЭГЬЕ" no="ҮГҮЙ" picked={right} onThrow={() => swipe(top, false)} onPick={() => swipe(top, true)}>
-                <IdeaFace idea={top} here={here} />
+                <IdeaFace idea={top} here={here} near={pair.capital} />
               </SwipeCard>
             </AnimatePresence>
           </div>

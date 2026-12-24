@@ -106,6 +106,7 @@ export default function ProfilePage() {
               displayName={user.displayName}
               size={112}
               frameValue={user.equippedFrameValue}
+              onScene
               onUpload={(url) =>
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 mutate((curr: any) => ({ ...curr, user: { ...curr?.user, avatarUrl: url } }), { revalidate: true })

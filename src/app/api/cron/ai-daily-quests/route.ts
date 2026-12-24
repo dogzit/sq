@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getDayContext } from "@/lib/quest-context";
 import { fillDailyQuests, fillPublicQuests, QUESTS_PER_LOBBY } from "@/lib/quests";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
@@ -64,8 +63,7 @@ async function writeQuests(evenIfDone: boolean) {
   });
   await resolveExpiredSubmissions({}, 100);
 
-  const ctx = await getDayContext(startedAt);
-  const publicQuests = await fillPublicQuests(ctx);
+  const publicQuests = await fillPublicQuests();
 
   const found = await prisma.lobby.findMany({
     where: { isActive: true, members: { some: {} } },
@@ -98,7 +96,7 @@ async function writeQuests(evenIfDone: boolean) {
         // The job can be started twice in the same moment
         const claim = evenIfDone || (await rateLimit(`daily-quests:${lobby.id}`, { maxRequests: 1, windowMs: 10 * 60_000 })).success;
         if (!claim) continue;
-        const count = await fillDailyQuests(lobby.id, { ai, ctx, more: evenIfDone ? QUESTS_PER_LOBBY : 0 });
+        const count = await fillDailyQuests(lobby.id, { ai, more: evenIfDone ? QUESTS_PER_LOBBY : 0 });
         done.inserted += count;
         if (count > 0) done[ai ? "withAi" : "fromPool"]++;
       } catch (err) {

@@ -43,6 +43,7 @@ export async function POST(request: Request) {
   const [written] = await generateQuests(1, {
     members: 1,
     interests: user.interests,
+    towns: [user.town],
     recentTitles: recent.map((q) => q.title),
     mood: body.mood,
     maxMinutes: minutes,

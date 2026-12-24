@@ -73,6 +73,7 @@ export async function getSessionUser() {
       suspendedAt: true,
       lastActiveAt: true,
       reminders: true,
+      town: true,
       guardianConsent: { select: { status: true, email: true, createdAt: true } },
     },
   });

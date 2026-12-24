@@ -45,6 +45,8 @@ export interface QuestBrief {
   classroom?: boolean;
   /** A parent and a child: no AI, nothing that needs a group, and at most an hour on a school day */
   family?: boolean;
+  /** Towns that the people of the group chose, see towns.ts. The AI hears about the weather only. */
+  towns?: (string | null)[];
   ctx?: DayContext;
 }
 
@@ -242,12 +244,12 @@ export function keepGood(raw: RawQuest[], ctx: Pick<DayContext, "harsh">, recent
  * Missing or bad answers are filled from the hand-written pool, so this always returns `count` quests.
  */
 export async function generateQuests(count: number, brief: QuestBrief, { ai = true } = {}): Promise<AiQuest[]> {
-  const ctx = brief.ctx ?? (await getDayContext());
+  const ctx = brief.ctx ?? (await getDayContext(brief.towns));
   const recent = brief.recentTitles ?? [];
   const prompt = buildRequest(count, brief, ctx);
 
   const maxMinutes = brief.classroom ? 45 : brief.family && !isFreeDay() ? 60 : brief.maxMinutes;
-  const day = { harsh: ctx.harsh, season: ctx.season, maxMinutes, hard: brief.hard };
+  const day = { harsh: ctx.harsh, season: ctx.season, apart: ctx.apart, noBus: ctx.noBus, maxMinutes, hard: brief.hard };
   const own = brief.family ? FAMILY_QUESTS : brief.classroom && !isFreeDay() ? CLASS_QUESTS : null;
   let good: RawQuest[] = own ? pickFromPool(Math.ceil(count * 0.6), { ...day, from: own, avoid: recent }) : [];
   const writers = !ai || own || brief.classroom ? [] : [
