@@ -21,6 +21,8 @@ model User {
   lastActiveAt           DateTime            @default(now())
   createdAt              DateTime            @default(now())
   emailVerified          Boolean             @default(false)
+  /// The `sub` of a Google account that signs in here. An email can move to another person, this cannot.
+  googleId               String?             @unique
   updatedAt              DateTime            @updatedAt
   isAdmin                Boolean             @default(false)
   lastStreakDate         DateTime?

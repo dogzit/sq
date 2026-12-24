@@ -5,7 +5,7 @@
 //   DATABASE_URL=postgresql://postgres:test@127.0.0.1:55439/postgres npx prisma migrate deploy
 //   TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:55439/postgres npm test
 import { PrismaPg } from "@prisma/adapter-pg";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PrismaClient, type User } from "@/generated/prisma/client";
 import { LEGAL_VERSION } from "@/lib/legal";
 
@@ -568,6 +568,167 @@ describe.skipIf(!url)("routes against Postgres", () => {
       const statuses = await parallel(user, 4, POST, {});
       expect(statuses.filter((s) => s === 201)).toHaveLength(1);
       expect(await fresh(user)).toMatchObject({ streak: 1, coins: 15, xp: 8 });
+    });
+  });
+
+  describe("sign-in with Google", () => {
+    // What Google says about the person, and what it was asked
+    const google = { says: {} as Record<string, unknown>, asked: new URLSearchParams(), got: new URLSearchParams() };
+    const APP = "our-app.apps.googleusercontent.com";
+
+    beforeAll(async () => {
+      vi.stubEnv("GOOGLE_CLIENT_ID", APP);
+      vi.stubEnv("GOOGLE_CLIENT_SECRET", "google-secret");
+      const { SignJWT, exportJWK, generateKeyPair } = await import("jose");
+      const { publicKey, privateKey } = await generateKeyPair("RS256");
+      const key = { ...(await exportJWK(publicKey)), kid: "g1", alg: "RS256", use: "sig" };
+      vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+        const at = String(input instanceof Request ? input.url : input);
+        if (at.endsWith("/certs")) return Response.json({ keys: [key] });
+        if (at !== "https://oauth2.googleapis.com/token") throw new Error(`unexpected request to ${at}`);
+        google.got = init?.body as URLSearchParams;
+        const token = new SignJWT({ nonce: google.asked.get("nonce"), email_verified: true, ...google.says })
+          .setProtectedHeader({ alg: "RS256", kid: "g1" })
+          .setIssuer("https://accounts.google.com")
+          .setAudience((google.says.aud as string) ?? APP)
+          .setIssuedAt()
+          .setExpirationTime("1h");
+        return Response.json({ id_token: await token.sign(privateKey) });
+      });
+    });
+    afterAll(() => {
+      vi.unstubAllGlobals();
+      vi.stubEnv("GOOGLE_CLIENT_ID", "");
+      vi.stubEnv("GOOGLE_CLIENT_SECRET", "");
+    });
+
+    const visit = (path: string, init: RequestInit = {}) => new Request(`http://test.local${path}`, { ...init, headers: { "x-forwarded-for": `10.1.${n >> 8}.${n++ & 255}` } });
+    /** To Google and back in one browser. The answer is the page where the person ends up. */
+    async function trip(says: Record<string, unknown>, { query = "", answer = {} as Record<string, string> } = {}) {
+      const { GET: leave } = await import("@/app/api/auth/google/route");
+      const { GET: comeBack } = await import("@/app/api/auth/google/callback/route");
+      const where = (res: Response) => res.headers.get("location")!.replace("http://test.local", "");
+      jar.clear();
+      const there = where(await leave(visit(`/api/auth/google${query}`)));
+      if (!there.startsWith("https://accounts.google.com/")) return there;
+      google.asked = new URL(there).searchParams;
+      google.says = says;
+      const back = new URLSearchParams({ state: google.asked.get("state")!, code: "from-google", ...answer });
+      return where(await comeBack(visit(`/api/auth/google/callback?${back}`)));
+    }
+    async function finish(body: object) {
+      const { POST } = await import("@/app/api/auth/google/register/route");
+      const res = await POST(visit("/api/auth/google/register", { method: "POST", body: JSON.stringify(body) }));
+      return { status: res.status, data: await res.json() };
+    }
+    const stranger = () => {
+      const name = `g${Date.now().toString(36)}${n++}`;
+      return { name, sub: `sub-${name}`, email: `${name}@gmail.com`, form: { username: name, displayName: "Тэмүүлэн", birthDate: "2000-05-01", agree: true } };
+    };
+
+    it("brings a new player in without a code, and into the team of the link", async () => {
+      const { getCurrentUser } = await import("@/lib/auth");
+      const { inviteMark } = await import("@/lib/invite-rules");
+      const { createHash } = await import("node:crypto");
+      const inviter = await makeUser();
+      const lobby = await makeLobby([inviter]);
+      const code = Array.from({ length: 6 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 31)]).join("");
+      await db.lobby.update({ where: { id: lobby.id }, data: { code } });
+      const { name, sub, email, form } = stranger();
+      const link = `?join=${code}&by=${inviteMark(inviter.id)}`;
+
+      expect(await trip({ sub, email: email.toUpperCase(), given_name: "Тэмүүлэн" }, { query: link })).toBe(`/register/google${link}`);
+      // Google gets our secret, and the proof that belongs to this one try
+      expect(createHash("sha256").update(google.got.get("code_verifier")!).digest("base64url")).toBe(google.asked.get("code_challenge"));
+      expect(google.got.get("client_secret")).toBe("google-secret");
+      expect(google.got.get("redirect_uri")).toBe(google.asked.get("redirect_uri"));
+      // Nothing is stored and nobody is signed in before the birth date and the terms
+      expect(await db.user.count({ where: { email } })).toBe(0);
+      expect(await getCurrentUser()).toBeNull();
+      expect((await finish({ ...form, agree: false })).status).toBe(400);
+      expect((await finish({ ...form, birthDate: birthday(12) })).status).toBe(400);
+      expect((await finish({ ...form, username: inviter.username })).data.error).toBe("Хэрэглэгчийн нэр бүртгэлтэй байна");
+
+      // An address in the form changes nothing
+      const done = await finish({ ...form, email: inviter.email, joinCode: code, by: inviteMark(inviter.id) });
+      expect(done).toMatchObject({ status: 201, data: { lobbyId: lobby.id, user: { username: name, email } } });
+      const user = await db.user.findUniqueOrThrow({ where: { email } });
+      expect(user).toMatchObject({ googleId: sub, emailVerified: true, termsVersion: LEGAL_VERSION, invitedById: inviter.id });
+      expect((await getCurrentUser())?.id).toBe(user.id);
+      // The cookie is good for one player
+      expect((await finish({ ...form, username: `${name}b` })).status).toBe(401);
+    });
+
+    it("asks a parent under 18 as everywhere else", async () => {
+      const { getSessionUser } = await import("@/lib/auth");
+      const { sub, email, form } = stranger();
+      const kid = { ...form, birthDate: birthday(15) };
+      const parent = `parent-${email}`;
+      expect(await trip({ sub, email })).toBe("/register/google");
+      expect((await finish(kid)).status).toBe(400);
+      expect((await finish({ ...kid, guardianEmail: email })).status).toBe(400);
+      expect(await finish({ ...kid, guardianEmail: parent })).toMatchObject({ status: 201, data: { lobbyId: null } });
+      await vi.waitFor(() => expect(mail.guardian.has(parent)).toBe(true));
+      expect((await getSessionUser())?.need).toBe("guardian");
+    });
+
+    it("signs in who already has an account, and knows them again", async () => {
+      const { getCurrentUser } = await import("@/lib/auth");
+      const { sub, email } = stranger();
+      const user = await makeUser({ email });
+      expect(await trip({ sub, email }, { query: "?next=/class" })).toBe("/class");
+      expect((await getCurrentUser())?.id).toBe(user.id);
+      expect(await fresh(user)).toMatchObject({ googleId: sub, passwordHash: "x", sessionVersion: 0 });
+
+      // Only our own pages, and a team first
+      for (const next of ["//evil.mn", "/\\evil.mn", "https://evil.mn", "/a:b@evil.mn"]) {
+        expect(await trip({ sub, email }, { query: `?next=${encodeURIComponent(next)}` })).toBe("/dashboard");
+      }
+      expect(await trip({ sub, email }, { query: "?join=ABC234&next=/class" })).toBe("/join/ABC234");
+
+      // The Google account counts, not the address it has today
+      expect(await trip({ sub, email: `new-${email}` })).toBe("/dashboard");
+      expect(await trip({ sub, email: `${user.username}@yahoo.com` })).toBe("/dashboard");
+      expect((await getCurrentUser())?.id).toBe(user.id);
+      // Somebody else got the old address later
+      expect(await trip({ sub: `${sub}-2`, email })).toBe("/login?google=other");
+      expect(await getCurrentUser()).toBeNull();
+    });
+
+    it("locks out whoever opened the account with somebody else's address", async () => {
+      const { getCurrentUser } = await import("@/lib/auth");
+      const { sub, email } = stranger();
+      const user = await makeUser({ email, emailVerified: false });
+      expect(await trip({ sub, email })).toBe("/dashboard");
+      const now = await fresh(user);
+      expect(now).toMatchObject({ emailVerified: true, sessionVersion: 1 });
+      expect(now.passwordHash).not.toBe("x");
+      expect((await getCurrentUser())?.id).toBe(user.id);
+    });
+
+    it("trusts nothing that does not fit", async () => {
+      const { getCurrentUser } = await import("@/lib/auth");
+      const { sub, email } = stranger();
+      await makeUser({ email });
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      const again = "/login?google=again";
+      expect(await trip({ sub, email }, { answer: { state: "of-somebody-else" } })).toBe(again);
+      expect(await trip({ sub, email, nonce: "of-another-try" })).toBe(again);
+      expect(await trip({ sub, email, aud: "another-app" })).toBe(again);
+      expect(await trip({ sub })).toBe(again);
+      // A mailbox that Google does not run
+      expect(await trip({ sub, email: `${sub}@yahoo.com` })).toBe("/login?google=other");
+      expect(await trip({ sub, email, email_verified: false })).toBe("/login?google=other");
+      expect(await trip({ sub: `${sub}-s`, email: `${sub}@school.mn`, hd: "school.mn" })).toBe("/register/google");
+      // "Cancel" at Google
+      expect(await trip({ sub, email }, { answer: { code: "" }, query: "?join=ABC234" })).toBe("/login?join=ABC234");
+      expect(await getCurrentUser()).toBeNull();
+
+      vi.stubEnv("GOOGLE_CLIENT_SECRET", "");
+      expect(await trip({ sub, email })).toBe(again);
+      expect((await finish(stranger().form)).status).toBe(401);
+      vi.stubEnv("GOOGLE_CLIENT_SECRET", "google-secret");
+      error.mockRestore();
     });
   });
 

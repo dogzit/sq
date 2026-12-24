@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import Sheet from "@/components/Sheet";
 
@@ -53,7 +54,8 @@ export default function DeleteAccount() {
             />
           </label>
           {error && <p className="mt-2 font-medium text-neon-red" role="alert">{error}</p>}
-          <div className="mt-5 flex gap-3">
+          <Link href="/forgot-password" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-muted-foreground underline underline-offset-4">Нууц үггүй, эсвэл мартсан бол имэйлээрээ шинээр ав</Link>
+          <div className="mt-3 flex gap-3">
             <button type="button" onClick={() => setOpen(false)} className="btn-game flex-1">Үлдэх</button>
             <button type="submit" disabled={busy || !password} className="btn-game-outline flex-1 !text-neon-red">{busy ? "Устгаж байна..." : "Устгах"}</button>
           </div>

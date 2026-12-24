@@ -41,6 +41,8 @@ export const registerSchema = z.object({
   displayName: z.string().min(1, "Нэрээ бичнэ үү").max(50),
   password: z.string().min(6, "Нууц үг хамгийн багадаа 6 тэмдэгт"),
 });
+/** Google has already told the email */
+export const googleRegisterSchema = registerSchema.omit({ email: true, password: true });
 
 export const otpSendSchema = z.object({
   email: z.string().email("Имэйл буруу байна"),

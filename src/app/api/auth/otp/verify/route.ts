@@ -1,12 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { askGuardian } from "@/lib/consent";
-import { keepAlive } from "@/lib/keep-alive";
-import { isMinor } from "@/lib/legal";
-import { joinWaiting } from "@/lib/lobbies";
 import { startSession } from "@/lib/auth";
 import { OTP_MAX_ATTEMPTS, consumeUserOtp, findUserByEmail, normalizeEmail } from "@/lib/otp";
 import { rateLimitByIp } from "@/lib/rate-limit";
+import { createPlayer } from "@/lib/signup";
 
 export async function POST(request: Request) {
   try {
@@ -50,42 +47,21 @@ export async function POST(request: Request) {
       }
 
       // Create user + delete pending in one transaction
-      const user = await prisma.$transaction(async (tx) => {
-        // Who sent the link may have left since then
-        const inviter = pending.invitedById && (await tx.user.findUnique({ where: { id: pending.invitedById }, select: { id: true } }));
-        const newUser = await tx.user.create({
-          data: {
-            email: pending.email,
-            username: pending.username,
-            displayName: pending.displayName,
-            passwordHash: pending.passwordHash,
-            emailVerified: true,
-            birthDate: pending.birthDate,
-            termsVersion: pending.termsVersion,
-            termsAcceptedAt: pending.termsVersion ? pending.createdAt : null,
-            joinCode: pending.joinCode,
-            invitedById: inviter ? inviter.id : null,
-          },
-        });
-        await tx.pendingSignup.delete({ where: { id: pending.id } });
-        return newUser;
-      });
-
-      if (pending.guardianEmail) keepAlive(askGuardian(user, pending.guardianEmail));
-      await startSession(user);
-      // Under 18 the team waits for the parent's answer (see /api/consent)
-      const team = isMinor(user.birthDate) ? null : await joinWaiting(user.id);
-
-      return NextResponse.json({
-        verified: true,
-        lobbyId: team?.id ?? null,
-        user: {
-          id: user.id,
-          email: user.email,
-          username: user.username,
-          displayName: user.displayName,
+      const created = await createPlayer(
+        {
+          email: pending.email,
+          username: pending.username,
+          displayName: pending.displayName,
+          passwordHash: pending.passwordHash,
+          birthDate: pending.birthDate,
+          termsVersion: pending.termsVersion,
+          termsAcceptedAt: pending.termsVersion ? pending.createdAt : null,
+          joinCode: pending.joinCode,
+          invitedById: pending.invitedById,
         },
-      });
+        pending.guardianEmail,
+      );
+      return NextResponse.json({ verified: true, ...created });
     }
 
     // Case 2: Existing user re-verifying (login flow)

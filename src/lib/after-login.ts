@@ -9,11 +9,11 @@ export function goAfterLogin(path: string): void {
   }
 }
 
-/** Where to go now that somebody has signed in. Asked once. */
-export function pageAfterLogin(): string {
+/** Where to go now that somebody has signed in. Asked once, or with `keep` before the sign-in is over. */
+export function pageAfterLogin({ keep = false } = {}): string {
   try {
     const path = sessionStorage.getItem(KEY);
-    sessionStorage.removeItem(KEY);
+    if (!keep) sessionStorage.removeItem(KEY);
     if (path) return path;
   } catch {
     // The same private windows

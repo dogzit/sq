@@ -22,6 +22,7 @@ const publicPaths = [
   "/consent",
   "/api/consent",
   "/api/auth/login",
+  "/api/auth/google",
   "/api/auth/register",
   "/api/auth/otp",
   "/api/auth/forgot-password",
