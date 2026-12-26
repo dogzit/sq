@@ -61,7 +61,7 @@ export default function SideNav() {
   const row = (place: Place) => <Row key={place.href} place={place} active={pathname.startsWith(place.href)} badge={badges[place.href]} />;
 
   return (
-    <div className="fixed inset-y-0 left-0 z-50 hidden w-60 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex xl:w-64 print:hidden">
+    <div data-floor className="fixed inset-y-0 left-0 z-50 hidden w-60 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex xl:w-64 print:hidden">
       <div className="flex h-[4.5rem] flex-shrink-0 items-center justify-between pl-5 pr-3 [@media(max-height:43rem)]:h-14">
         <Link href="/dashboard" className="press flex items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -56,7 +56,7 @@ export default function Guide() {
         <SectionList label="Бүлгүүд" sections={chapters.map((c) => ({ id: c.id, title: c.title, icon: ICONS[c.icon] }))} />
 
         <div className="min-w-0">
-          <div className="sticky top-0 z-20 bg-background/95 px-4 pb-3 pt-3 lg:px-0">
+          <div data-floor className="sticky top-0 z-20 bg-background/95 px-4 pb-3 pt-3 lg:px-0">
             <label className="mx-auto flex h-14 max-w-2xl items-center gap-3 lg:max-w-none rounded-2xl border border-border bg-secondary px-4 focus-within:border-volt">
               <Search size={21} className="flex-shrink-0 text-muted-foreground" aria-hidden="true" />
               <input

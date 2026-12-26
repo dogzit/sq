@@ -90,7 +90,7 @@ export default function StoryCard({ id, draw, label, fileName, boss, turn, words
           {turn && <button onClick={turn.next} disabled={!turn.next} aria-label="Дараагийн карт" className={arrow}><ChevronRight size={28} aria-hidden="true" /></button>}
         </div>
 
-        <div className="@xl:w-64 @xl:flex-shrink-0">
+        <div className="relative @xl:w-64 @xl:flex-shrink-0">
           {words}
           <div className="mt-2 flex justify-center gap-2 @xl:-ml-1.5 @xl:justify-start" role="radiogroup" aria-label="Картын өнгө">
             {LOOK_KEYS.map((l) => (

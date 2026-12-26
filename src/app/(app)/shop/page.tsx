@@ -324,7 +324,7 @@ export default function ShopPage() {
           )}
         </div>
 
-        <div className="sticky top-0 z-30 bg-background px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] lg:top-[4.5rem] lg:px-0">
+        <div data-floor className="sticky top-0 z-30 bg-background px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] lg:top-[4.5rem] lg:px-0">
           <div role="tablist" aria-label="Дэлгүүрийн хэсэг" className="mx-auto grid max-w-xl grid-cols-4 gap-1 rounded-2xl bg-secondary p-1 lg:max-w-none">
             {TABS.map((t) => (
               <button

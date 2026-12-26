@@ -116,6 +116,7 @@ export default function BottomNav() {
     <>
       <AnimatePresence>{open && <ActionSheet onClose={() => setOpen(false)} isAdmin={!!user?.isAdmin} />}</AnimatePresence>
       <nav
+        data-floor
         aria-label="Үндсэн цэс"
         className="fixed inset-x-0 bottom-0 z-[70] border-t border-border bg-background lg:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}

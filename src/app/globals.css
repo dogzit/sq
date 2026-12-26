@@ -549,8 +549,13 @@ input[type="range"] { accent-color: var(--volt); }
    While ThemeToggle turns the page, only the light and the switch move: no colour fades on its own. */
 :root[data-turning] :not(.sky-switch, .sky-switch *) { transition: none !important; }
 :root[data-turning]::view-transition { pointer-events: none; }
+:root[data-turning]::view-transition-group(*) { animation: none; }
+/* Day and night add up to the whole picture, so a thing that fades never lets the floor shine through */
+:root[data-turning]::view-transition-image-pair(*) { isolation: isolate; }
 :root[data-turning]::view-transition-old(*),
-:root[data-turning]::view-transition-new(*) { animation: none; mix-blend-mode: normal; }
+:root[data-turning]::view-transition-new(*) { animation: none; mix-blend-mode: plus-lighter; }
+:root[data-turning]::view-transition-old(root),
+:root[data-turning]::view-transition-new(root) { mix-blend-mode: normal; }
 :root[data-turning]::view-transition-old(sky-switch) { display: none; }
 :root[data-turning="dark"]::view-transition-old(root) { z-index: 1; }
 

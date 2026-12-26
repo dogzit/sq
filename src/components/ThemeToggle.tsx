@@ -3,46 +3,13 @@
 import type { CSSProperties } from "react";
 import { useIsDark, useTheme } from "@/components/ThemeProvider";
 import { buzz } from "@/lib/haptics";
+import { turnPage } from "@/lib/turn-page";
 
 /** The stars come out one after another: place, size */
 const STARS = [[6.5, 13, 0.7], [10, 6, 1], [16.5, 10.5, 0.6], [19, 5, 0.75], [24, 9, 1]] as const;
 
 /** The sun and the moon, and the light around them. Under a finger they reach for the other side. */
 const KNOB = "absolute left-1 top-1 h-4.5 w-4.5 rounded-full transition-[translate,width,scale,box-shadow] [transition-duration:500ms,200ms,300ms,500ms] ease-[cubic-bezier(0.34,1.3,0.5,1)] group-active:w-5.5 dark:translate-x-5.5 dark:group-active:translate-x-4.5";
-
-let turning: ViewTransition | undefined;
-
-/** The light of the day spreads out of the switch over the page, or goes back into it. Without that picture the page just changes. */
-function turnPage(button: HTMLElement, to: "light" | "dark", change: () => void) {
-  const root = document.documentElement;
-  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
-
-  root.dataset.turning = to;
-  button.style.viewTransitionName = "sky-switch";
-  const turn = (turning = document.startViewTransition(change));
-
-  turn.ready.then(
-    () => {
-      // Measured in the picture of the page: on a phone it also covers the place behind the address bar
-      const page = getComputedStyle(root, "::view-transition-group(root)");
-      const box = getComputedStyle(root, "::view-transition-group(sky-switch)");
-      const { e, f } = new DOMMatrixReadOnly(box.transform);
-      const x = e + parseFloat(box.width) / 2;
-      const y = f + parseFloat(box.height) / 2;
-      const far = Math.hypot(Math.max(x, parseFloat(page.width) - x), Math.max(y, parseFloat(page.height) - y));
-      const clipPath = [`circle(0px at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`];
-      if (to === "light") root.animate({ clipPath }, { duration: 600, easing: "cubic-bezier(0.6, 0, 0.3, 1)", pseudoElement: "::view-transition-new(root)" });
-      else root.animate({ clipPath: clipPath.reverse() }, { duration: 500, easing: "cubic-bezier(0.3, 0, 0.2, 1)", fill: "forwards", pseudoElement: "::view-transition-old(root)" });
-    },
-    () => {}, // Pressed again before it began
-  );
-
-  turn.finished.finally(() => {
-    if (turning !== turn) return;
-    delete root.dataset.turning;
-    button.style.viewTransitionName = "";
-  });
-}
 
 /** Day or night, with one press. The picture follows the class of the page, so it is right before React wakes up. */
 export default function ThemeToggle() {

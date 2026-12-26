@@ -25,6 +25,7 @@ export default function TopBar({ title, wideTitle, showBack, rightAction, overla
 
   return (
     <header
+      data-floor
       className={`z-40 flex h-[3.75rem] items-center justify-between px-4 lg:sticky lg:top-0 lg:h-[4.5rem] lg:border-0 lg:bg-background/90 lg:px-8 lg:text-foreground lg:backdrop-blur-xl ${
         overlay ? "absolute inset-x-0 top-[env(safe-area-inset-top)] text-white" : "sticky top-0 border-b border-border bg-background/90 backdrop-blur-xl"
       }`}

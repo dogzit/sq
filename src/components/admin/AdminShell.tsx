@@ -88,7 +88,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
 function Bar({ title, back }: { title: string; back: string }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-xl">
+    <header data-floor className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-xl">
       <div className="mx-auto flex h-[3.75rem] max-w-7xl items-center justify-between px-4 lg:px-6">
         <div className="flex min-w-0 items-center gap-1">
           <Link href={back} aria-label="Буцах" className="press -ml-3 flex h-11 w-11 flex-shrink-0 items-center justify-center text-muted-foreground hover:text-foreground">

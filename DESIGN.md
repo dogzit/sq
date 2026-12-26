@@ -38,7 +38,7 @@ All three carry the full Mongolian alphabet (Ө, Ү need the `cyrillic-ext` subs
 - **Quest card**: tinted by its pillar with a full border, never a side stripe.
 - **Icons**: lucide, 2px stroke. Emoji appear only as content (quest titles, shop items, achievements), not as interface icons.
 - **Boss** (`components/boss/Boss.tsx`): authored SVG, four weekly variants.
-- **Day and night** (`ThemeToggle`): a switch that works with one press, never a menu. It shows a piece of the city's sky: the moon slides over the sun, the stars come out and the ger puts its light on. The light of the day spreads from the switch over the page, or goes back into it (500 to 600ms). Where the browser cannot do that, or the person wants less motion, the page changes at once.
+- **Day and night** (`ThemeToggle`): a switch that works with one press, never a menu. It shows a piece of the city's sky: the moon slides over the sun, the stars come out and the ger puts its light on. The light of the day runs out of the switch along the ground, under the cards and buttons, or goes back into it (550 to 650ms). A thing turns while the light passes under it, words on the ground turn exactly at its edge (`lib/turn-page.ts`). A bar that content slides under needs `data-floor`. Where the browser cannot do that, or the person wants less motion, the page changes at once.
 
 ## Wide screens
 
