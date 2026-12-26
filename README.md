@@ -19,6 +19,8 @@ The public pages `/` and `/impact` explain the project in Mongolian and English.
 - **Classes.** A teacher opens a class, an admin checks it, and classes can beat one boss together in a contest. A class has no chat and no map, and a contest shows only names of classes and schools.
 - **Family.** A parent who said yes can open a team with their child. It shows nothing of the child's other teams.
 - **Couples.** Two friends close in age share date ideas, a pet and one question a day. An adult and a minor cannot become a couple.
+- **Holidays.** On twelve holidays and on a birthday the whole app dresses up: snow and a snowman to build at New Year, a string of flags at Naadam, greetings to send. It works from the calendar, without a network.
+- **Secret friend.** A team draws names, and everybody does small kind things for one other person until the evening on which it all comes out. Nobody types anything, nothing costs money, and an adult and a minor never get each other unless they are close in age or one family.
 - **Something to keep.** From five approved quests of a season on, a player can make a certificate that anybody can check with its QR code.
 - **Fair play.** XP and coins are never sold.
 - **Safe for teenagers.** Players are 13 or older. Under 18 a parent agrees by email first and can take it back. Everybody can report and block.
@@ -75,6 +77,8 @@ Add a migration under `prisma/migrations` and run `npx prisma migrate deploy`. D
 | `src/lib/school-days.ts` | school breaks for the reminders: add the next school year every August |
 | `src/lib/classroom.ts`, `contest.ts` and their `-rules.ts` | classes and their contest |
 | `src/lib/family.ts`, `pair.ts`, `pair-content.ts` | the family team, and couples |
+| `src/lib/secret.ts`, `secret-content.ts` | the secret friend: who gets whom, and everything a player can do or send |
+| `src/lib/holidays.ts`, `holiday-*.ts`, `snowman.ts` | days, words and drawings of the holidays. The moon moves Tsagaan Sar: check its days every January |
 | `src/lib/city.ts`, `invites.ts`, `certificate.ts` and their `-rules.ts` | the city, the bracelet for bringing a friend, the certificate |
 | `src/lib/story.ts`, `canvas.ts` | pictures to share. `SITE` in `canvas.ts` is the address printed on them |
 | `src/lib/google.ts`, `signup.ts` | sign-in with Google, hidden until its keys are set, and how an account is made |

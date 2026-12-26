@@ -2,10 +2,10 @@ import { rewardFor } from "@/lib/ai-quest";
 import { createNotification } from "@/lib/notifications";
 import { PairError, myPair, startDate } from "@/lib/pair";
 import { ideaById } from "@/lib/pair-content";
-import { pairRoute } from "@/lib/pair-route";
+import { userRoute } from "@/lib/user-route";
 
 /** Turn an idea that both like into this week's date. */
-export const POST = pairRoute(async (user, body) => {
+export const POST = userRoute(async (user, body) => {
   const idea = ideaById((body as { ideaId?: unknown } | null)?.ideaId);
   if (!idea) throw new PairError("Санаагаа сонгоно уу", 400);
   const { pair, otherId } = await myPair(user.id);

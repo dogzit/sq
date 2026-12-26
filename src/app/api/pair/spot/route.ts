@@ -2,13 +2,13 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { createNotification } from "@/lib/notifications";
 import { PairError, SPOT_MS, myPair, roughSpot } from "@/lib/pair";
-import { pairRoute } from "@/lib/pair-route";
 import { rateLimit } from "@/lib/rate-limit";
+import { userRoute } from "@/lib/user-route";
 
 const schema = z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) });
 
 /** Share a rough place for two hours. The other one never gets the place, only the distance, and only after sharing too. */
-export const POST = pairRoute(async (user, body) => {
+export const POST = userRoute(async (user, body) => {
   const parsed = schema.safeParse(body);
   if (!parsed.success) throw new PairError("Байршил олдсонгүй", 400);
   const { pair, side, otherId } = await myPair(user.id);
@@ -18,7 +18,7 @@ export const POST = pairRoute(async (user, body) => {
   }
 });
 
-export const DELETE = pairRoute(async (user) => {
+export const DELETE = userRoute(async (user) => {
   const { pair, side } = await myPair(user.id);
   await prisma.pair.update({ where: { id: pair.id }, data: { [`${side}Spot`]: null, [`${side}SpotAt`]: null } });
 });

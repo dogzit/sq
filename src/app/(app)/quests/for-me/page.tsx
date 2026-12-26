@@ -10,12 +10,13 @@ import CityScene from "@/components/boss/CityScene";
 import { QuestFace } from "@/components/QuestDeck";
 import { SkeletonList } from "@/components/Skeleton";
 import { buzz } from "@/lib/haptics";
+import { mongoliaDateKey } from "@/lib/mongolia-time";
 import { FREE_MINUTES, MOODS, type Mood } from "@/lib/plans";
 import { ApiError, fetchJson, usePlus } from "@/lib/swr";
+import { weekday } from "@/lib/time-words";
 
 const MOOD_ICON: Record<Mood, LucideIcon> = { BORED: Coffee, TIRED: BatteryLow, WIRED: Flame, LOW: CloudRain, SOCIAL: UsersRound };
 const THINKING = ["Гадаа ямар байгааг харж байна", "Чиний дуртай зүйлсийг санаж байна", "Урьд хийсэн зүйлийг чинь алгасаж байна", "Одоо бараг боллоо"];
-const DAYS = ["Ням", "Даваа", "Мягмар", "Лхагва", "Пүрэв", "Баасан", "Бямба"];
 
 /** One question, one card: a quest written for this person at this moment. */
 export default function ForMePage() {
@@ -99,7 +100,7 @@ export default function ForMePage() {
             <div className="flex flex-1 flex-col items-center justify-center text-center">
               <h1 className="font-display text-3xl font-black leading-tight [text-shadow:0_2px_12px_rgba(0,0,0,.6)]">Хувийн quest-ээ авчихсан</h1>
               <p className="mt-3 max-w-[30ch] text-lg [text-shadow:0_1px_8px_rgba(0,0,0,.7)]">
-                Дараагийнх {info.plus.active ? "маргааш" : `${DAYS[new Date(next!.getTime() + 8 * 3600_000).getUTCDay()]} гарагт`} ирнэ.
+                Дараагийнх {info.plus.active ? "маргааш" : `${weekday(mongoliaDateKey(next!))} гарагт`} ирнэ.
               </p>
               <Link href="/quests" className="btn-game mt-7">Багийн quest үзэх</Link>
               {!info.plus.active && <Link href="/plus" className="mt-4 flex min-h-11 items-center font-semibold underline underline-offset-4">Өдөр бүр авмаар байна</Link>}

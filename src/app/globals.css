@@ -627,6 +627,22 @@ input[type="range"] { accent-color: var(--volt); }
 @keyframes snow-dust { 0% { opacity: 0; transform: none; } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)); } }
 .snow-dust { opacity: 0; animation: snow-dust 0.7s ease-out 0.62s backwards; }
 
+/* ── The box of a secret friend ──
+   Its lid moves with the state of the box, and somebody inside looks left and right */
+.gift-lid { transform-origin: 80px 66px; transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes gift-look { 0%, 26%, 100% { transform: translateX(-3px); } 38%, 60% { transform: translateX(3px); } 72%, 90% { transform: translateY(-1.5px); } }
+@keyframes gift-peek { 0%, 100% { transform: translateY(1.5px); } 50% { transform: translateY(-1.5px); } }
+/* Off with it: up, over the edge, and down to the side of the box. The end is the place that its style already has. */
+@keyframes gift-open {
+  0% { transform: translate(0px, -19px) rotate(-3deg); }
+  38% { transform: translate(-34px, -62px) rotate(-26deg); }
+  78% { transform: translate(-70px, 35px) rotate(-77deg); }
+  89% { transform: translate(-70px, 26px) rotate(-69deg); }
+}
+.gift-open { animation: gift-open 0.75s cubic-bezier(0.4, 0.1, 0.5, 1); }
+.gift-look { animation: gift-look 5.2s ease-in-out infinite; }
+.gift-peek { animation: gift-peek 2.6s ease-in-out infinite; }
+
 /* ── Day and night ──
    While ThemeToggle turns the page, only the light and the switch move: no colour fades on its own. */
 :root[data-turning] :not(.sky-switch, .sky-switch *) { transition: none !important; }
@@ -1003,6 +1019,7 @@ input[type="range"] { accent-color: var(--volt); }
   .star,
   .cloud,
   .hang,
+  [class*="gift-"],
   [class*="snow-"] {
     animation: none !important;
     transition: none !important;

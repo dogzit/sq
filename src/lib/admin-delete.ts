@@ -4,6 +4,7 @@ import { refundBet } from "@/lib/games";
 import { keepAlive } from "@/lib/keep-alive";
 import { removeMember } from "@/lib/lobbies";
 import { endPairOf } from "@/lib/pair";
+import { stepOut } from "@/lib/secret";
 import { deleteMedia, listSubmissionMedia, listUserMedia } from "@/lib/user-media";
 
 // Most relations cascade in the database. These helpers clear the few that do not, and the files on Cloudinary.
@@ -73,6 +74,7 @@ export async function deleteUser(id: string, adminId: string): Promise<void> {
     }
 
     await endPairOf(id, tx);
+    await stepOut(tx, id);
     await tx.lobby.updateMany({ where: { ownerId: id }, data: { ownerId: adminId } });
     await tx.lobbyInvite.deleteMany({ where: { OR: [{ senderId: id }, { receiverId: id }] } });
     await dropAlbumPhotos(tx, { userId: id });

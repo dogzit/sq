@@ -20,6 +20,7 @@ import PushPermissionPrompt from "@/components/PushPermissionPrompt";
 import QuestCard, { questRank, sortQuestsByDoneLast } from "@/components/QuestCard";
 import QuestDeck, { QuestHand } from "@/components/QuestDeck";
 import RecapBanner from "@/components/recap/RecapBanner";
+import SecretCard from "@/components/secret/SecretCard";
 import UserAvatar from "@/components/UserAvatar";
 import { buzz } from "@/lib/haptics";
 import { fetchJson, useCheckIn, useLobbies, useQuests, useUser } from "@/lib/swr";
@@ -278,6 +279,7 @@ export default function DashboardPage() {
           <div className="order-8"><CheckIn /></div>
           <div className="order-9 empty:hidden"><StreakRescue /></div>
           <div className="order-5 empty:hidden"><PairCard /></div>
+          <div className="order-5 grid gap-3 empty:hidden"><SecretCard /></div>
           <div className="order-2 empty:hidden"><EventCard /></div>
           <div className="order-10 empty:hidden"><CityCard /></div>
 

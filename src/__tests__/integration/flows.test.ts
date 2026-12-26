@@ -190,7 +190,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
     const running: Promise<Response>[] = [];
     for (let i = 0; i < times; i++) {
       const arrived = new Promise<void>((resolve) => (hold.arrived = resolve));
-      const req = new Request("http://test.local/api", { method: "POST", body: JSON.stringify(opts?.body ?? {}) });
+      const req = new Request(`http://test.local/api${opts?.query ?? ""}`, { method: "POST", body: JSON.stringify(opts?.body ?? {}) });
       running.push((handler as Handler)(req, { params: Promise.resolve((opts?.params ?? {}) as never) }));
       await arrived;
     }
@@ -2913,6 +2913,303 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect((await see(b)).pair).toBeNull();
       const { GET: one } = await import("@/app/api/quests/[questId]/route");
       expect((await call(b, one, { params: { questId } })).status).toBe(404);
+    });
+  });
+
+  describe("secret friends", () => {
+    type Team = { id: string };
+    type Step = "join" | "leave" | "cancel" | "draw" | "show" | "thanks";
+    const route = () => import("@/app/api/secret/route");
+    const at = (team: Team) => `?team=${team.id}`;
+    const state = async (u: User, team: Team) => (await call(u, (await route()).GET, { query: at(team) })).data;
+    const act = async (u: User, team: Team, body: object) => (await call(u, (await route()).POST, { query: at(team), body }));
+    const step = async (u: User, team: Team, action: Step) => (await act(u, team, { action })).status;
+    const inDays = async (days: number) => (await import("@/lib/secret-content")).shiftDay((await import("@/lib/mongolia-time")).mongoliaDateKey(), days);
+    const game = (team: Team) => db.secretGame.findFirstOrThrow({ where: { lobbyId: team.id }, orderBy: { createdAt: "desc" }, include: { players: true } });
+    /** Turn the calendar until the game of this team comes out in so many days */
+    const due = async (team: Team, days: number) => db.secretGame.updateMany({ where: { lobbyId: team.id }, data: { day: new Date(`${await inDays(days)}T00:00:00Z`) } });
+    /** Messages are written after the answer: wait for them, and a moment longer, because there must not be more. */
+    const told = async (type: string, users: { id: string }[], times: number) => {
+      const count = () => db.notification.count({ where: { type: `secret_${type}`, userId: { in: users.map((u) => u.id) } } });
+      await expect.poll(count, { timeout: 5000 }).toBe(times);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(await count()).toBe(times);
+    };
+    const people = async (ages: number[]) => {
+      const list: User[] = [];
+      for (const age of ages) {
+        const u = await makeUser({ birthDate: new Date(birthday(age)) });
+        if (age < 18) await db.guardianConsent.create({ data: { userId: u.id, email: "p@test.local", tokenHash: `h-${u.id}`, status: "GRANTED" } });
+        list.push(u);
+      }
+      return list;
+    };
+    /** Everybody has somebody, and somebody has everybody */
+    const whole = (players: { userId: string; friendId: string | null }[]) => {
+      const ids = players.map((p) => p.userId).sort();
+      expect(players.map((p) => p.friendId).sort()).toEqual(ids);
+      for (const p of players) expect(p.friendId).not.toBe(p.userId);
+    };
+    /** A team in which everybody plays and the draw is over */
+    async function running(ages: number[]) {
+      const users = await people(ages);
+      const team = await makeLobby(users);
+      expect((await act(users[0], team, { action: "start", day: await inDays(3) })).status).toBe(200);
+      for (const u of users.slice(1)) expect(await step(u, team, "join")).toBe(200);
+      expect(await step(users[0], team, "draw")).toBe(200);
+      return { users, team };
+    }
+
+    beforeAll(async () => void (await db.secretGame.deleteMany()));
+    // Games come out at eight in the evening. Here it is always between ten and eleven in the morning, also when the suite runs at night.
+    beforeEach(async () => {
+      const { outAt } = await import("@/lib/secret-content");
+      const morning = outAt(await inDays(0)).getTime() - 10 * HOUR;
+      vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true, now: morning + (Date.now() % HOUR) });
+    });
+    afterEach(() => void vi.useRealTimers());
+
+    it("keeps the secret from the first press to the evening on which it all comes out", async () => {
+      const users = await people([16, 16, 17, 15]);
+      const [host, b, c, d] = users;
+      const outsider = await makeUser();
+      const team = await makeLobby(users);
+      const day = await inDays(3);
+
+      expect((await call(outsider, (await route()).GET, { query: at(team) })).status).toBe(403);
+      expect((await call(host, (await route()).GET, {})).status).toBe(400);
+      expect(await state(b, team)).toMatchObject({ team: { members: 4 }, mayStart: true, mayPlay: true, game: null });
+      for (const wrong of [0, 1, 22, -3]) expect((await act(b, team, { action: "start", day: await inDays(wrong) })).status).toBe(400);
+      expect((await act(b, team, { action: "start", day: "2026-13-40" })).status).toBe(400);
+      expect((await act(host, team, { action: "start", day })).data.game).toMatchObject({ stage: "joining", day, left: 3, playing: true, manages: true, give: null, got: null, drawsOn: await inDays(1) });
+      expect((await act(b, team, { action: "start", day })).status).toBe(409);
+      expect(await step(outsider, team, "join")).toBe(403);
+      expect(await step(b, team, "join")).toBe(200);
+      expect(await step(b, team, "join")).toBe(200);
+      expect(await step(host, team, "draw")).toBe(409); // two are no secret
+      expect(await step(c, team, "join")).toBe(200);
+      expect(await step(d, team, "join")).toBe(200);
+      expect(await step(b, team, "draw")).toBe(403);
+      expect(await parallel(host, 3, (await route()).POST, { query: at(team), body: { action: "draw" } })).toEqual([200, 409, 409]);
+      expect(await step(outsider, team, "join")).toBe(403);
+      await told("start", users, 3);
+      await told("drawn", users, 4);
+
+      const { players, id } = await game(team);
+      whole(players);
+      const friendOf = (u: User) => users.find((x) => x.id === players.find((p) => p.userId === u.id)!.friendId)!;
+      const giverOf = (u: User) => users.find((x) => x.id === players.find((p) => p.friendId === u.id)!.userId)!;
+      for (const u of users) {
+        const seen = (await state(u, team)).game;
+        expect(seen.give.to.id).toBe(friendOf(u).id);
+        expect(seen).toMatchObject({ stage: "running", pairs: [], total: 0, got: { deeds: 0, did: [], parcels: [], from: null, guessId: null } });
+      }
+
+      // A kind thing counts once, and tells only that there was one
+      const { deeds } = (await state(host, team)).game.give;
+      const other = (await import("@/lib/secret-content")).DEEDS.find((x) => !deeds.includes(x.id))!;
+      expect((await act(host, team, { action: "deed", id: other.id })).status).toBe(404);
+      expect((await act(host, team, { action: "deed", id: deeds[0] })).data.game.give.done).toEqual([deeds[0]]);
+      expect((await act(host, team, { action: "deed", id: deeds[0] })).status).toBe(200);
+      expect((await act(outsider, team, { action: "deed", id: deeds[0] })).status).toBe(403);
+      const lucky = friendOf(host);
+      expect((await state(lucky, team)).game.got).toMatchObject({ deeds: 1, did: [] });
+
+      // One parcel a day, and never the same one twice
+      expect((await act(host, team, { action: "parcel", id: "nothing" })).status).toBe(404);
+      expect((await act(host, team, { action: "parcel", id: "star" })).data.game.give).toMatchObject({ sent: ["star"], sentToday: true });
+      expect((await act(host, team, { action: "parcel", id: "tea" })).status).toBe(409);
+      await db.secretPlayer.update({ where: { gameId_userId: { gameId: id, userId: lucky.id } }, data: { parcelOn: new Date(`${await inDays(-1)}T00:00:00Z`) } });
+      expect((await act(host, team, { action: "parcel", id: "star" })).status).toBe(409);
+      expect((await act(host, team, { action: "parcel", id: "tea" })).status).toBe(200);
+      expect((await state(lucky, team)).game.got.parcels).toEqual(["star", "tea"]);
+      await told("deed", users, 1);
+      await told("parcel", users, 2);
+
+      expect((await act(lucky, team, { action: "guess", id: lucky.id })).status).toBe(404);
+      expect((await act(lucky, team, { action: "guess", id: outsider.id })).status).toBe(404);
+      expect((await act(lucky, team, { action: "guess", id: host.id })).data.game.got.guessId).toBe(host.id);
+      expect(await step(lucky, team, "thanks")).toBe(409);
+
+      // The home page and the page of the team know enough to say that something waits
+      const { GET: teams } = await import("@/app/api/lobbies/route");
+      const { GET: one } = await import("@/app/api/lobbies/[lobbyId]/route");
+      const line = { id, stage: "running", day, left: 3, count: 4, playing: true, parcels: 2 };
+      expect((await call(lucky, teams)).data.lobbies[0].secret).toEqual(line);
+      expect((await call(lucky, one, { params: { lobbyId: team.id } })).data.lobby.secret).toEqual(line);
+
+      expect(await step(host, team, "show")).toBe(409); // not today
+      await due(team, 0);
+      expect(await step(b, team, "show")).toBe(403);
+      expect(await step(host, team, "show")).toBe(200);
+      expect(await step(host, team, "show")).toBe(409);
+      const after = (await state(lucky, team)).game;
+      expect(after).toMatchObject({ stage: "out", total: 3, got: { from: { id: host.id }, did: [deeds[0]], thanked: false } });
+      expect(after.pairs).toHaveLength(4);
+      expect(await step(lucky, team, "thanks")).toBe(200);
+      expect(await step(lucky, team, "thanks")).toBe(200);
+      expect((await act(host, team, { action: "deed", id: deeds[1] })).status).toBe(409);
+      await told("shown", users, 4);
+      await told("thanks", [giverOf(lucky)], 1);
+
+      // A new game takes the place of the old one
+      expect((await act(b, team, { action: "start", day: await inDays(7) })).data.game).toMatchObject({ stage: "joining", manages: true });
+      expect(await step(c, team, "cancel")).toBe(403);
+      expect(await step(b, team, "cancel")).toBe(200);
+      expect((await state(b, team)).game.stage).toBe("out");
+    });
+
+    it("gives nobody a person that is far from them in age, or behind a block", async () => {
+      // One adult among minors sits out and hears why. Two adults have each other.
+      const mixed = await running([30, 14, 15, 16]);
+      const first = await game(mixed.team);
+      whole(first.players);
+      expect(first.players).toHaveLength(3);
+      await told("off", mixed.users, 1);
+      expect((await state(mixed.users[0], mixed.team)).game).toMatchObject({ playing: false, give: null, got: null });
+      const two = await running([30, 40, 14, 15, 16]);
+      const { players } = await game(two.team);
+      whole(players);
+      expect(players.find((p) => p.userId === two.users[0].id)!.friendId).toBe(two.users[1].id);
+
+      // At home age does not matter
+      const family = await people([45, 14, 16]);
+      const home = await makeLobby(family);
+      await db.lobby.update({ where: { id: home.id }, data: { kind: "FAMILY" } });
+      await act(family[0], home, { action: "start", day: await inDays(2) });
+      for (const u of family.slice(1)) await step(u, home, "join");
+      expect(await step(family[0], home, "draw")).toBe(200);
+      whole((await game(home)).players);
+
+      // Three of whom one has blocked another cannot be drawn. The answer does not say why.
+      const four = await people([16, 16, 16, 16]);
+      const team = await makeLobby(four);
+      await db.block.create({ data: { blockerId: four[1].id, blockedId: four[2].id } });
+      await act(four[0], team, { action: "start", day: await inDays(2) });
+      for (const u of four.slice(1, 3)) await step(u, team, "join");
+      const no = await act(four[0], team, { action: "draw" });
+      expect(no.status).toBe(409);
+      expect(no.data.error).toContain("Насаараа ойр");
+      await step(four[3], team, "join");
+      expect(await step(four[0], team, "draw")).toBe(200);
+      const drawn = (await game(team)).players;
+      whole(drawn);
+      const friend = (u: User) => drawn.find((p) => p.userId === u.id)!.friendId;
+      expect(friend(four[1])).not.toBe(four[2].id);
+      expect(friend(four[2])).not.toBe(four[1].id);
+    });
+
+    it("is handed out by the teacher in a class, who does not play", async () => {
+      const [teacher, ...students] = await people([35, 15, 15, 16, 16]);
+      const team = await makeLobby([teacher, ...students]);
+      await db.lobby.update({ where: { id: team.id }, data: { kind: "CLASSROOM", approvedAt: new Date() } });
+      const day = await inDays(7);
+      expect((await act(students[0], team, { action: "start", day })).status).toBe(403);
+      expect((await act(teacher, team, { action: "start", day })).data).toMatchObject({ mayPlay: false, game: { playing: false, manages: true, players: [] } });
+      expect(await step(teacher, team, "join")).toBe(403);
+      for (const u of students) expect(await step(u, team, "join")).toBe(200);
+      expect(await step(students[0], team, "draw")).toBe(403);
+      expect(await step(teacher, team, "draw")).toBe(200);
+      whole((await game(team)).players);
+      const seen = (await state(teacher, team)).game;
+      expect(seen).toMatchObject({ stage: "running", stops: true, playing: false, give: null, got: null, pairs: [], total: 0 });
+      expect((await state(students[0], team)).game.stops).toBe(false);
+      expect(await step(students[0], team, "cancel")).toBe(403);
+      expect(await step(teacher, team, "cancel")).toBe(200);
+      expect(await db.secretPlayer.count({ where: { userId: { in: students.map((u) => u.id) } } })).toBe(0);
+      // Nobody goes on with a game that is over
+      await told("off", students, 4);
+    });
+
+    it("forgets nobody when somebody leaves, is blocked or deletes their account", async () => {
+      const { removeMember } = await import("@/lib/lobbies");
+      const { deleteUser } = await import("@/lib/admin-delete");
+      const { blockUser } = await import("@/lib/blocks");
+      const { users, team } = await running([16, 16, 16, 16, 16, 16]);
+      const admin = await makeUser({ isAdmin: true });
+      const row = async (u: User) => (await game(team)).players.find((p) => p.userId === u.id)!;
+      const [, stops, leaves, gone] = users;
+
+      // What was done for somebody stays when another one takes over
+      await db.secretPlayer.updateMany({ where: { game: { lobbyId: team.id } }, data: { deeds: ["laugh"], guessId: stops.id } });
+      const left = (await row(stops)).friendId!;
+      const giver = (await game(team)).players.find((p) => p.friendId === stops.id)!.userId;
+      expect(await step(stops, team, "leave")).toBe(200);
+      const after = (await game(team)).players;
+      whole(after);
+      expect(after.find((p) => p.userId === giver)!.friendId).toBe(left);
+      expect(after.every((p) => p.deeds.length === 1 && p.guessId === null)).toBe(true);
+      await told("drawn", [{ id: giver }], 2);
+
+      expect((await removeMember(team.id, users[0].id, leaves.id)).status).toBe("removed");
+      whole((await game(team)).players);
+      await deleteUser(gone.id, admin.id);
+      whole((await game(team)).players);
+      expect((await game(team)).players).toHaveLength(3);
+
+      // A block ends it between the two, and only between them
+      const cut = (await game(team)).players[0];
+      await blockUser(cut.friendId!, cut.userId);
+      const cutUser = users.find((u) => u.id === cut.userId)!;
+      expect((await state(cutUser, team)).game).toMatchObject({ playing: true, give: null });
+      expect((await act(cutUser, team, { action: "parcel", id: "tea" })).status).toBe(409);
+      expect((await game(team)).players.filter((p) => p.friendId === null)).toHaveLength(1);
+
+      // The last one has nobody left to play with, and a team that closes takes its game along
+      const rest = (await game(team)).players.map((p) => users.find((u) => u.id === p.userId)!);
+      for (const u of rest.slice(1)) await removeMember(team.id, u.id, u.id);
+      expect(await db.secretGame.count({ where: { lobbyId: team.id } })).toBe(0);
+      await told("off", rest, 1);
+      const alone = await makeUser();
+      const small = await makeLobby([alone]);
+      await act(alone, small, { action: "start", day: await inDays(2) });
+      await removeMember(small.id, alone.id, alone.id);
+      expect(await db.secretGame.count({ where: { lobbyId: small.id } })).toBe(0);
+    });
+
+    it("draws, warns and comes out by itself in the evening, once", async () => {
+      const { secretEvening, secretHousekeeping } = await import("@/lib/secret");
+      const { outAt } = await import("@/lib/secret-content");
+      const evening = new Date(outAt(await inDays(0)).getTime() + 5 * 60_000);
+      const yesterday = new Date(evening.getTime() - 24 * HOUR);
+      await db.secretGame.deleteMany();
+      const wait = async (ages: number[], days: number, createdAt = yesterday) => {
+        const users = await people(ages);
+        const team = await makeLobby(users);
+        await db.secretGame.create({ data: { lobbyId: team.id, hostId: users[0].id, day: new Date(`${await inDays(days)}T00:00:00Z`), createdAt, players: { create: users.map((u) => ({ userId: u.id })) } } });
+        return { users, team };
+      };
+      const [ready, few, young, dead, tomorrow, today] = [await wait([16, 16, 16], 3), await wait([16, 16], 3), await wait([16, 16, 16], 3, new Date()), await wait([16, 16], 0), await running([16, 16, 16]), await running([16, 16, 16])];
+      await due(tomorrow.team, 1);
+      await due(today.team, 0);
+      const cared = (await game(tomorrow.team)).players[0];
+      await db.secretPlayer.update({ where: { gameId_userId: { gameId: cared.gameId, userId: cared.userId } }, data: { deeds: ["laugh"] } });
+
+      await Promise.all([secretEvening(evening), secretEvening(evening)]);
+      await secretEvening(evening);
+      whole((await game(ready.team)).players);
+      await told("drawn", ready.users, 3);
+      expect((await game(few.team)).drawnAt).toBeNull();
+      expect((await game(young.team)).drawnAt).toBeNull();
+      expect(await db.secretGame.count({ where: { lobbyId: dead.team.id } })).toBe(0);
+      await told("off", dead.users, 2);
+      // Only the two whose friend has got nothing yet
+      await told("soon", tomorrow.users, 2);
+      expect((await game(tomorrow.team)).shownAt).toBeNull();
+      expect((await game(today.team)).shownAt).not.toBeNull();
+      await told("shown", today.users, 3);
+
+      // For a week everybody can look at it, and after a month it is gone
+      await due(today.team, -7);
+      expect((await state(today.users[0], today.team)).game.stage).toBe("out");
+      await due(today.team, -8);
+      expect((await state(today.users[0], today.team)).game).toBeNull();
+      await due(today.team, -30);
+      await secretHousekeeping();
+      expect(await db.secretGame.count({ where: { lobbyId: today.team.id } })).toBe(1);
+      await due(today.team, -31);
+      await secretHousekeeping();
+      expect(await db.secretGame.count({ where: { lobbyId: today.team.id } })).toBe(0);
     });
   });
 });

@@ -2,10 +2,10 @@ import { prisma } from "@/lib/db";
 import { createNotification } from "@/lib/notifications";
 import { PairError, myPair, swipe } from "@/lib/pair";
 import { ideaById } from "@/lib/pair-content";
-import { pairRoute } from "@/lib/pair-route";
+import { userRoute } from "@/lib/user-route";
 
 /** Like a date idea or pass on it. */
-export const POST = pairRoute(async (user, body) => {
+export const POST = userRoute(async (user, body) => {
   const { ideaId, liked } = (body ?? {}) as { ideaId?: unknown; liked?: unknown };
   const idea = ideaById(ideaId);
   if (!idea || typeof liked !== "boolean") throw new PairError("Буруу хүсэлт", 400);
@@ -16,7 +16,7 @@ export const POST = pairRoute(async (user, body) => {
 });
 
 /** Bring the cards back that this person passed on. */
-export const DELETE = pairRoute(async (user) => {
+export const DELETE = userRoute(async (user) => {
   const { pair } = await myPair(user.id);
   await prisma.pairSwipe.deleteMany({ where: { pairId: pair.id, userId: user.id, liked: false } });
 });

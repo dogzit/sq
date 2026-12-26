@@ -5,6 +5,7 @@ import { ADULT_AGE, MIN_AGE, VISIBLE } from "@/lib/legal";
 import { ageFromBirthDate, mongoliaDateKey, mongoliaStartOfDay, previousDateKey } from "@/lib/mongolia-time";
 import { createNotification } from "@/lib/notifications";
 import { DATE_IDEAS, deckFor, kmBetween, milestoneOn, nextMilestone, petStage, questionFor, type PairDay } from "@/lib/pair-content";
+import { Refusal } from "@/lib/refusal";
 
 const DAY_MS = 86_400_000;
 /** People this far apart in age cannot become a pair. */
@@ -14,11 +15,7 @@ export const KEEP_DAYS = 30;
 export const ASK_DAYS = 14;
 export const SPOT_MS = 2 * 60 * 60 * 1000;
 
-export class PairError extends Error {
-  constructor(message: string, readonly status = 409) {
-    super(message);
-  }
-}
+export class PairError extends Refusal {}
 
 export type Side = "asker" | "partner";
 type Db = Tx | typeof prisma;

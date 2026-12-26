@@ -6,6 +6,7 @@ import { keepAlive } from "@/lib/keep-alive";
 import { isMinor } from "@/lib/legal";
 import { ageFromBirthDate } from "@/lib/mongolia-time";
 import { createNotification } from "@/lib/notifications";
+import { stepOut } from "@/lib/secret";
 import { generateLobbyCode } from "@/lib/utils";
 
 /** Lock a lobby until the transaction ends, so member changes happen one at a time. */
@@ -131,6 +132,7 @@ export async function removeMember(
     }
 
     await tx.lobbyMember.delete({ where: { id: target.id } });
+    await stepOut(tx, targetId, lobbyId);
     if (actorId !== targetId) {
       const removal = { lobbyId, userId: targetId };
       await tx.lobbyRemoval.upsert({ where: { lobbyId_userId: removal }, update: { createdAt: new Date() }, create: removal });
@@ -144,6 +146,7 @@ export async function removeMember(
     const heir = rest.find((m) => m.role === "ADMIN") ?? (lobby.kind === "CLASSROOM" ? undefined : rest[0]);
     if (!heir) {
       await tx.lobbyMember.deleteMany({ where: { lobbyId } });
+      await tx.secretGame.deleteMany({ where: { lobbyId } });
       await tx.lobby.update({ where: { id: lobbyId }, data: { isActive: false, checkNote: null } });
       return { ...done, closed: true, sentHome: rest.map((m) => m.userId) };
     }

@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { onTheirWay } from "@/lib/classroom";
 import { isMinor } from "@/lib/legal";
 import { isCamping } from "@/lib/safe-mode";
+import { secretBriefs } from "@/lib/secret";
 
 export async function GET(
   _request: Request,
@@ -19,23 +20,26 @@ export async function GET(
   });
   if (!member) return NextResponse.json({ error: "Гишүүн биш байна" }, { status: 403 });
 
-  const lobby = await prisma.lobby.findUnique({
-    where: { id: lobbyId },
-    include: {
-      owner: { select: { id: true, username: true, displayName: true, avatarUrl: true, equippedFrameValue: true } },
-      members: {
-        include: {
-          user: { select: { id: true, username: true, displayName: true, avatarUrl: true, xp: true, level: true, equippedFrameValue: true, equippedTitle: true, isSafeMode: true, safeModeExpires: true, birthDate: true } },
+  const [lobby, secrets] = await Promise.all([
+    prisma.lobby.findUnique({
+      where: { id: lobbyId },
+      include: {
+        owner: { select: { id: true, username: true, displayName: true, avatarUrl: true, equippedFrameValue: true } },
+        members: {
+          include: {
+            user: { select: { id: true, username: true, displayName: true, avatarUrl: true, xp: true, level: true, equippedFrameValue: true, equippedTitle: true, isSafeMode: true, safeModeExpires: true, birthDate: true } },
+          },
+          orderBy: { xpInLobby: "desc" },
         },
-        orderBy: { xpInLobby: "desc" },
+        quests: {
+          where: { status: "ACTIVE", expiresAt: { gt: new Date() } },
+          orderBy: { expiresAt: "asc" },
+          take: 10,
+        },
       },
-      quests: {
-        where: { status: "ACTIVE", expiresAt: { gt: new Date() } },
-        orderBy: { expiresAt: "asc" },
-        take: 10,
-      },
-    },
-  });
+    }),
+    secretBriefs(user.id, lobbyId),
+  ]);
 
   if (!lobby) return NextResponse.json({ error: "Олдсонгүй" }, { status: 404 });
 
@@ -51,5 +55,5 @@ export async function GET(
   // In a class only its teacher hands out the code and sees how many are still on their way
   const classroom = lobby.kind === "CLASSROOM" ? { asked: !!checkNote, onTheirWay: leads ? await onTheirWay(code) : null } : null;
 
-  return NextResponse.json({ lobby: { ...shown, code: classroom && !leads ? null : code, classroom, members } });
+  return NextResponse.json({ lobby: { ...shown, code: classroom && !leads ? null : code, classroom, members, secret: secrets.get(lobbyId) ?? null } });
 }

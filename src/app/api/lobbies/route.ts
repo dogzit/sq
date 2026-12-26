@@ -8,33 +8,37 @@ import { freshCode } from "@/lib/lobbies";
 import { notifyAdmins } from "@/lib/notifications";
 import { fillDailyQuests } from "@/lib/quests";
 import { rateLimit } from "@/lib/rate-limit";
+import { secretBriefs } from "@/lib/secret";
 import { lobbyCreateSchema } from "@/lib/validations";
 
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Нэвтэрнэ үү" }, { status: 401 });
 
-  const lobbies = await prisma.lobby.findMany({
-    where: {
-      members: { some: { userId: user.id } },
-    },
-    // How to check a class is for the admins only
-    omit: { checkNote: true },
-    include: {
-      owner: { select: { id: true, username: true, displayName: true, avatarUrl: true, equippedFrameValue: true } },
-      members: {
-        include: {
-          user: { select: { id: true, username: true, displayName: true, avatarUrl: true, xp: true, equippedFrameValue: true } },
-        },
+  const [lobbies, secrets] = await Promise.all([
+    prisma.lobby.findMany({
+      where: {
+        members: { some: { userId: user.id } },
       },
-      _count: { select: { quests: { where: { status: "ACTIVE", expiresAt: { gt: new Date() } } } } },
-    },
-    orderBy: { updatedAt: "desc" },
-  });
+      // How to check a class is for the admins only
+      omit: { checkNote: true },
+      include: {
+        owner: { select: { id: true, username: true, displayName: true, avatarUrl: true, equippedFrameValue: true } },
+        members: {
+          include: {
+            user: { select: { id: true, username: true, displayName: true, avatarUrl: true, xp: true, equippedFrameValue: true } },
+          },
+        },
+        _count: { select: { quests: { where: { status: "ACTIVE", expiresAt: { gt: new Date() } } } } },
+      },
+      orderBy: { updatedAt: "desc" },
+    }),
+    secretBriefs(user.id),
+  ]);
 
   // In a class only its teacher hands out the code
   const hides = (l: (typeof lobbies)[number]) => l.kind === "CLASSROOM" && !l.members.some((m) => m.userId === user.id && m.role !== "MEMBER");
-  return NextResponse.json({ lobbies: lobbies.map((l) => (hides(l) ? { ...l, code: null } : l)) });
+  return NextResponse.json({ lobbies: lobbies.map((l) => ({ ...l, code: hides(l) ? null : l.code, secret: secrets.get(l.id) ?? null })) });
 }
 
 export async function POST(request: Request) {

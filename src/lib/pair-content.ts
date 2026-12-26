@@ -1,5 +1,6 @@
 import { isBirthdayOn } from "@/lib/mongolia-time";
 import type { Pillar } from "@/lib/pillars";
+import { hash } from "@/lib/utils";
 
 // Everything two people can pick, answer or send. Safe for client and server.
 // Most players are minors: every idea is in a public place in daytime or at home with family around.
@@ -92,13 +93,6 @@ export const DATE_IDEAS: DateIdea[] = [
 
 const BY_ID = new Map(DATE_IDEAS.map((i) => [i.id, i]));
 export const ideaById = (id: unknown): DateIdea | undefined => (typeof id === "string" ? BY_ID.get(id) : undefined);
-
-/** Small steady number from a text, so both people get the same order and the same question. */
-const hash = (text: string) => {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-  return h >>> 0;
-};
 
 /** What the cards depend on. It is the same for both people of a pair. */
 export interface PairDay {

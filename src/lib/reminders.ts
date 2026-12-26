@@ -1,6 +1,7 @@
 import { getBoss } from "@/lib/boss";
 import { contestMorning } from "@/lib/contest";
 import { prisma } from "@/lib/db";
+import { eachOf } from "@/lib/each-of";
 import { liveEvent, type GameEvent } from "@/lib/events";
 import { needOf } from "@/lib/legal";
 import { mongoliaDateKey, mongoliaStartOfDay, mongoliaWeekKey, previousDateKey } from "@/lib/mongolia-time";
@@ -18,8 +19,6 @@ import { timeWords } from "@/lib/time-words";
 const HOUR = 60 * 60 * 1000;
 /** Whoever stayed away longer has decided. We do not run after them. */
 const LISTEN_DAYS = 14;
-/** Teams looked up at the same time */
-const WORKERS = 8;
 const MILESTONES = [7, 14, 21, 28];
 /** A week with this many quests of the team is worth looking back at */
 const WEEK_TO_SHOW = 3;
@@ -65,17 +64,6 @@ function byTeam(users: Listener[]): [string | null, string[]][] {
   const teams = new Map<string | null, string[]>();
   for (const u of users) teams.set(u.lobbyId, [...(teams.get(u.lobbyId) ?? []), u.id]);
   return [...teams];
-}
-
-async function eachOf<T>(items: T[], work: (item: T) => Promise<void>) {
-  const queue = items.values();
-  const worker = async () => {
-    for (const item of queue) {
-      // One team that fails must not take the reminder from the others
-      await work(item).catch((e) => console.error("[reminders]", e instanceof Error ? e.message : e));
-    }
-  };
-  await Promise.all(Array.from({ length: WORKERS }, worker));
 }
 
 /** The job can be started twice in the same hour. */

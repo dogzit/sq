@@ -3,12 +3,12 @@ import { prisma } from "@/lib/db";
 import { mongoliaDateKey } from "@/lib/mongolia-time";
 import { PairError, acceptPair, activePair, askPair, closeAsk, endPairOf, myPair, pairState, singleState } from "@/lib/pair";
 import { PETS } from "@/lib/pair-content";
-import { pairRoute } from "@/lib/pair-route";
 import { getDayContext } from "@/lib/quest-context";
 import { rateLimit } from "@/lib/rate-limit";
 import { resolveExpiredSubmissions } from "@/lib/submissions";
+import { userRoute } from "@/lib/user-route";
 
-export const GET = pairRoute(async (user) => {
+export const GET = userRoute(async (user) => {
   const pair = await activePair(user.id);
   if (!pair) return { pair: null, single: await singleState(user.id) };
   const both = await prisma.user.findMany({ where: { id: { in: [pair.askerId, pair.partnerId] } }, select: { town: true } });
@@ -17,7 +17,7 @@ export const GET = pairRoute(async (user) => {
 });
 
 /** Ask a friend to become a pair. */
-export const POST = pairRoute(async (user, body) => {
+export const POST = userRoute(async (user, body) => {
   const friendId = (body as { userId?: unknown } | null)?.userId;
   if (typeof friendId !== "string") throw new PairError("Найзаа сонгоно уу", 400);
   if (!(await rateLimit(`pair-ask:${user.id}`, { maxRequests: 5, windowMs: 24 * 60 * 60 * 1000 })).success) {
@@ -36,7 +36,7 @@ const settings = z
   .partial();
 
 /** Answer a question, or change something about the pair. */
-export const PATCH = pairRoute(async (user, body) => {
+export const PATCH = userRoute(async (user, body) => {
   const { action, id } = (body ?? {}) as { action?: unknown; id?: unknown };
   if (action === "accept" || action === "close") {
     if (typeof id !== "string") throw new PairError("Асуулт олдсонгүй", 404);
@@ -60,4 +60,4 @@ export const PATCH = pairRoute(async (user, body) => {
 });
 
 /** End it. One of the two is enough, and the other gets no message. */
-export const DELETE = pairRoute((user) => endPairOf(user.id));
+export const DELETE = userRoute((user) => endPairOf(user.id));

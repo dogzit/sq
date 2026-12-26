@@ -70,6 +70,12 @@ New Year is the only one with snow. It stays on the upper edges of cards and but
 - Soldiers' Day has a medal and paper planes, never weapons.
 - The moon moves Tsagaan Sar. Its days stand in `SEASONS` and `MOON_DAYS`, and somebody has to look at them every January.
 
+## Secret friend
+
+The box (`components/secret/GiftBox.tsx`) is the only thing that tells a secret. It is shut at every visit, with two eyes in it, and only a press opens it. No other part of the page, no message and no card on the home page names the friend, because somebody may look over the shoulder. On its evening the box is opened once more, this time for the person who cared, and that moment is the only one with confetti.
+
+Players never type anything here. What they can do and send stands in `lib/secret-content.ts`: small and free, never about looks, and never a reason for two people to meet alone.
+
 ## Nothing here yet
 
 An empty page is never one grey sentence. `EmptyState` says what will stand here and gives the first step, and under it comes something to do now: open quests (`QuestsNext`), people (`PeopleToMeet`) or how it works (`EarnList`). An example is marked as one («Жишээ»). Numbers are never invented.

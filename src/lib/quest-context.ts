@@ -1,8 +1,8 @@
 import { mongoliaDateKey } from "@/lib/mongolia-time";
+import { WEEKDAYS } from "@/lib/time-words";
 import { CAPITAL, townsOf } from "@/lib/towns";
 import { getWeather, type DayWeather } from "@/lib/weather";
 
-const WEEKDAYS = ["Ням", "Даваа", "Мягмар", "Лхагва", "Пүрэв", "Баасан", "Бямба"];
 const SEASONS: Record<number, string> = {
   12: "өвөл", 1: "өвөл", 2: "өвөл", 3: "хавар", 4: "хавар", 5: "хавар",
   6: "зун", 7: "зун", 8: "зун", 9: "намар", 10: "намар", 11: "намар",

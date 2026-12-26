@@ -2,8 +2,8 @@ import { z } from "zod";
 import { createNotification } from "@/lib/notifications";
 import { PairError, answerToday, myPair, touchToday } from "@/lib/pair";
 import { STICKERS, stickerById } from "@/lib/pair-content";
-import { pairRoute } from "@/lib/pair-route";
 import { rateLimit } from "@/lib/rate-limit";
+import { userRoute } from "@/lib/user-route";
 
 const schema = z.union([
   z.strictObject({ answer: z.string().trim().min(1, "Хариултаа бичээрэй").max(200, "200 тэмдэгтээс ихгүй") }),
@@ -12,7 +12,7 @@ const schema = z.union([
 ]);
 
 /** Answer today's question, leave a note, or send a sticker. */
-export const POST = pairRoute(async (user, body) => {
+export const POST = userRoute(async (user, body) => {
   const parsed = schema.safeParse(body);
   if (!parsed.success) throw new PairError("Бичвэр хоосон эсвэл хэт урт байна", 400);
   const { pair, side, otherId } = await myPair(user.id);

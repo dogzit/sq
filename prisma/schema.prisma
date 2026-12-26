@@ -101,6 +101,10 @@ model User {
   pairsAsked             Pair[]              @relation("PairAsker")
   pairsAnswered          Pair[]              @relation("PairPartner")
   removedFrom            LobbyRemoval[]
+  secretGames            SecretGame[]        @relation("SecretHost")
+  secretPlays            SecretPlayer[]      @relation("SecretPlayer")
+  secretGivers           SecretPlayer[]      @relation("SecretFriend")
+  secretGuesses          SecretPlayer[]      @relation("SecretGuess")
   invitedBy              User?               @relation("Invites", fields: [invitedById], references: [id], onDelete: SetNull)
   invited                User[]              @relation("Invites")
 
@@ -290,6 +294,52 @@ model PairSwipe {
   @@id([pairId, userId, ideaId])
 }
 
+/// «Нууц найз»: until its day everybody who plays is the secret friend of one other person of the team.
+/// The rules are in `src/lib/secret.ts`.
+model SecretGame {
+  id        String         @id @default(cuid())
+  lobbyId   String
+  /// Who started it. Null when that account is gone: the leaders of the team can do the same.
+  hostId    String?
+  /// The Mongolian day on whose evening everything comes out
+  day       DateTime       @db.Date
+  createdAt DateTime       @default(now())
+  /// Everybody has somebody since then, and nobody can join any more
+  drawnAt   DateTime?
+  shownAt   DateTime?
+  lobby     Lobby          @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+  host      User?          @relation("SecretHost", fields: [hostId], references: [id], onDelete: SetNull)
+  players   SecretPlayer[]
+
+  @@index([lobbyId, day])
+  @@index([day])
+}
+
+/// Somebody who plays, with what their own secret friend did for them. A new secret friend goes on from there.
+model SecretPlayer {
+  gameId   String
+  userId   String
+  joinedAt DateTime   @default(now())
+  /// Whose secret friend this player is. Until the game comes out nobody else may learn it.
+  friendId String?
+  /// Keys from `src/lib/secret-content.ts`
+  deeds    String[]   @default([])
+  parcels  String[]   @default([])
+  /// Mongolian day of the last parcel: one a day
+  parcelOn DateTime?  @db.Date
+  /// Who this player thinks it is
+  guessId  String?
+  /// They have said thank you
+  thanked  Boolean    @default(false)
+  game     SecretGame @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user     User       @relation("SecretPlayer", fields: [userId], references: [id], onDelete: Cascade)
+  friend   User?      @relation("SecretFriend", fields: [friendId], references: [id], onDelete: SetNull)
+  guess    User?      @relation("SecretGuess", fields: [guessId], references: [id], onDelete: SetNull)
+
+  @@id([gameId, userId])
+  @@index([userId])
+}
+
 /// Neither side can find, invite or challenge the other or see their place on the map.
 /// The blocker also stops seeing the messages, comments and photos of the blocked.
 model Block {
@@ -366,6 +416,7 @@ model Lobby {
   payments       Payment[]
   removals       LobbyRemoval[]
   contests       Contest[]
+  secretGames    SecretGame[]
 
   @@index([code])
   @@index([ownerId])

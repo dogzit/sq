@@ -8,6 +8,7 @@ import { mongoliaDateKey, mongoliaStartOfDay } from "@/lib/mongolia-time";
 import { pairHousekeeping } from "@/lib/pair";
 import { announcePaymentsStart, settleRecent } from "@/lib/plus";
 import { SAFE_MODE_DAILY_XP } from "@/lib/safe-mode";
+import { secretHousekeeping } from "@/lib/secret";
 import { streakAlive } from "@/lib/streak";
 import { sweepMedia } from "@/lib/user-media";
 
@@ -46,6 +47,7 @@ async function housekeeping(now: Date) {
     announcePaymentsStart(now),
     settleRecent(),
     pairHousekeeping(now),
+    secretHousekeeping(now),
     sweepMedia(now),
   ]);
   for (const j of jobs) if (j.status === "rejected") console.error("Housekeeping failed:", j.reason);

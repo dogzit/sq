@@ -43,6 +43,15 @@ export function notificationHref(
     case "friend_accepted":
     case "invite_friend":
       return username ? `/users/${username}` : "/profile";
+    case "secret_start":
+    case "secret_drawn":
+    case "secret_deed":
+    case "secret_parcel":
+    case "secret_soon":
+    case "secret_shown":
+    case "secret_thanks":
+    case "secret_off":
+      return lobbyId ? `/secret?team=${lobbyId}` : "/secret";
     case "pair_ask":
     case "pair_accepted":
     case "pair_match":

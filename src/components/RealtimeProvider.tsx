@@ -93,6 +93,7 @@ export default function RealtimeProvider() {
       mutate("/api/notifications");
       // Something for two happened: the open page shows it at once
       if (n.type.startsWith("pair_") || n.metadata?.questId) mutate("/api/pair");
+      if (n.type.startsWith("secret_")) mutate((key) => typeof key === "string" && /^\/api\/(secret|lobbies)/.test(key));
       if (n.metadata?.eventId || n.metadata?.questId) mutate("/api/event");
       if (n.metadata?.window || n.type.startsWith("city_")) mutate("/api/city");
       if (n.type === "submission_approved" && n.metadata?.lobbyId) celebrate([n]);

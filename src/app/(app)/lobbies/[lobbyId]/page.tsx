@@ -6,7 +6,7 @@ import TopBar from "@/components/TopBar";
 import { AnimatedList, AnimatedItem } from "@/components/AnimatedList";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Brain, ChevronRight, Copy, Crown, Images, LogOut, MoreHorizontal, PenLine, QrCode, Share2, Siren, Sparkles, UserMinus } from "lucide-react";
+import { Brain, ChevronRight, Copy, Crown, Gift, Images, LogOut, MoreHorizontal, PenLine, QrCode, Share2, Siren, Sparkles, UserMinus } from "lucide-react";
 import { toast } from "sonner";
 import BossStage from "@/components/boss/BossStage";
 import ClassStatus from "@/components/classroom/ClassStatus";
@@ -21,6 +21,8 @@ import TitleTag from "@/components/TitleTag";
 import UserAvatar from "@/components/UserAvatar";
 import { CLASS_INFO, CLASS_KEYS, type CharacterClassKey } from "@/lib/character-class";
 import { LEADER_NAMES, type TeamKind } from "@/lib/classroom-rules";
+import type { SecretBrief } from "@/lib/secret";
+import { outWords } from "@/lib/secret-content";
 import { ApiError, fetchJson, useBoss, useLobbies, useQuests, useUser } from "@/lib/swr";
 import { timeWords } from "@/lib/time-words";
 import { useWide } from "@/lib/use-wide";
@@ -36,6 +38,7 @@ interface LobbyDetail {
   school: string | null;
   approvedAt: string | null;
   classroom: { asked: boolean; onTheirWay: number | null } | null;
+  secret: SecretBrief | null;
   owner: { id: string; username: string; displayName: string };
   members: {
     xpInLobby: number;
@@ -219,6 +222,7 @@ export default function LobbyDetailPage() {
   }
 
   const time = timeWords(battle?.minutes ?? 0);
+  const { secret } = lobby;
   const me = lobby.members.find((m) => m.user.id === user?.id);
   const canManage = me?.role === "OWNER" || me?.role === "ADMIN";
   const canKick = (m: LobbyDetail["members"][number]) =>
@@ -282,6 +286,14 @@ export default function LobbyDetailPage() {
           <span className="inline-flex items-center gap-0.5 text-sm font-bold text-volt">Story карт <ChevronRight size={17} aria-hidden="true" /></span>
         </Link>
       )}
+
+      <Link href={`/secret?team=${lobbyId}`} className="press mt-2.5 flex min-h-[3.25rem] items-center gap-3 rounded-2xl bg-secondary px-4 py-2">
+        <Gift size={21} className="flex-shrink-0 text-neon-gold" aria-hidden="true" />
+        <span className="min-w-0 flex-1 text-sm font-semibold leading-snug">
+          {!secret ? "Нэрээ нуугаад сайн зүйл хий" : secret.stage === "joining" ? `${secret.count} хүн нэгдсэн` : secret.stage === "out" ? "Нууц задарлаа!" : `Нууц ${outWords(secret.day, secret.left)} задарна`}
+        </span>
+        <span className="inline-flex flex-shrink-0 items-center gap-0.5 text-sm font-bold text-volt">Нууц найз <ChevronRight size={17} aria-hidden="true" /></span>
+      </Link>
     </>
   );
 
@@ -429,7 +441,7 @@ export default function LobbyDetailPage() {
           </div>
           <div className="sticky top-[5.5rem] space-y-4">
             <AnimatedItem>{invite}</AnimatedItem>
-            {!inClass && <AnimatedItem><LobbyChat lobbyId={lobby.id} canManage={canManage} className="h-[calc(100dvh-16.5rem)] min-h-[22rem]" /></AnimatedItem>}
+            {!inClass && <AnimatedItem><LobbyChat lobbyId={lobby.id} canManage={canManage} className={`min-h-[22rem] ${battle?.hits ? "h-[calc(100dvh-20.4rem)]" : "h-[calc(100dvh-16.5rem)]"}`} /></AnimatedItem>}
           </div>
         </AnimatedList>
       ) : (

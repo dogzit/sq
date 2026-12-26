@@ -9,6 +9,7 @@ import { eventById, liveEvent, shownEvent } from "@/lib/events";
 import type { PairState, SingleState } from "@/lib/pair";
 import type { MonthPhotos, Recap } from "@/lib/recap";
 import { isLive, onLiveChange } from "@/lib/pusher-client";
+import type { SecretState } from "@/lib/secret";
 import { townOf } from "@/lib/towns";
 import type { DayWeather } from "@/lib/weather";
 
@@ -25,7 +26,7 @@ export class ApiError extends Error {
 export async function fetchJson(url: string, init?: RequestInit) {
   const r = await fetch(url, init);
   const data = await r.json().catch(() => null);
-  if (!r.ok) throw new ApiError(data?.error || `HTTP ${r.status}`, r.status);
+  if (!r.ok) throw new ApiError(data?.error || `Сервер хариулсангүй (${r.status}). Жаахан дараа дахин оролдоорой`, r.status);
   return data;
 }
 
@@ -89,6 +90,14 @@ export function useMonthPhotos(team: string | null, month: string) {
 export function usePair() {
   const { data, error, isLoading, mutate } = useSWR<{ pair: PairView | null; single: SingleView | null }>("/api/pair", fetcher, defaultConfig);
   return { pair: data?.pair ?? null, single: data?.single ?? null, isLoading, isError: error, mutate };
+}
+
+export type SecretView = Json<SecretState>;
+export type SecretGameView = NonNullable<SecretView["game"]>;
+/** The game of secret friends in a team. A phone may keep the page open over night, and then a new parcel can go: it asks again when somebody comes back. */
+export function useSecret(team: string) {
+  const { data, error, mutate } = useSWR<SecretView>(`/api/secret?team=${team}`, fetcher, { ...defaultConfig, revalidateOnFocus: true });
+  return { secret: data, isError: error, mutate };
 }
 
 /** People this user has blocked. */

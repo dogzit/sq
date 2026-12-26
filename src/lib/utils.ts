@@ -11,6 +11,13 @@ export function generateLobbyCode(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) => chars[byte & 31]).join("");
 }
 
+/** Small steady number from a text, for an order that is the same on every device */
+export function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
 // ── Leveling (quadratic curve) ──
 
 /** Cumulative XP needed to reach a given level */
