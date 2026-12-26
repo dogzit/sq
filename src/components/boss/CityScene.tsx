@@ -5,15 +5,16 @@ import { useInView } from "framer-motion";
 import Drawn from "@/components/holiday/Drawn";
 import { FriendArt } from "@/components/holiday/Friend";
 import { Hanging, LAMPS } from "@/components/holiday/HolidayString";
+import Steppe from "@/components/help/Steppe";
 import { everyMinute } from "@/lib/clock";
 import { useHoliday } from "@/lib/holiday-dress";
 import { FALLS } from "@/lib/holiday-shapes";
 import type { HolidayId } from "@/lib/holidays";
 import type { Sky } from "@/lib/weather";
 
-type Phase = "dawn" | "day" | "dusk" | "night";
+export type Phase = "dawn" | "day" | "dusk" | "night";
 
-interface CityColors {
+export interface CityColors {
   far: string;
   mid: string;
   near: string;
@@ -139,6 +140,8 @@ export default function CityScene({
   tree = true,
   wordsLeft = false,
   peaks = true,
+  land = "city",
+  at,
   children,
 }: {
   /** The weather, or "season" where it is only decoration: snow in winter, and on a holiday whatever falls then */
@@ -151,9 +154,14 @@ export default function CityScene({
   wordsLeft?: boolean;
   /** Snow on the mountains. Without it white words can stand on them. */
   peaks?: boolean;
+  /** What lies under the sky */
+  land?: "city" | "steppe";
+  /** The time of day, where the picture tells of another one than now */
+  at?: Phase;
   children?: React.ReactNode;
 }) {
-  const phase = useSyncExternalStore(everyMinute, phaseNow, () => "night" as Phase);
+  const now = useSyncExternalStore(everyMinute, phaseNow, () => "night" as Phase);
+  const phase = at ?? now;
   const holiday = useHoliday()?.id;
   const winter = useSyncExternalStore(everyMinute, winterNow, () => true);
   const ref = useRef<HTMLDivElement>(null);
@@ -193,7 +201,7 @@ export default function CityScene({
         )}
         {holiday && <Hanging id={holiday} wire="#0B0A16" />}
       </svg>
-      <Skyline colors={c} peaks={peaks} glow={phase === "day" ? 0.35 : 0.9} holiday={tree === true || (tree && holiday === "newyear") ? holiday : null} tree={tree === "phone" ? "phone" : wordsLeft ? "aside" : undefined} className="absolute inset-x-0 bottom-0 -z-10 h-[420px] w-full" />
+      {land === "steppe" ? <Steppe colors={c} phase={phase} winter={winter} className="absolute inset-x-0 bottom-0 -z-10 h-[420px] w-full" /> : <Skyline colors={c} peaks={peaks} glow={phase === "day" ? 0.35 : 0.9} holiday={tree === true || (tree && holiday === "newyear") ? holiday : null} tree={tree === "phone" ? "phone" : wordsLeft ? "aside" : undefined} className="absolute inset-x-0 bottom-0 -z-10 h-[420px] w-full" />}
 
       {falling && (
         <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">

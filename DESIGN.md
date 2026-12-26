@@ -39,6 +39,8 @@ All three carry the full Mongolian alphabet (Ө, Ү need the `cyrillic-ext` subs
 - **Icons**: lucide, 2px stroke. Emoji appear only as content (quest titles, shop items, achievements), not as interface icons.
 - **Boss** (`components/boss/Boss.tsx`): authored SVG, four weekly variants.
 - **Day and night** (`ThemeToggle`): a switch that works with one press, never a menu. It shows a piece of the city's sky: the moon slides over the sun, the stars come out and the ger puts its light on. The light of the day runs out of the switch along the ground, under the cards and buttons, or goes back into it (550 to 650ms). A thing turns while the light passes under it, words on the ground turn exactly at its edge (`lib/turn-page.ts`). A bar that content slides under needs `data-floor`. Where the browser cannot do that, or the person wants less motion, the page changes at once.
+- **Back arrow** (`BackButton`): goes to the page from which the person came, and home where nothing lies behind, for example after a link from a chat.
+- **The clock of an iPhone**: an installed app also fills the strip behind the clock. `body::before` lays a dark strip there, bars stick right below it (`top-[env(safe-area-inset-top)]`), and a page that fills the screen uses `min-h-app` instead of `min-h-dvh`. A browser on a computer shows none of this, so the insets have to be emulated.
 
 ## Wide screens
 
@@ -75,6 +77,15 @@ New Year is the only one with snow. It stays on the upper edges of cards and but
 The box (`components/secret/GiftBox.tsx`) is the only thing that tells a secret. It is shut at every visit, with two eyes in it, and only a press opens it. No other part of the page, no message and no card on the home page names the friend, because somebody may look over the shoulder. On its evening the box is opened once more, this time for the person who cared, and that moment is the only one with confetti.
 
 Players never type anything here. What they can do and send stands in `lib/secret-content.ts`: small and free, never about looks, and never a reason for two people to meet alone.
+
+## Help page
+
+«Мэргэн», a marmot, lives at the top of `/help`. In the story of Эрхий мэргэн an archer missed one arrow and became a marmot, and «ичих» means both to be shy and to sleep through the winter: so it is him who asks nobody to be shy. A press, and he comes out of another burrow with the next thing to say (`lib/help-talk.ts`). His box has room for two lines. Some of them belong to an hour, a season or a holiday. He never says that a real marmot may be touched: they can carry the plague.
+
+- **Stickers** (`components/help/Sticker.tsx`): one drawing for every chapter, cut out with a white edge.
+- **Toys** (`components/help/Toys.tsx`): one for every chapter. A small stage, some words and at most three buttons show what the chapter tells: vote on a photo of the marmot, lift the fog, throw quests at the boss. Nothing is won, stored or sent. Their quests, rewards and days are copies, and `guide.test.ts` compares them with the rules.
+- **Шагай** (`components/help/Shagai.tsx`): four ankle bones pick a question for somebody who does not know what to ask.
+- **Search** understands Latin letters and whole sentences (`lib/guide-search.ts`). Where nothing is found the marmot digs up something else, and there is a button to write to a person.
 
 ## Nothing here yet
 

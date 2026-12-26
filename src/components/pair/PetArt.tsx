@@ -1,16 +1,16 @@
 import type { PetKind } from "@/lib/pair-content";
 
-const INK = "#1B1230";
-const ink = { stroke: INK, strokeWidth: 2.4, strokeLinejoin: "round", strokeLinecap: "round" } as const;
+export const INK = "#1B1230";
+export const ink = { stroke: INK, strokeWidth: 2.4, strokeLinejoin: "round", strokeLinecap: "round" } as const;
 
-const LOOK: Record<PetKind, { fur: string; light: string; dark: string }> = {
+export const LOOK: Record<PetKind, { fur: string; light: string; dark: string }> = {
   fox: { fur: "#FF8A3D", light: "#FFF3E0", dark: "#B3541A" },
   manul: { fur: "#B8AD9E", light: "#F3ECE2", dark: "#6B6156" },
   marmot: { fur: "#C98E50", light: "#F4D9AE", dark: "#6E4320" },
 };
 
 /** The same drawing on both sides of the middle line */
-const Both = ({ children }: { children: React.ReactNode }) => (
+export const Both = ({ children }: { children: React.ReactNode }) => (
   <>
     {children}
     <g transform="translate(120 0) scale(-1 1)">{children}</g>
@@ -18,7 +18,7 @@ const Both = ({ children }: { children: React.ReactNode }) => (
 );
 
 const BODY = "M42 106 C35 82 46 72 60 72 C74 72 85 82 78 106 C76 114 44 114 42 106Z";
-const SHAPE: Record<PetKind, { back: React.ReactNode; head: string; face: React.ReactNode; body: string }> = {
+export const SHAPE: Record<PetKind, { back: React.ReactNode; head: string; face: React.ReactNode; body: string }> = {
   fox: {
     back: (
       <>
