@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { blockedEitherWay } from "@/lib/blocks";
 import { NO_MAP } from "@/lib/classroom-rules";
+import { PLACE_MS } from "@/lib/map-rules";
 import { locationSchema } from "@/lib/validations";
 import { pushTo, lobbyChannel } from "@/lib/pusher-server";
 import { pushToUsers } from "@/lib/realtime";
@@ -19,15 +20,15 @@ export async function POST(request: Request) {
   const speed = parsed.data.speed ?? null;
   const battery = parsed.data.battery ?? null;
 
+  const now = new Date();
   const location = await prisma.userLocation.upsert({
     where: { userId: user.id },
-    update: { latitude, longitude, accuracy, sharing: true },
-    create: { userId: user.id, latitude, longitude, accuracy, sharing: true },
+    update: { latitude, longitude, accuracy, sharing: true, placeAt: now },
+    create: { userId: user.id, latitude, longitude, accuracy, sharing: true, placeAt: now },
   });
 
   // ── REALTIME: same fog-of-war rule as GET ──
   // Only players who cleared the fog are visible, and only to lobby-mates who cleared it too.
-  const now = new Date();
   if (location.visibleUntil <= now) return NextResponse.json({ location });
 
   const viewers = await prisma.lobbyMember.findMany({
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
     heading,
     speed,
     battery,
-    updatedAt: location.updatedAt.toISOString(),
+    updatedAt: now.toISOString(),
   };
 
   pushToUsers(viewers.map((v) => v.userId), "location:update", payload);
@@ -68,7 +69,7 @@ export async function DELETE() {
   await prisma.userLocation.updateMany({
     where: { userId: user.id },
     // The row also holds the fog timer, so it stays, but without the place
-    data: { sharing: false, latitude: 0, longitude: 0, accuracy: null },
+    data: { sharing: false, latitude: 0, longitude: 0, accuracy: null, placeAt: null },
   });
 
   const memberships = await prisma.lobbyMember.findMany({
@@ -132,9 +133,11 @@ export async function GET(request: Request) {
   });
 
   const now = new Date();
+  // A phone that died never said that it stopped. Without this, its last place would come back with the next approved quest.
+  const silentSince = new Date(now.getTime() - PLACE_MS);
   const locations = members.flatMap(({ user: u }) => {
     const loc = u.locations;
-    if (!loc || !loc.sharing || loc.visibleUntil <= now) return [];
+    if (!loc || !loc.sharing || loc.visibleUntil <= now || !loc.placeAt || loc.placeAt < silentSince) return [];
     return {
       userId: u.id,
       username: u.username,
@@ -144,7 +147,7 @@ export async function GET(request: Request) {
       latitude: loc.latitude,
       longitude: loc.longitude,
       accuracy: loc.accuracy ?? null,
-      updatedAt: loc.updatedAt.toISOString(),
+      updatedAt: loc.placeAt.toISOString(),
     };
   });
 

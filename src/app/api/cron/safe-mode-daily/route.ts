@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/admin";
 import { isCronRequest } from "@/lib/cron-auth";
 import { addReward } from "@/lib/economy";
+import { PLACE_MS } from "@/lib/map-rules";
 import { mongoliaDateKey, mongoliaStartOfDay } from "@/lib/mongolia-time";
 import { pairHousekeeping } from "@/lib/pair";
 import { announcePaymentsStart, settleRecent } from "@/lib/plus";
@@ -41,8 +42,8 @@ async function housekeeping(now: Date) {
     prisma.pendingSignup.deleteMany({ where: { expiresAt: { lt: new Date(now.getTime() - 24 * 60 * 60 * 1000) } } }),
     // A phone that died never said goodbye: forget the place it sent last
     prisma.userLocation.updateMany({
-      where: { sharing: true, updatedAt: { lt: new Date(now.getTime() - 24 * 60 * 60 * 1000) } },
-      data: { sharing: false, latitude: 0, longitude: 0, accuracy: null },
+      where: { sharing: true, OR: [{ placeAt: null }, { placeAt: { lt: new Date(now.getTime() - PLACE_MS) } }] },
+      data: { sharing: false, latitude: 0, longitude: 0, accuracy: null, placeAt: null },
     }),
     announcePaymentsStart(now),
     settleRecent(),

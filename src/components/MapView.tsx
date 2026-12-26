@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap, Circle, ZoomControl } from "react-leaflet";
 import L from "leaflet";
 import { useIsDark } from "@/components/ThemeProvider";
+import { ROUGH_M, roughWords } from "@/lib/map-rules";
 import { thumb } from "@/lib/media-url";
 import { FRAME_COLORS } from "@/lib/shop-catalog";
 import "leaflet/dist/leaflet.css";
@@ -224,7 +225,7 @@ export default function MapView({
 
       {myPosition && (
         <>
-          {myPosition.accuracy && myPosition.accuracy > 0 && myPosition.accuracy < 500 && (
+          {myPosition.accuracy && myPosition.accuracy > 0 && myPosition.accuracy < ROUGH_M && (
             <Circle
               center={[myPosition.lat, myPosition.lng]}
               radius={myPosition.accuracy}
@@ -243,7 +244,7 @@ export default function MapView({
               displayName: myDisplay,
               avatarUrl: myAvatar,
               isSelf: true,
-              ageLabel: "одоо",
+              ageLabel: roughWords(myPosition.accuracy) ?? "одоо",
               live: true,
               frame: myFrame,
             })}
@@ -262,7 +263,7 @@ export default function MapView({
               displayName: loc.displayName,
               avatarUrl: loc.avatarUrl,
               isSelf: false,
-              ageLabel: t.label,
+              ageLabel: (t.live && roughWords(loc.accuracy)) || t.label,
               live: t.live,
               frame: loc.equippedFrameValue,
             })}

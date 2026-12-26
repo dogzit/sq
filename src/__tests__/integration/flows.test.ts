@@ -1014,8 +1014,39 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect((await call(stranger, GET, { query })).status).toBe(403);
       expect((await call(b, GET, { query })).data).toMatchObject({ fogOfWar: true, locations: [] });
       await db.userLocation.update({ where: { userId: b.id }, data: { visibleUntil: fromNow(HOUR) } });
-      const seen = (await call(b, GET, { query })).data.locations.map((l: { userId: string }) => l.userId);
-      expect(seen).toEqual([b.id]);
+      const seen = async (u: User) => (await call(u, GET, { query })).data.locations.map((l: { userId: string }) => l.userId).sort();
+      expect(await seen(b)).toEqual([b.id]);
+      await db.userLocation.update({ where: { userId: a.id }, data: { visibleUntil: fromNow(HOUR) } });
+      expect(await seen(a)).toEqual([a.id, b.id].sort());
+      expect(await seen(b)).toEqual([a.id, b.id].sort());
+    });
+
+    it("forgets the place of a phone that went silent, also when the next quest clears the fog", async () => {
+      const { GET, POST, DELETE } = await import("@/app/api/location/route");
+      const { GET: daily } = await import("@/app/api/cron/safe-mode-daily/route");
+      const [a, b] = [await makeUser(), await makeUser()];
+      const lobby = await makeLobby([a, b]);
+      const others = async () => (await call(b, GET, { query: `?lobbyId=${lobby.id}` })).data.locations.filter((l: { userId: string }) => l.userId === a.id);
+      const row = () => db.userLocation.findUniqueOrThrow({ where: { userId: a.id } });
+      for (const u of [a, b]) await call(u, POST, { body: { latitude: 47.9, longitude: 106.9 } });
+      await db.userLocation.updateMany({ where: { userId: { in: [a.id, b.id] } }, data: { visibleUntil: fromNow(HOUR) } });
+      expect(await others()).toMatchObject([{ latitude: 47.9, longitude: 106.9 }]);
+
+      // The app was swept away eleven minutes ago, and now the quest of a is approved
+      await db.userLocation.update({ where: { userId: a.id }, data: { placeAt: fromNow(-11 * 60_000) } });
+      await db.userLocation.update({ where: { userId: a.id }, data: { visibleUntil: fromNow(HOUR) } });
+      expect((await row()).sharing).toBe(true);
+      expect(await others()).toEqual([]);
+      vi.stubEnv("CRON_SECRET", "s");
+      expect((await daily(new Request("http://test.local/api/cron", { headers: { authorization: "Bearer s" } }))).status).toBe(200);
+      expect(await row()).toMatchObject({ sharing: false, latitude: 0, longitude: 0, placeAt: null });
+
+      // Whoever comes back is there again, and whoever stops is gone at once
+      await call(a, POST, { body: { latitude: 47.8, longitude: 106.8 } });
+      expect(await others()).toMatchObject([{ latitude: 47.8 }]);
+      await call(a, DELETE);
+      expect(await others()).toEqual([]);
+      expect(await row()).toMatchObject({ latitude: 0, longitude: 0, placeAt: null });
     });
   });
 
@@ -2833,6 +2864,9 @@ describe.skipIf(!url)("routes against Postgres", () => {
       await call(b, stop);
       expect(await db.pair.findFirst({ where: { askerId: a.id } })).toMatchObject({ partnerSpot: null });
       expect((await call(a, share, { body: { latitude: 100, longitude: 0 } })).status).toBe(400);
+      // Many made-up places, and the distances from them, would tell where the other one is
+      expect((await call(a, share, { body: { latitude: 47.9, longitude: 106.9 } })).status).toBe(200);
+      expect((await call(a, share, { body: { latitude: 47.8, longitude: 106.8 } })).status).toBe(429);
     });
 
     it("sells a frame for two once, one half for each, and takes it off at the end", async () => {

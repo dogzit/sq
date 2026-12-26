@@ -8,6 +8,7 @@ import { ChevronDown, CloudFog, LocateFixed, Plus, PowerOff, Radio, UsersRound, 
 import TopBar from "@/components/TopBar";
 import UserAvatar from "@/components/UserAvatar";
 import { FadeIn } from "@/components/AnimatedList";
+import { REPEAT_MS } from "@/lib/map-rules";
 import { useLobbies, useLocations, useUser } from "@/lib/swr";
 import { townOf } from "@/lib/towns";
 import { getPusherClient, lobbyChannelName, userChannelName } from "@/lib/pusher-client";
@@ -35,7 +36,7 @@ type Member = { id: string; username: string; displayName: string; avatarUrl: st
 const FACTS = [
   { icon: UsersRound, text: "Байршлыг чинь зөвхөн багийнхан чинь харна." },
   { icon: Zap, text: "Quest батлагдсаны дараа 1 цаг бие биенээ газрын зураг дээр харна." },
-  { icon: PowerOff, text: "Хуудаснаас гармагц чиний байршил өөрөө унтарна." },
+  { icon: PowerOff, text: "Хуудаснаас гармагц чиний байршил өөрөө унтарна. Утас чинь унтарвал 10 минутын дараа арилна." },
 ];
 
 function timeAgo(iso: string): string {
@@ -128,17 +129,22 @@ export default function MapPage() {
   const watchIdRef = useRef<number | null>(null);
   const lastPostRef = useRef<number>(0);
   const unmountedRef = useRef(false);
+  const foggyRef = useRef(false);
+  useEffect(() => void (foggyRef.current = fogOfWar), [fogOfWar]);
   // A late POST would turn sharing back on after the DELETE, so stopping aborts it
   const postRef = useRef<AbortController | null>(null);
+  const fixRef = useRef<[number, number, number | null, number | null, number | null] | null>(null);
 
+  /** True when the server has the place */
   const postLocation = useCallback(
-    async (lat: number, lng: number, acc: number | null, heading: number | null, speed: number | null) => {
+    async (lat: number, lng: number, acc: number | null, heading: number | null, speed: number | null): Promise<boolean> => {
+      fixRef.current = [lat, lng, acc, heading, speed];
       const now = Date.now();
-      if (now - lastPostRef.current < SHARE_THROTTLE_MS) return;
+      if (now - lastPostRef.current < SHARE_THROTTLE_MS) return true;
       lastPostRef.current = now;
       const post = new AbortController();
       postRef.current = post;
-      await fetch("/api/location", {
+      return fetch("/api/location", {
         method: "POST",
         signal: post.signal,
         headers: { "Content-Type": "application/json" },
@@ -149,7 +155,7 @@ export default function MapPage() {
           heading: heading ?? undefined,
           speed: speed ?? undefined,
         }),
-      }).catch(() => {});
+      }).then((r) => r.ok, () => false);
     },
     [],
   );
@@ -161,8 +167,13 @@ export default function MapPage() {
     }
     postRef.current?.abort();
     lastPostRef.current = 0;
+    fixRef.current = null;
     setSharing(false);
-    await fetch("/api/location", { method: "DELETE" }).catch(() => {});
+    // A marker that says "now" would look as if the others still saw it
+    setMyPos(null);
+    const gone = await fetch("/api/location", { method: "DELETE" }).then((r) => r.ok, () => false);
+    // Nobody may believe that the place is gone while the server still has it
+    if (!gone) toast.error("Интернэт алга. Сүүлийн байршил чинь 10 минутын дотор өөрөө арилна");
   }, []);
 
   const startSharing = useCallback(() => {
@@ -177,8 +188,20 @@ export default function MapPage() {
         const { latitude, longitude, accuracy, heading, speed } = pos.coords;
         setMyPos({ lat: latitude, lng: longitude, accuracy });
         setSharing(true);
-        postLocation(latitude, longitude, accuracy ?? null, heading ?? null, speed ?? null);
-        toast.success("Багийнхан чинь чамайг харж байна");
+        postLocation(latitude, longitude, accuracy ?? null, heading ?? null, speed ?? null).then((there) => {
+          // Stopped, or left the page, before the answer came
+          if (watchIdRef.current === null) return;
+          if (there) toast.success(foggyRef.current ? "Асаалттай. Quest чинь батлагдмагц багийнхан чинь харна" : "Багийнхан чинь чамайг харж байна");
+          else {
+            navigator.geolocation.clearWatch(watchIdRef.current);
+            watchIdRef.current = null;
+            lastPostRef.current = 0;
+            fixRef.current = null;
+            setSharing(false);
+            setMyPos(null);
+            toast.error("Байршлыг чинь илгээж чадсангүй. Дахин оролдоорой");
+          }
+        });
 
         const id = navigator.geolocation.watchPosition(
           (p) => {
@@ -198,6 +221,15 @@ export default function MapPage() {
     );
   }, [postLocation]);
 
+  // Somebody who stands still sends nothing new, and would leave the map of the others after a while
+  useEffect(() => {
+    if (!sharing) return;
+    const id = setInterval(() => {
+      if (fixRef.current && document.visibilityState === "visible") postLocation(...fixRef.current);
+    }, REPEAT_MS);
+    return () => clearInterval(id);
+  }, [sharing, postLocation]);
+
   const toggleSharing = useCallback(() => {
     if (sharing) {
       stopSharing();
@@ -214,7 +246,9 @@ export default function MapPage() {
       navigator.geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
       postRef.current?.abort();
+      fixRef.current = null;
       setSharing(false);
+      setMyPos(null);
       fetch("/api/location", { method: "DELETE", keepalive: true }).catch(() => {});
     };
     window.addEventListener("pagehide", stopNow);
@@ -276,7 +310,8 @@ export default function MapPage() {
   // RENDER
   // ─────────────────────────────────────────────
   return (
-    <div className="flex flex-col h-[calc(100dvh-5rem)] overflow-hidden lg:h-dvh lg:pb-8">
+    // From the clock of the phone down to the menu, so the page itself never scrolls
+    <div className="flex h-[calc(100dvh-3.55rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col overflow-clip lg:h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] lg:pb-8">
       <TopBar
         showBack
         title="Хаана"
@@ -287,7 +322,7 @@ export default function MapPage() {
             aria-pressed={sharing}
             className={`press inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 text-sm font-bold ${sharing ? "bg-volt text-ink" : "bg-secondary"}`}
           >
-            <Radio size={17} aria-hidden="true" className={sharing ? "animate-pulse" : ""} />
+            <Radio size={17} aria-hidden="true" className={`max-[359px]:hidden ${sharing ? "animate-pulse" : ""}`} />
             {sharing ? "Зогсоох" : "Харуулах"}
           </button>
         }
@@ -350,7 +385,7 @@ export default function MapPage() {
         </div>
 
         {/* MAP */}
-        <div className="relative flex-1 min-h-0 lg:isolate lg:overflow-hidden lg:rounded-[2rem]">
+        <div className="relative isolate flex-1 min-h-0 lg:overflow-hidden lg:rounded-[2rem]">
           {teamsLoading ? (
             <div className="skeleton-shimmer h-full w-full" />
           ) : (lobbies?.length ?? 0) === 0 ? (
@@ -469,7 +504,7 @@ function FriendCarousel({
   onFocusFriend: (userId: string) => void;
 }) {
   return (
-    <div className="absolute bottom-3 left-0 right-0 z-[400] px-3 pointer-events-none lg:hidden">
+    <div className="absolute bottom-8 left-0 right-0 z-[400] px-3 pointer-events-none lg:hidden">
       <div className="pointer-events-auto bg-background border border-border rounded-2xl p-2 shadow-2xl">
         <div className="flex gap-2 overflow-x-auto hide-scrollbar snap-x">
           {me && (

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { generateLobbyCode, calculateLevel, xpForLevel, xpToNextLevel, levelProgress, formatTimeAgo } from "@/lib/utils";
+import { PLACE_MS, REPEAT_MS, roughWords } from "@/lib/map-rules";
 
 describe("generateLobbyCode", () => {
   it("returns a 6-character uppercase string", () => {
@@ -100,5 +101,17 @@ describe("formatTimeAgo", () => {
     const twoHrsAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
     const result = formatTimeAgo(twoHrsAgo);
     expect(result).toBe("2 цагийн өмнө");
+  });
+});
+
+describe("places on the map", () => {
+  it("says how far off a guess can be, and nothing for a good place", () => {
+    for (const good of [null, undefined, 0, 12, 499]) expect(roughWords(good)).toBeNull();
+    expect(roughWords(500)).toBe("±1 км");
+    expect(roughWords(2600)).toBe("±3 км");
+  });
+
+  it("repeats the place of somebody who stands still well before it runs out", () => {
+    expect(REPEAT_MS * 3).toBeLessThan(PLACE_MS);
   });
 });
