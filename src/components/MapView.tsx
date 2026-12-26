@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap, Circle, ZoomControl } from "react-leaflet";
 import L from "leaflet";
+import { useIsDark } from "@/components/ThemeProvider";
 import { thumb } from "@/lib/media-url";
 import { FRAME_COLORS } from "@/lib/shop-catalog";
 import "leaflet/dist/leaflet.css";
@@ -116,18 +117,6 @@ function makeAvatarIcon(opts: {
   });
 }
 
-function useIsDark() {
-  const [isDark, setIsDark] = useState(true);
-  useEffect(() => {
-    const root = document.documentElement;
-    setIsDark(root.classList.contains("dark"));
-    const obs = new MutationObserver(() => setIsDark(root.classList.contains("dark")));
-    obs.observe(root, { attributes: true, attributeFilter: ["class"] });
-    return () => obs.disconnect();
-  }, []);
-  return isDark;
-}
-
 /** Re-tick state every 30s so "Xм ago" labels stay fresh and markers can re-render. */
 function useTick(ms = 30_000) {
   const [, set] = useState(0);
@@ -218,8 +207,9 @@ export default function MapView({
       center={center}
       zoom={14}
       zoomControl={false}
-      className={`w-full h-full ${isDark ? (CARTO_KEY ? "map-dim" : "map-night") : ""}`}
-      style={{ background: isDark ? "#0B0A12" : "#F3F2EC" }}
+      // The map keeps its first class and style for good, so what changes at night stands in globals.css
+      className={`w-full h-full ${CARTO_KEY ? "map-dim" : "map-night"}`}
+      style={{ background: "var(--background)" }}
     >
       <TileLayer
         attribution={CREDIT}

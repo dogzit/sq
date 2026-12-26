@@ -57,7 +57,7 @@ export default function TopBar({ title, wideTitle, showBack, rightAction, overla
             </span>
           )}
         </Link>
-        {!overlay && <span className="lg:hidden"><ThemeToggle /></span>}
+        {!overlay && <span className="max-[22rem]:-ml-1 lg:hidden"><ThemeToggle /></span>}
       </div>
     </header>
   );

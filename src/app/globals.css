@@ -545,6 +545,15 @@ input[type="range"] { accent-color: var(--volt); }
 .cloud { animation: cloud-drift 18s ease-in-out infinite alternate; }
 .scene-paused .flake, .scene-paused .star, .scene-paused .cloud { animation-play-state: paused; }
 
+/* ── Day and night ──
+   While ThemeToggle turns the page, only the light and the switch move: no colour fades on its own. */
+:root[data-turning] :not(.sky-switch, .sky-switch *) { transition: none !important; }
+:root[data-turning]::view-transition { pointer-events: none; }
+:root[data-turning]::view-transition-old(*),
+:root[data-turning]::view-transition-new(*) { animation: none; mix-blend-mode: normal; }
+:root[data-turning]::view-transition-old(sky-switch) { display: none; }
+:root[data-turning="dark"]::view-transition-old(root) { z-index: 1; }
+
 /* ── Animated avatar frames ──
    Drawn as SVG around 0 0, so a rotation turns around the avatar. Only transform and opacity move. */
 @keyframes frame-orbit { to { transform: rotate(360deg); } }
@@ -762,9 +771,9 @@ input[type="range"] { accent-color: var(--volt); }
   .leaflet-container .leaflet-control-attribution.leaflet-control-attribution { margin: 0 1.25rem 0.6rem 0; border-radius: 0.5rem; }
 }
 /* OpenStreetMap only draws day tiles. This turns them into night. */
-.map-night .leaflet-tile-pane { filter: invert(1) hue-rotate(205deg) brightness(0.78) contrast(0.92) saturate(0.55); }
+.dark .map-night .leaflet-tile-pane { filter: invert(1) hue-rotate(205deg) brightness(0.78) contrast(0.92) saturate(0.55); }
 /* CARTO draws its street names almost black on black */
-.map-dim .leaflet-tile-pane { filter: brightness(2.1) contrast(0.95); }
+.dark .map-dim .leaflet-tile-pane { filter: brightness(2.1) contrast(0.95); }
 
 /* ═══════════════════════════════════════════
    HELP PAGE PROSE
@@ -909,6 +918,7 @@ input[type="range"] { accent-color: var(--volt); }
     animation: none !important;
   }
   .foil::after, .flake { opacity: 0; }
+  .sky-switch * { transition-duration: 0.01ms !important; transition-delay: 0s !important; }
   .btn-game, .btn-game-outline, .game-card, .press, .leaflet-marker-icon {
     transition-duration: 0.01ms !important;
   }

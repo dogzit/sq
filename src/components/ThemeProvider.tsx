@@ -1,12 +1,12 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 
 type Theme = "light" | "dark" | "system";
 
 interface ThemeContextValue {
   theme: Theme;
-  setTheme: (theme: Theme) => void;
+  setTheme: (theme: "light" | "dark") => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
@@ -16,6 +16,17 @@ const ThemeContext = createContext<ThemeContextValue>({
 
 export function useTheme() {
   return useContext(ThemeContext);
+}
+
+function watchClass(changed: () => void) {
+  const watcher = new MutationObserver(changed);
+  watcher.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  return () => watcher.disconnect();
+}
+
+/** What the page shows now, also when it follows the device. */
+export function useIsDark() {
+  return useSyncExternalStore(watchClass, () => document.documentElement.classList.contains("dark"), () => true);
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
@@ -48,7 +59,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, [theme, mounted]);
 
-  function setTheme(t: Theme) {
+  function setTheme(t: "light" | "dark") {
+    // Here and not only in the effect: the switch needs the new page right after this call
+    document.documentElement.classList.toggle("dark", t === "dark");
     setThemeState(t);
     localStorage.setItem("theme", t);
   }
