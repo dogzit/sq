@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import BackButton from "@/components/BackButton";
 import SectionList from "@/components/SectionList";
 import { CONTACT_EMAIL, CONTACT_PHONE, LEGAL_DATE } from "@/lib/legal";
 import type { LegalSection } from "@/lib/legal-text";
@@ -12,12 +12,13 @@ export default function LegalPage({ title, lead, sections, other }: {
   other: { href: string; label: string };
 }) {
   return (
-    <main lang="mn" className="dark min-h-dvh bg-[#0B0A12] text-[#F1EFF9]">
+    <main lang="mn" className="dark min-h-app bg-[#0B0A12] text-[#F1EFF9]">
       <div className="mx-auto max-w-2xl px-5 pb-20 lg:grid lg:max-w-5xl lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-x-14">
         <header className="flex h-16 items-center justify-between text-sm font-semibold lg:col-span-2">
-          <Link href="/" className="-ml-2 inline-flex h-11 items-center gap-1.5 px-2 font-display text-base font-bold">
-            <ArrowLeft size={19} aria-hidden="true" /> SideQuest
-          </Link>
+          <div className="flex items-center">
+            <BackButton />
+            <Link href="/" className="inline-flex h-11 items-center px-1 font-display text-base font-bold">SideQuest</Link>
+          </div>
           <Link href={other.href} className="inline-flex h-11 items-center px-2 underline underline-offset-4">{other.label}</Link>
         </header>
 

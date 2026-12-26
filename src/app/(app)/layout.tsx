@@ -12,7 +12,7 @@ import RealtimeProvider from "@/components/RealtimeProvider";
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <ConsentGate>
-    <div className="relative flex flex-col min-h-dvh">
+    <div className="relative flex flex-col min-h-app">
       <AppFrame>{children}</AppFrame>
       <HolidayLife />
       <InstallPrompt />

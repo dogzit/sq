@@ -96,7 +96,7 @@ export default function ParentAnswer() {
   );
 
   return (
-    <main lang="mn" className="dark min-h-dvh bg-[#0B0A12] text-[#F1EFF9]">
+    <main lang="mn" className="dark min-h-app bg-[#0B0A12] text-[#F1EFF9]">
       <div className={`mx-auto max-w-xl px-5 pb-16 ${asked ? "lg:max-w-5xl" : ""}`}>
         <header className="flex h-16 items-center font-display text-xl font-extrabold">SideQuest</header>
         {gone ? (

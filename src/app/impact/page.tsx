@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import BackButton from "@/components/BackButton";
 import CityOfLights from "@/components/city/CityOfLights";
 import { BeforeAfter, Stayed } from "@/components/landing/Evidence";
 import { PillarBars, PulseLine, WeeklyColumns } from "@/components/landing/ImpactCharts";
@@ -60,7 +60,7 @@ const TEXT = {
     ],
     updated: "Шинэчилсэн",
     failed: "Тоог одоогоор уншиж чадсангүй. Дараа дахин ороорой.",
-    back: "SideQuest",
+    back: "Буцах",
     other: "English",
   },
   en: {
@@ -108,7 +108,7 @@ const TEXT = {
     ],
     updated: "Updated",
     failed: "The numbers could not be loaded right now. Please come back later.",
-    back: "SideQuest",
+    back: "Back",
     other: "Монгол",
   },
 } as const;
@@ -130,12 +130,13 @@ export default async function ImpactPage({ searchParams }: Props) {
   const small = changes.some((c) => c.first !== null && c.people < SMALL_GROUP);
 
   return (
-    <main lang={lang} className="dark min-h-dvh bg-[#0B0A12] text-[#F1EFF9]">
+    <main lang={lang} className="dark min-h-app bg-[#0B0A12] text-[#F1EFF9]">
       <div className="mx-auto max-w-3xl px-5 pb-20">
         <header className="flex h-16 items-center justify-between text-sm font-semibold">
-          <Link href={home} className="-ml-2 inline-flex h-11 items-center gap-1.5 px-2 font-display text-base font-bold">
-            <ArrowLeft size={19} aria-hidden="true" /> {t.back}
-          </Link>
+          <div className="flex items-center">
+            <BackButton label={t.back} />
+            <Link href={home} className="inline-flex h-11 items-center px-1 font-display text-base font-bold">SideQuest</Link>
+          </div>
           <Link href={lang === "en" ? "/impact" : "/impact?lang=en"} hrefLang={lang === "en" ? "mn" : "en"} className="inline-flex h-11 items-center px-2">
             {t.other}
           </Link>

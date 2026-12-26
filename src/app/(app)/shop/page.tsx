@@ -241,7 +241,7 @@ export default function ShopPage() {
         <div className="lg:sticky lg:top-[5.25rem] lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <CityScene className="flex h-72 flex-col items-center justify-end pb-6 text-center lg:h-[19rem] lg:rounded-[2rem]">
             {/* What works on me right now, seen from every shelf */}
-            <ul className="absolute left-4 top-[calc(4.25rem+env(safe-area-inset-top))] space-y-1.5 lg:top-10">
+            <ul className="absolute left-4 top-[4.25rem] space-y-1.5 lg:top-10">
               {effects.map((e) => {
                 const Arrow = e.multiplier >= 1 ? ChevronsUp : ChevronsDown;
                 return timeLeft(e.expiresAt) && (
@@ -324,7 +324,7 @@ export default function ShopPage() {
           )}
         </div>
 
-        <div data-floor className="sticky top-0 z-30 bg-background px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] lg:top-[4.5rem] lg:px-0">
+        <div data-floor className="sticky top-[env(safe-area-inset-top)] z-30 bg-background px-4 py-3 lg:top-[calc(4.5rem+env(safe-area-inset-top))] lg:px-0">
           <div role="tablist" aria-label="Дэлгүүрийн хэсэг" className="mx-auto grid max-w-xl grid-cols-4 gap-1 rounded-2xl bg-secondary p-1 lg:max-w-none">
             {TABS.map((t) => (
               <button

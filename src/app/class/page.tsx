@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Check, Clock } from "lucide-react";
+import BackButton from "@/components/BackButton";
 import Boss from "@/components/boss/Boss";
 import CityScene from "@/components/boss/CityScene";
 import FourBosses from "@/components/contest/FourBosses";
@@ -69,7 +70,10 @@ export default async function ClassPage() {
       <CityScene sky="season" moon={false}>
         <div className="mx-auto max-w-6xl px-5 pb-24">
           <header className="flex h-16 items-center justify-between">
-            <Link href="/?lang=mn" className="flex h-11 items-center font-display text-xl font-extrabold">SideQuest</Link>
+            <div className="flex items-center gap-1">
+              <BackButton />
+              <Link href="/?lang=mn" className="flex h-11 items-center font-display text-xl font-extrabold">SideQuest</Link>
+            </div>
             <Link href="/help" className="flex h-11 items-center text-sm font-semibold">Тусламж</Link>
           </header>
           <div className="grid items-center gap-12 pt-4 lg:min-h-[34rem] lg:grid-cols-[1.15fr_1fr]">

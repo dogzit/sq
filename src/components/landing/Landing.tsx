@@ -175,8 +175,8 @@ export default function Landing({ lang, stats }: { lang: Lang; stats: { quests: 
 
   return (
     <main lang={lang} className="dark overflow-x-clip bg-[#0B0A12] text-[#F1EFF9]">
-      <CityScene sky="season" moon={false} tree="tall" className="min-h-dvh">
-        <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-5 pb-10">
+      <CityScene sky="season" moon={false} tree="tall" className="min-h-app">
+        <div className="mx-auto flex min-h-app max-w-6xl flex-col px-5 pb-10">
           <header className="flex h-16 items-center justify-between">
             <span className="font-display text-xl font-extrabold">SideQuest</span>
             <nav className="flex items-center gap-1 text-sm font-semibold">

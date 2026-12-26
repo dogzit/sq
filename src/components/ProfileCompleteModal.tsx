@@ -242,7 +242,7 @@ export default function ProfileCompleteModal({ mode = "complete", open, onClose 
 
   return (
     <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={STEPS[step].title} className="fixed inset-0 z-[110] flex animate-fade-in flex-col overflow-y-auto bg-background outline-none">
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-3">
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))]">
         <div className="flex h-11 items-center gap-3">
           {step > 0 && (
             <button type="button" onClick={() => setStep(step - 1)} aria-label="Буцах" className="press -ml-3 flex h-11 w-11 flex-shrink-0 items-center justify-center">

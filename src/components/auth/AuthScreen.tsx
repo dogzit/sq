@@ -59,8 +59,8 @@ export default function AuthScreen({ title, lead, children, footer, welcome = tr
   const [hidden, setHidden] = useState(false);
   return (
     <HideBoss.Provider value={setHidden}>
-      <CityScene moon={false} tree="tall" className="dark min-h-dvh text-[#F1EFF9]">
-        <div className={`mx-auto flex min-h-dvh max-w-md flex-col px-5 pb-8 ${welcome ? "lg:max-w-6xl lg:px-10" : ""}`}>
+      <CityScene moon={false} tree="tall" className="dark min-h-app text-[#F1EFF9]">
+        <div className={`mx-auto flex min-h-app max-w-md flex-col px-5 pb-8 ${welcome ? "lg:max-w-6xl lg:px-10" : ""}`}>
           <header className="flex h-16 items-center justify-between">
             <Link href="/?lang=mn" className="flex h-11 items-center font-display text-xl font-extrabold">SideQuest</Link>
             <Link href="/help" className="flex h-11 items-center text-sm font-semibold">Тусламж</Link>

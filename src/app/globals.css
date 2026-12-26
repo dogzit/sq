@@ -215,6 +215,21 @@ body {
   padding-right: env(safe-area-inset-right);
 }
 
+/*
+ * An installed iPhone app also fills the strip with the clock. The clock is always white, so the strip is dark in the light theme too,
+ * and nothing that scrolls away is seen behind it. Bars that stick to the top stick right below: `top-[env(safe-area-inset-top)]`.
+ */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 45;
+  height: env(safe-area-inset-top);
+  background: #14121F;
+  pointer-events: none;
+}
+.dark body::before { background: var(--background); }
+
 input, textarea, [contenteditable] {
   -webkit-user-select: text;
   user-select: text;
@@ -500,6 +515,9 @@ input[type="range"] { accent-color: var(--volt); }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 
+/* As high as the screen without the strips of the clock and of the home line, for which the body already keeps room */
+@utility min-h-app { min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+
 /* A list of lines that stands in two columns where its container has room. The last row has no line under it. */
 @utility split-list {
   @container (width >= 42rem) {
@@ -700,6 +718,18 @@ input[type="range"] { accent-color: var(--volt); }
 .pet-blink  { transform-origin: 50% 50%; animation: pet-blink 4.2s linear infinite; }
 .pet-zzz    { animation: pet-zzz 2.6s ease-in-out infinite; }
 
+/* ── The help page ──
+   The marmot goes up and down in his burrow, and his words come one by one */
+.guide-pop { transition: transform 0.42s cubic-bezier(0.34, 1.45, 0.64, 1); }
+@keyframes guide-enter { from { transform: translateY(150px); } }
+.guide-enter { animation: guide-enter 0.6s cubic-bezier(0.34, 1.45, 0.64, 1) 0.25s backwards; }
+@keyframes guide-wave { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(13deg); } }
+.guide-wave { transform-origin: 82px 106px; animation: guide-wave 0.7s ease-in-out infinite; }
+@keyframes guide-glow { 50% { opacity: 0.16; } }
+.guide-glow { animation: guide-glow 3s ease-in-out infinite; }
+@keyframes guide-word { from { opacity: 0; } }
+.guide-word { animation: guide-word 0.2s ease-out backwards; }
+
 /* ═══════════════════════════════════════════
    SNAPCHAT-STYLE MAP MARKERS
    ═══════════════════════════════════════════ */
@@ -858,7 +888,9 @@ input[type="range"] { accent-color: var(--volt); }
   background: color-mix(in srgb, var(--background) 82%, transparent);
   color: var(--foreground);
   font-size: 11px;
-  border-radius: 0 0.5rem 0 0;
+  /* In winter snow lies on the edge of the menu below */
+  margin: 0 0.35rem 0.7rem 0;
+  border-radius: 0.5rem;
   padding: 2px 7px;
 }
 .leaflet-container .leaflet-control-attribution.leaflet-control-attribution a { color: inherit; text-decoration: underline; }
@@ -1020,6 +1052,7 @@ input[type="range"] { accent-color: var(--volt); }
   .cloud,
   .hang,
   [class*="gift-"],
+  [class*="guide-"],
   [class*="snow-"] {
     animation: none !important;
     transition: none !important;

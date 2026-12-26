@@ -28,7 +28,7 @@ export default function AppFrame({ children }: { children: React.ReactNode }) {
       <SideNav />
       <div className="group/frame flex flex-1 lg:pl-60 xl:pl-64 print:pl-0">
         <div className={`mx-auto flex min-w-0 flex-1 ${pathname === "/map" ? "" : "max-w-[82rem]"}`}>
-          <main id="main" tabIndex={-1} className={`min-w-0 flex-1 ${pathname === "/map" ? "pb-28 lg:pb-0" : "pb-28 lg:pb-16"}`}>{children}</main>
+          <main id="main" tabIndex={-1} className={`min-w-0 flex-1 ${pathname === "/map" ? "pb-[3.55rem] lg:pb-0" : "pb-28 lg:pb-16"}`}>{children}</main>
           {!alone && <SideColumn />}
         </div>
       </div>

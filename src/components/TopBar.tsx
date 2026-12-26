@@ -1,8 +1,9 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Bell } from "lucide-react";
+import { Bell } from "lucide-react";
+import BackButton from "@/components/BackButton";
 import HolidayString from "@/components/holiday/HolidayString";
 import ThemeToggle from "@/components/ThemeToggle";
 import { inSideMenu } from "@/lib/places";
@@ -20,7 +21,6 @@ interface TopBarProps {
 
 /** The name of the page. On a computer the bell and the theme live in the side menu, and no page lies under the bar. */
 export default function TopBar({ title, wideTitle, showBack, rightAction, overlay }: TopBarProps) {
-  const router = useRouter();
   const pathname = usePathname();
   const inMenu = inSideMenu(pathname);
   const { unreadCount } = useNotifications();
@@ -29,19 +29,13 @@ export default function TopBar({ title, wideTitle, showBack, rightAction, overla
     <>
     <header
       data-floor
-      className={`z-40 flex h-[3.75rem] items-center justify-between px-4 lg:sticky lg:top-0 lg:h-[4.5rem] lg:border-0 lg:bg-background/90 lg:px-8 lg:text-foreground lg:backdrop-blur-xl ${
-        overlay ? "absolute inset-x-0 top-[env(safe-area-inset-top)] text-white" : "sticky top-0 border-b border-border bg-background/90 backdrop-blur-xl"
+      className={`z-40 flex h-[3.75rem] items-center justify-between px-4 lg:sticky lg:top-[env(safe-area-inset-top)] lg:h-[4.5rem] lg:border-0 lg:bg-background/90 lg:px-8 lg:text-foreground lg:backdrop-blur-xl ${
+        overlay ? "absolute inset-x-0 top-0 text-white" : "sticky top-[env(safe-area-inset-top)] border-b border-border bg-background/90 backdrop-blur-xl"
       }`}
     >
       <div className="flex min-w-0 items-center gap-1">
         {showBack && (
-          <button
-            onClick={() => router.back()}
-            aria-label="Буцах"
-            className={`press -ml-3 flex h-11 w-11 flex-shrink-0 items-center justify-center lg:text-muted-foreground lg:hover:text-foreground ${inMenu ? "lg:hidden" : ""} ${overlay ? "" : "text-muted-foreground hover:text-foreground"}`}
-          >
-            <ArrowLeft size={22} aria-hidden="true" />
-          </button>
+          <BackButton className={`lg:text-muted-foreground lg:hover:text-foreground ${inMenu ? "lg:hidden" : ""} ${overlay ? "" : "text-muted-foreground hover:text-foreground"}`} />
         )}
         <h1 className="truncate font-display text-[1.05rem] font-bold lg:text-2xl lg:font-extrabold">
           {wideTitle ? <><span className="lg:hidden">{title}</span><span className="hidden lg:inline">{wideTitle}</span></> : title}
