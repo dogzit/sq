@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Bell } from "lucide-react";
+import HolidayString from "@/components/holiday/HolidayString";
 import ThemeToggle from "@/components/ThemeToggle";
 import { inSideMenu } from "@/lib/places";
 import { useNotifications } from "@/lib/swr";
@@ -20,10 +21,12 @@ interface TopBarProps {
 /** The name of the page. On a computer the bell and the theme live in the side menu, and no page lies under the bar. */
 export default function TopBar({ title, wideTitle, showBack, rightAction, overlay }: TopBarProps) {
   const router = useRouter();
-  const inMenu = inSideMenu(usePathname());
+  const pathname = usePathname();
+  const inMenu = inSideMenu(pathname);
   const { unreadCount } = useNotifications();
 
   return (
+    <>
     <header
       data-floor
       className={`z-40 flex h-[3.75rem] items-center justify-between px-4 lg:sticky lg:top-0 lg:h-[4.5rem] lg:border-0 lg:bg-background/90 lg:px-8 lg:text-foreground lg:backdrop-blur-xl ${
@@ -61,5 +64,8 @@ export default function TopBar({ title, wideTitle, showBack, rightAction, overla
         {!overlay && <span className="max-[22rem]:-ml-1 lg:hidden"><ThemeToggle /></span>}
       </div>
     </header>
+    {/* A scene has a string of its own, and a map needs its upper edge */}
+    {!overlay && pathname !== "/map" && <HolidayString />}
+    </>
   );
 }

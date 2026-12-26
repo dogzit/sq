@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { Plus } from "lucide-react";
+import { SnowBank, SnowCap } from "@/components/holiday/SnowBank";
 import ProveList from "@/components/ProveList";
 import { shownEvent } from "@/lib/events";
 import { buzz } from "@/lib/haptics";
@@ -121,6 +122,7 @@ export default function BottomNav() {
         className="fixed inset-x-0 bottom-0 z-[70] border-t border-border bg-background lg:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
+        <SnowBank />
         <div className="relative isolate mx-auto flex max-w-2xl items-center px-1">
           {TABS.slice(0, 2).map(tab)}
           <div className="flex w-[4.75rem] flex-shrink-0 justify-center">
@@ -136,6 +138,7 @@ export default function BottomNav() {
               <motion.span animate={{ rotate: open ? 135 : 0 }} transition={{ type: "spring", stiffness: 420, damping: 24 }}>
                 <Plus size={30} strokeWidth={3} aria-hidden="true" />
               </motion.span>
+              <SnowCap />
             </button>
           </div>
           {TABS.slice(2).map(tab)}

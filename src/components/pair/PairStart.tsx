@@ -43,7 +43,7 @@ export default function PairStart({ single, refresh }: { single: SingleView; ref
   return (
     <div className="relative">
       <TopBar title="Хос" overlay showBack />
-      <CityScene wordsLeft className="flex h-[21rem] flex-col items-center justify-end pb-7 text-center lg:mx-8 lg:h-[19rem] lg:flex-row-reverse lg:items-end lg:justify-between lg:rounded-[2rem] lg:px-10 lg:pb-9 lg:text-left">
+      <CityScene tree="tall" wordsLeft className="flex h-[21rem] flex-col items-center justify-end pb-7 text-center lg:mx-8 lg:h-[19rem] lg:flex-row-reverse lg:items-end lg:justify-between lg:rounded-[2rem] lg:px-10 lg:pb-9 lg:text-left">
         <div className="flex items-end">
           {(["fox", "manul"] as const).map((kind, i) => (
             <motion.div key={kind} initial={{ x: i ? 90 : -90, opacity: 0 }} animate={{ x: i ? -10 : 10, opacity: 1 }} transition={{ type: "spring", stiffness: 120, damping: 14, delay: 0.1 }}>

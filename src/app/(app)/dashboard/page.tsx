@@ -13,6 +13,7 @@ import CityCard from "@/components/city/CityCard";
 import ContestCard from "@/components/contest/ContestCard";
 import CountUp from "@/components/CountUp";
 import EventCard from "@/components/event/EventCard";
+import HolidayCard from "@/components/holiday/HolidayCard";
 import PairCard from "@/components/pair/PairCard";
 import PulseCard from "@/components/PulseCard";
 import PushPermissionPrompt from "@/components/PushPermissionPrompt";
@@ -273,6 +274,7 @@ export default function DashboardPage() {
           <div className="order-1 lg:hidden">
             {user ? <PlayerBar user={user} /> : <div className="skeleton-shimmer h-[3.1rem] rounded-2xl" />}
           </div>
+          <div className="order-7 empty:hidden"><HolidayCard /></div>
           <div className="order-8"><CheckIn /></div>
           <div className="order-9 empty:hidden"><StreakRescue /></div>
           <div className="order-5 empty:hidden"><PairCard /></div>

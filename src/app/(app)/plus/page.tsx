@@ -72,7 +72,7 @@ export default function PlusPage() {
     <>
       <div className="relative">
         <TopBar overlay showBack title="Plus" />
-        <CityScene moon={false} className="flex h-[21rem] flex-col items-center justify-end px-4 pb-6 text-center lg:mx-8 lg:h-[19rem] lg:rounded-[2rem]">
+        <CityScene moon={false} tree="tall" className="flex h-[21rem] flex-col items-center justify-end px-4 pb-6 text-center lg:mx-8 lg:h-[19rem] lg:rounded-[2rem]">
           <motion.div key={look?.name ?? "boss"} initial={{ scale: 0.7, rotate: -8, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 240, damping: 14 }}>
             <Boss id={boss.id} className="h-40" />
           </motion.div>

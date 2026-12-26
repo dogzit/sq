@@ -8,8 +8,8 @@ interface Drawing {
   url: string;
 }
 
-/** A picture that is painted in the browser, again whenever `key` changes. Null while it is not ready. */
-export function useDrawing(key: string, paint: () => Promise<HTMLCanvasElement>, name: string): { drawing: Drawing | null; failed: boolean } {
+/** A picture that is painted in the browser, again whenever `key` changes. Null while it is not ready: until then `last` is the one before it. */
+export function useDrawing(key: string, paint: () => Promise<HTMLCanvasElement>, name: string): { drawing: Drawing | null; last: Drawing | null; failed: boolean } {
   const [drawing, setDrawing] = useState<Drawing | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -31,5 +31,5 @@ export function useDrawing(key: string, paint: () => Promise<HTMLCanvasElement>,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` says when the picture is another one
   }, [key]);
 
-  return { drawing: drawing?.key === key ? drawing : null, failed: failed === key };
+  return { drawing: drawing?.key === key ? drawing : null, last: drawing, failed: failed === key };
 }

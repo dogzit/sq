@@ -2,8 +2,13 @@
 
 import { useId, useRef, useSyncExternalStore } from "react";
 import { useInView } from "framer-motion";
+import Drawn from "@/components/holiday/Drawn";
+import { FriendArt } from "@/components/holiday/Friend";
+import { Hanging, LAMPS } from "@/components/holiday/HolidayString";
 import { everyMinute } from "@/lib/clock";
-import { isFestive } from "@/lib/events";
+import { useHoliday } from "@/lib/holiday-dress";
+import { FALLS } from "@/lib/holiday-shapes";
+import type { HolidayId } from "@/lib/holidays";
 import type { Sky } from "@/lib/weather";
 
 type Phase = "dawn" | "day" | "dusk" | "night";
@@ -30,6 +35,9 @@ function phaseNow(): Phase {
   return "night";
 }
 
+/** From November to March */
+const winterNow = () => (new Date(Date.now() + 288e5).getUTCMonth() + 2) % 12 < 5;
+
 // Fixed spots, so the server and the browser draw the same picture
 const spot = (i: number, k: number) => ((Math.sin(i * 127.1 + k * 311.7) * 43758.5453) % 1 + 1) % 1;
 const STARS = Array.from({ length: 42 }, (_, i) => ({
@@ -50,11 +58,6 @@ const TOWERS = [
   [243, 92, 20], [266, 54, 30], [299, 78, 20], [322, 112, 22], [347, 60, 28], [378, 82, 24],
 ] as const;
 
-const LAMPS = ["#FF5266", "#FFC83D", "#3DD9FF", "#7CFFA8", "#FF8AD0"];
-/** Lights on a wire over the street. One bow is 160 wide, and the lamps hang on its curve, above the name of the page. */
-const BOWS = Array.from({ length: 10 }, (_, i) => -600 + i * 160);
-const ON_BOW = [1, 2, 3, 4, 5].map((k) => k / 6).map((t) => ({ x: t * 160, y: Math.round((48 * t * (1 - t) - 8 * ((1 - t) ** 2 + t ** 2)) * 10) / 10 }));
-
 /** The tree on the square, from the middle of December on */
 const NewYearTree = ({ x = 338, className }: { x?: number; className?: string }) => (
   <g transform={`translate(${x} 388)`} className={className}>
@@ -72,8 +75,14 @@ const NewYearTree = ({ x = 338, className }: { x?: number; className?: string })
   </g>
 );
 
+/** On other holidays the friend of the day stands there */
+const OnTheSquare = ({ id, x = 338, className }: { id: HolidayId; x?: number; className?: string }) =>
+  id === "newyear" ? <NewYearTree x={x} className={className} /> : (
+    <g transform={`translate(${x} 390) scale(.68) translate(-60 -126)`} className={className}><FriendArt id={id} /></g>
+  );
+
 /** Mountains, towers, the sail-shaped hotel and gers. Also stands on the cards that people share. */
-export function Skyline({ colors: c, glow = 0.9, festive = false, tree, peaks = true, className }: { colors: CityColors; glow?: number; festive?: boolean; tree?: "aside" | "phone"; peaks?: boolean; className?: string }) {
+export function Skyline({ colors: c, glow = 0.9, holiday, tree, peaks = true, className }: { colors: CityColors; glow?: number; holiday?: HolidayId | null; tree?: "aside" | "phone"; peaks?: boolean; className?: string }) {
   const id = useId().replace(/:/g, "");
   return (
     <svg viewBox="-600 0 1600 420" preserveAspectRatio="xMidYMax slice" className={className} aria-hidden="true">
@@ -116,8 +125,8 @@ export function Skyline({ colors: c, glow = 0.9, festive = false, tree, peaks = 
       <use href={`#city-${id}`} transform="scale(-1 1)" />
       <use href={`#city-${id}`} transform="translate(800 0)" />
       <use href={`#city-${id}`} transform="translate(-800 0)" />
-      {festive && <NewYearTree className={tree && "lg:hidden"} />}
-      {festive && tree === "aside" && <NewYearTree x={470} className="max-lg:hidden" />}
+      {holiday && <OnTheSquare id={holiday} className={tree && "lg:hidden"} />}
+      {holiday && tree === "aside" && <OnTheSquare id={holiday} x={470} className="max-lg:hidden" />}
     </svg>
   );
 }
@@ -132,11 +141,12 @@ export default function CityScene({
   peaks = true,
   children,
 }: {
-  sky?: Sky | null;
+  /** The weather, or "season" where it is only decoration: snow in winter, and on a holiday whatever falls then */
+  sky?: Sky | "season" | null;
   className?: string;
   moon?: boolean;
-  /** Leave the New Year tree out where something else stands at the bottom, or only on a wide screen */
-  tree?: boolean | "phone";
+  /** Leave the New Year tree out where something else stands at the bottom, or only on a wide screen. On other holidays the friend of the day stands there, but only with `true`: it is too small to look over things like the "tall" tree does. */
+  tree?: boolean | "phone" | "tall";
   /** On a wide screen the words stand at the left, over the windows of the city: it gets darker there */
   wordsLeft?: boolean;
   /** Snow on the mountains. Without it white words can stand on them. */
@@ -144,14 +154,16 @@ export default function CityScene({
   children?: React.ReactNode;
 }) {
   const phase = useSyncExternalStore(everyMinute, phaseNow, () => "night" as Phase);
-  const festive = useSyncExternalStore(everyMinute, () => isFestive(), () => false);
+  const holiday = useHoliday()?.id;
+  const winter = useSyncExternalStore(everyMinute, winterNow, () => true);
   const ref = useRef<HTMLDivElement>(null);
   const visible = useInView(ref);
   const c = PALETTE[phase];
   const dark = phase === "night" || phase === "dusk";
   // Where the weather is not known, it snows over New Year
-  const snow = sky === "snow" || (festive && !sky);
+  const snow = sky === "snow" || (sky === "season" && winter && !holiday) || (holiday === "newyear" && (!sky || sky === "season"));
   const falling = snow || sky === "rain";
+  const things = holiday && holiday !== "newyear" && !falling ? FALLS[holiday] : null;
 
   return (
     <div
@@ -179,24 +191,9 @@ export default function CityScene({
             <ellipse cx="318" cy="132" rx="80" ry="15" />
           </g>
         )}
-        {festive &&
-          BOWS.map((x, b) => (
-            <g key={x} transform={`translate(${x} 0)`}>
-              <path d="M0 -8 Q80 20 160 -8" fill="none" stroke="#0B0A16" strokeWidth="2" />
-              {ON_BOW.map((p, i) => {
-                const lamp = LAMPS[(b * 5 + i) % LAMPS.length];
-                return (
-                  <g key={i} transform={`translate(${p.x} ${p.y})`} className={i % 2 ? "" : "star"}>
-                    <circle cy="8" r="10" fill={lamp} opacity="0.2" />
-                    <path d="M-2 0 H2 V3 H-2 Z" fill="#0B0A16" />
-                    <path d="M0 14 C-6 10 -5 3 0 3 C5 3 6 10 0 14 Z" fill={lamp} />
-                  </g>
-                );
-              })}
-            </g>
-          ))}
+        {holiday && <Hanging id={holiday} wire="#0B0A16" />}
       </svg>
-      <Skyline colors={c} peaks={peaks} glow={phase === "day" ? 0.35 : 0.9} festive={festive && !!tree} tree={tree === "phone" ? "phone" : wordsLeft ? "aside" : undefined} className="absolute inset-x-0 bottom-0 -z-10 h-[420px] w-full" />
+      <Skyline colors={c} peaks={peaks} glow={phase === "day" ? 0.35 : 0.9} holiday={tree === true || (tree && holiday === "newyear") ? holiday : null} tree={tree === "phone" ? "phone" : wordsLeft ? "aside" : undefined} className="absolute inset-x-0 bottom-0 -z-10 h-[420px] w-full" />
 
       {falling && (
         <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
@@ -216,6 +213,23 @@ export default function CityScene({
               }
             />
           ))}
+        </div>
+      )}
+      {things && (
+        <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
+          {FLAKES.slice(0, 15).map((f, i) => {
+            const { shape, way, size = 1 } = things[i % things.length];
+            return (
+              <svg
+                key={i}
+                viewBox="-13 -13 26 26"
+                className="flake !rounded-none !bg-transparent"
+                style={{ left: `${f.left}%`, width: (13 + f.size * 2) * size, animationDuration: `${f.time * 1.5}s`, animationDelay: `${f.wait * 1.5}s`, animationDirection: way === "rise" ? "reverse" : undefined, "--drift": `${f.drift * (way === "glide" || way === "fly" ? 5 : 1)}px` } as React.CSSProperties}
+              >
+                <g transform={`rotate(${f.drift})`}><Drawn shape={shape} /></g>
+              </svg>
+            );
+          })}
         </div>
       )}
       {wordsLeft && <div className="absolute inset-y-0 left-0 -z-10 hidden w-3/4 bg-gradient-to-r from-[#0B0A16]/90 via-[#0B0A16]/65 to-transparent lg:block" aria-hidden="true" />}

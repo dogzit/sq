@@ -83,7 +83,7 @@ export default function BossStage({ lobbyId, linked = false }: { lobbyId?: strin
   }
 
   return (
-    <CityScene sky={weather?.sky} className="px-4 pb-4 pt-[4.25rem] lg:mx-8 lg:rounded-[2rem] lg:p-9">
+    <CityScene sky={weather?.sky} tree="tall" className="px-4 pb-4 pt-[4.25rem] lg:mx-8 lg:rounded-[2rem] lg:p-9">
       {/* On a computer the boss stands at the right, and its name, health and the party at the left */}
       <div className="mx-auto max-w-2xl lg:grid lg:max-w-none lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] lg:gap-x-10 xl:grid-cols-[minmax(0,1fr)_25rem]">
         <div className="flex items-start justify-between gap-3 lg:block">

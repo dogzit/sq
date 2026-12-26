@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Tektur, Onest, JetBrains_Mono } from "next/font/google";
 import Toasts from "@/components/Toasts";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { HOLIDAY_SCRIPT } from "@/lib/holidays";
 import "./globals.css";
 
 // Ө and Ү live in the cyrillic-ext subset. Without it Mongolian text falls back to another font.
@@ -120,6 +121,7 @@ export default function RootLayout({
         <meta name="format-detection" content="telephone=no" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: HOLIDAY_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: swScript }} />
       </head>
       <body className="min-h-dvh flex flex-col overscroll-none">

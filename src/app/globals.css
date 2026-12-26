@@ -236,6 +236,53 @@ input, textarea, [contenteditable] {
 :root[data-accent="violet"] { --volt: #B79CFF; --volt-edge: #7657C9; --volt-ink: #5B35BE; --ring: #B79CFF; }
 :root.dark[data-accent] { --volt-ink: var(--volt); }
 
+/* On a holiday the ground, the cards and the lines take the colour of the day, see src/lib/holidays.ts. The accent stays the person's own.
+   The light theme is mixed with --day and the dark one with --night. */
+:root[data-holiday="newyear"]    { --day: #1F6FD2; --night: #2E7BE0; }
+:root[data-holiday="tsagaansar"] { --day: #3D62E0; --night: #2A4FD0; }
+:root[data-holiday="heart"]      { --day: #FF4F86; --night: #D62E6E; }
+:root[data-holiday="women"]      { --day: #D86BD0; --night: #A23FA8; }
+:root[data-holiday="men"]        { --day: #2F9AB5; --night: #1B7F9E; }
+:root[data-holiday="laugh"]      { --day: #FFAE1A; --night: #8A3BE0; }
+:root[data-holiday="children"]   { --day: #22B4EC; --night: #1487C4; }
+:root[data-holiday="naadam"]     { --day: #55B45F; --night: #1C8F62; }
+:root[data-holiday="youth"]      { --day: #8E6BFF; --night: #6A3FE0; }
+:root[data-holiday="school"]     { --day: #F0983A; --night: #B5601E; }
+:root[data-holiday="halloween"]  { --day: #F27E2E; --night: #7A3BD6; }
+:root[data-holiday="pride"]      { --day: #D9A24A; --night: #3A62B8; }
+:root[data-holiday="birthday"]   { --day: #EE66C4; --night: #A03CC8; }
+:root[data-holiday] {
+  --background: color-mix(in srgb, var(--day) 12%, #FAFAF8);
+  --secondary: color-mix(in srgb, var(--day) 17%, #F3F2EE);
+  --muted: var(--secondary);
+  --accent: var(--secondary);
+  --border: color-mix(in srgb, var(--day) 31%, #DEDCD4);
+  --input: var(--border);
+  --muted-foreground: color-mix(in srgb, var(--night) 14%, #504B5D);
+  --sidebar: var(--background);
+  --sidebar-accent: var(--secondary);
+  --sidebar-border: var(--border);
+}
+/* A coloured ground is a little darker than a white one, and so are the words on it */
+:root[data-holiday]:not(.dark) {
+  --neon-blue-ink: #00617B;
+  --neon-gold-ink: #7A5000;
+  --neon-green-ink: #006A41;
+  --neon-orange-ink: #943C00;
+  --neon-red-ink: #B01A2E;
+  --neon-pink-ink: #AD1050;
+}
+:root[data-holiday]:not(.dark, [data-accent]) { --volt-ink: #406300; }
+:root.dark[data-holiday] {
+  --background: color-mix(in srgb, var(--night) 13%, #08070E);
+  --card: color-mix(in srgb, var(--night) 14%, #13111D);
+  --popover: color-mix(in srgb, var(--night) 15%, #191626);
+  --secondary: color-mix(in srgb, var(--night) 20%, #1D1A2B);
+  --border: color-mix(in srgb, var(--night) 28%, #252135);
+  --muted-foreground: color-mix(in srgb, var(--night) 16%, #B7B2CC);
+  --sidebar: color-mix(in srgb, var(--night) 12%, #0E0C16);
+}
+
 ::selection { background: var(--volt); color: var(--ink); }
 input, textarea { caret-color: var(--volt-ink); }
 input[type="range"] { accent-color: var(--volt); }
@@ -544,6 +591,41 @@ input[type="range"] { accent-color: var(--volt); }
 @keyframes cloud-drift { from { transform: translateX(-14px); } to { transform: translateX(26px); } }
 .cloud { animation: cloud-drift 18s ease-in-out infinite alternate; }
 .scene-paused .flake, .scene-paused .star, .scene-paused .cloud { animation-play-state: paused; }
+
+/* ── Holidays ── */
+/* The light of the day stands over the page, behind everything */
+.holiday-air { background: radial-gradient(130% 34rem at 50% -6rem, color-mix(in srgb, var(--day) 30%, transparent), transparent 72%); }
+.dark .holiday-air { background: radial-gradient(130% 34rem at 50% -6rem, color-mix(in srgb, var(--night) 34%, transparent), transparent 72%); }
+
+/* What hangs on the string sways from where it is tied */
+@keyframes hang { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+.hang { transform-origin: 0 0; animation: hang 2.4s ease-in-out infinite alternate; }
+
+/* Snow that gathers on a bar while nobody moves the page. A scroll shakes most of it off. */
+.snow-bank { transform-origin: 50% 100%; transform: scaleY(0.3); transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+:root[data-rest] .snow-bank { transform: none; transition: transform 14s cubic-bezier(0.2, 0.6, 0.4, 1); }
+
+/* The snowman is built ball by ball. Every part stands around the point it grows from. */
+@keyframes snow-roll { from { transform: translateX(var(--from, -130px)) scale(0.22); } to { transform: none; } }
+@keyframes snow-turn { from { transform: rotate(var(--turn, -700deg)); } to { transform: none; } }
+@keyframes snow-jump {
+  0% { transform: translate(var(--from, 90px), var(--floor, 48px)) scale(0.3); }
+  50% { transform: translate(calc(var(--from, 90px) * 0.4), -34px) scale(1); animation-timing-function: ease-in; }
+  78% { transform: none; }
+  86% { transform: translateY(3px) scale(1.08, 0.9); }
+  94% { transform: translateY(-1px) scale(0.98, 1.03); }
+  100% { transform: none; }
+}
+@keyframes snow-pop { 0% { transform: scale(0); } 60% { transform: scale(1.18); } 80% { transform: scale(0.94); } 100% { transform: none; } }
+@keyframes snow-hat { 0% { transform: translateY(-80px) rotate(-24deg); opacity: 0; } 20% { opacity: 1; } 62% { transform: translateY(2px) scale(1.06, 0.9); } 80% { transform: translateY(-3px); } 100% { transform: none; } }
+.snow-roll { animation: snow-roll 1.3s cubic-bezier(0.3, 0.2, 0.25, 1) backwards; }
+.snow-turn { animation: snow-turn 1.3s cubic-bezier(0.3, 0.2, 0.25, 1) backwards; }
+.snow-jump { animation: snow-jump 0.85s cubic-bezier(0.2, 0.7, 0.4, 1) backwards; }
+.snow-pop { animation: snow-pop 0.5s ease-out backwards; }
+.snow-hat { animation: snow-hat 0.7s ease-in backwards; }
+/* Snow that flies up where a ball lands */
+@keyframes snow-dust { 0% { opacity: 0; transform: none; } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)); } }
+.snow-dust { opacity: 0; animation: snow-dust 0.7s ease-out 0.62s backwards; }
 
 /* ── Day and night ──
    While ThemeToggle turns the page, only the light and the switch move: no colour fades on its own. */
@@ -919,8 +1001,11 @@ input[type="range"] { accent-color: var(--volt); }
   .map-marker__pulse,
   .map-marker__status.is-live,
   .star,
-  .cloud {
+  .cloud,
+  .hang,
+  [class*="snow-"] {
     animation: none !important;
+    transition: none !important;
   }
   .foil::after, .flake { opacity: 0; }
   .sky-switch * { transition-duration: 0.01ms !important; transition-delay: 0s !important; }

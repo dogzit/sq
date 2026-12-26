@@ -52,6 +52,24 @@ Below 1024 px the app is a phone app: one column and the bar at the bottom. From
 - A list that runs sideways or under a finger on the phone lies open on a wide screen: tabs become sections, the deck of quests becomes a hand of cards, the feed gets two columns.
 - What comes from below on a phone (`Sheet`) is a window in the middle of a wide screen. Steps that follow each other on a phone stand side by side in one window, with a picture of the result (`ProfileCompleteModal`).
 
+## Holidays
+
+On twelve holidays and on the birthday of a player the whole app dresses up by itself. `lib/holidays.ts` knows the days and the words. A dress has five parts, and a new holiday needs all of them:
+
+1. **A tint** (`--day` and `--night` in `globals.css`). Only the ground, the cards and the borders take a little of the colour of the day. Volt stays the colour of action, and words keep a contrast of 4.5.
+2. **What is in the air** (`FALLS` in `lib/holiday-shapes.ts`). Small drawings without outlines. Most of them pass behind the cards, some before them, and none of them ever takes a press away from the page.
+3. **The string** under the top bar and over the city (`HANGS`).
+4. **A friend** (`components/holiday/Friend.tsx`): one face with ink outlines that says short, funny things. It stands on its card, in the city and on greetings, and it visits a page that has been quiet for some seconds. It leaves when the page moves or when a button would be under it.
+5. **Words**: a wish, what the friend says, something to do with people away from the screen, and three sentences for a greeting.
+
+New Year is the only one with snow. It stays on the upper edges of cards and buttons, the longer the page lies still the more of it, and scrolling shakes it off (`lib/holiday-sky.ts`). Its friend is a snowman that the player builds with four presses.
+
+- The map, the camera and the games stay clean (`NO_SKY`).
+- With `prefers-reduced-motion` nothing falls, and the snow lies there already.
+- The person can switch all of it off or try any day on at `/holidays`. What they choose stays on their device.
+- Soldiers' Day has a medal and paper planes, never weapons.
+- The moon moves Tsagaan Sar. Its days stand in `SEASONS` and `MOON_DAYS`, and somebody has to look at them every January.
+
 ## Nothing here yet
 
 An empty page is never one grey sentence. `EmptyState` says what will stand here and gives the first step, and under it comes something to do now: open quests (`QuestsNext`), people (`PeopleToMeet`) or how it works (`EarnList`). An example is marked as one («Жишээ»). Numbers are never invented.

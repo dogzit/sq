@@ -1,5 +1,5 @@
 import {
-  Bell, Brain, Dumbbell, Gamepad2, Heart, Home, Images, LifeBuoy, Map as MapIcon, Medal, PartyPopper,
+  Bell, Brain, CalendarHeart, Dumbbell, Gamepad2, Heart, Home, Images, LifeBuoy, Map as MapIcon, Medal, PartyPopper,
   Search, Shield, ShoppingBag, Tent, Trophy, User, Users, UsersRound, Zap, type LucideIcon,
 } from "lucide-react";
 
@@ -25,6 +25,7 @@ const TRIVIA: Place = { href: "/trivia", label: "Асуулт", icon: Brain };
 const MEMORIES: Place = { href: "/albums", label: "Дурсамж", icon: Images };
 const PUSHUPS: Place = { href: "/pushups", label: "Суниалт", icon: Dumbbell };
 const REST: Place = { href: "/safe-mode", label: "Амралт", icon: Tent };
+const HOLIDAYS: Place = { href: "/holidays", label: "Баяр", icon: CalendarHeart };
 const PEOPLE: Place = { href: "/users", label: "Хүн хайх", icon: Search };
 const HELP: Place = { href: "/help", label: "Тусламж", icon: LifeBuoy };
 
@@ -35,14 +36,14 @@ export const ADMIN: Place = { href: "/admin", label: "Админ", icon: Shield 
 
 /** The bar at the bottom of a phone, and what its middle button opens */
 export const TABS = [HOME, QUESTS, TEAM, ME];
-export const PLACES = [FRIENDS, PAIR, RANKING, MEDALS, SHOP, MAP, GAMES, TRIVIA, MEMORIES, PUSHUPS, REST, PEOPLE, HELP];
+export const PLACES = [FRIENDS, PAIR, RANKING, MEDALS, SHOP, MAP, GAMES, TRIVIA, MEMORIES, PUSHUPS, HOLIDAYS, REST, PEOPLE, HELP];
 
 /** The menu at the side of a computer screen, where everything has room */
 export const SIDE_MAIN = [HOME, QUESTS, TEAM, FRIENDS, PAIR, NEWS];
 export const SIDE_GROUPS = [
   { title: "Тоглох", places: [GAMES, TRIVIA, PUSHUPS, MAP] },
   { title: "Цуглуулга", places: [RANKING, MEDALS, MEMORIES, SHOP] },
-  { title: "Бусад", places: [PEOPLE, REST, HELP] },
+  { title: "Бусад", places: [HOLIDAYS, PEOPLE, REST, HELP] },
 ];
 
 /** On a computer these pages are one click away, so they need no arrow back */

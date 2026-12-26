@@ -21,20 +21,20 @@ const seen = (b: Box) => b.right - b.left >= 1 && b.bottom - b.top >= 1;
 const inside = (a: Box, b: Box) => a.left > b.left - 1 && a.top > b.top - 1 && a.right < b.right + 1 && a.bottom < b.bottom + 1;
 
 /** How much of the ground a computed colour covers, from 0 to 1 */
-const cover = (color: string) => Number(color.match(/^rgba\(.*, ([\d.]+)\)$|\/ ([\d.]+)\)$/)?.slice(1).find(Boolean) ?? 1);
+export const cover = (color: string) => Number(color.match(/^rgba\(.*, ([\d.]+)\)$|\/ ([\d.]+)\)$/)?.slice(1).find(Boolean) ?? 1);
 
-/** Lies on the thing around it, like a badge or the pill behind a tab. Words for screen readers are one pixel wide. */
-const pinned = (el: Element) => getComputedStyle(el).position === "absolute" && el.getBoundingClientRect().width > 1;
+/** Lies on the thing around it, like a badge or the pill behind a tab, but not a bar over a whole page. Words for screen readers are one pixel wide. */
+const pinned = (el: Element) => getComputedStyle(el).position === "absolute" && !el.hasAttribute("data-floor") && el.getBoundingClientRect().width > 1;
 
 /**
  * What stands on the page, with the part of it that is on the screen: whatever has a surface of its own, is a picture, or has something pinned to it.
  * The words between stay with the floor, so the edge of the light turns them exactly where it turns the ground.
- * A bar that other things can slide under (`data-floor`) is a floor too, with things of its own on it.
+ * A bar that other things can slide under (`data-floor`) is a floor too, with things of its own on it. What only flies around (`data-air`) stands nowhere.
  */
 function look(on: Element, floors: HTMLElement[]) {
   const things = new Map<Part, Box>();
   for (const el of on.children) {
-    if (!(el instanceof HTMLElement || el instanceof SVGSVGElement) || el.style.viewTransitionName) continue;
+    if (!(el instanceof HTMLElement || el instanceof SVGSVGElement) || el.style.viewTransitionName || el.hasAttribute("data-air")) continue;
     const box = shared(el.getBoundingClientRect(), { left: 0, top: 0, right: innerWidth, bottom: innerHeight });
     if (el instanceof SVGSVGElement) {
       if (seen(box) && el.clientWidth > 40) things.set(el, box);
@@ -68,9 +68,9 @@ function look(on: Element, floors: HTMLElement[]) {
 }
 
 /** The light of the day runs out of the switch and under everything that stands on the page, or goes back into it. Without that picture the page just changes. */
-export function turnPage(button: HTMLElement, to: "light" | "dark", change: () => void) {
+export function turnPage(button: HTMLElement, to: "light" | "dark", change: () => void | Promise<void>) {
   const root = document.documentElement;
-  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
+  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return void change();
 
   root.dataset.turning = to;
   forget();

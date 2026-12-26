@@ -66,7 +66,7 @@ export default async function ClassPage() {
   const user = await getSessionUser();
   return (
     <main className="dark overflow-x-clip bg-[#0B0A12] text-[#F1EFF9]">
-      <CityScene sky="snow" moon={false}>
+      <CityScene sky="season" moon={false}>
         <div className="mx-auto max-w-6xl px-5 pb-24">
           <header className="flex h-16 items-center justify-between">
             <Link href="/?lang=mn" className="flex h-11 items-center font-display text-xl font-extrabold">SideQuest</Link>
