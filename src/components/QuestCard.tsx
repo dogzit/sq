@@ -73,8 +73,8 @@ export default function QuestCard({ quest }: { quest: any }) {
   const event = eventById(quest.eventId);
 
   return (
-    <Link href={`/quests/${quest.id}`} data-pillar={pillar} className="block">
-      <article className={`game-card pillar-card relative p-3.5 ${done ? "opacity-60" : ""}`}>
+    <Link href={`/quests/${quest.id}`} data-pillar={pillar} className="block h-full">
+      <article className={`game-card pillar-card relative h-full p-3.5 ${done ? "opacity-60" : ""}`}>
         <div className="flex items-start gap-3">
           <div className="pillar-solid relative flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl text-2xl">
             {emoji ?? <PillarIcon pillar={pillar} size={24} />}

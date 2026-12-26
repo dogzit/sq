@@ -9,6 +9,7 @@ import ClassRanking from "@/components/classroom/ClassRanking";
 import TitleTag from "@/components/TitleTag";
 import TopBar from "@/components/TopBar";
 import CountUp from "@/components/CountUp";
+import EarnList, { teamWays, XP_WAYS } from "@/components/EarnList";
 import { SkeletonList } from "@/components/Skeleton";
 import UserAvatar from "@/components/UserAvatar";
 import { useLeaderboard, useLobbies, useUser } from "@/lib/swr";
@@ -38,11 +39,11 @@ const STEP: Record<number, { h: number; cls: string; delay: number }> = {
 function Podium({ top, meId }: { top: Entry[]; meId?: string }) {
   const order = [top[1], top[0], top[2]].filter(Boolean);
   return (
-    <ol className="flex items-end justify-center gap-2 pt-8" aria-label="Эхний гурав">
+    <ol className="flex items-end justify-center gap-2 pt-8 lg:gap-3 lg:pt-4 lg:[--step:1.3]" aria-label="Эхний гурав">
       {order.map((e) => {
         const s = STEP[e.rank];
         return (
-          <li key={e.id} className="w-[31%] max-w-[9rem]">
+          <li key={e.id} className="w-[31%] max-w-[9rem] lg:max-w-[14rem]">
             <Link href={`/users/${e.username}`} className="press block text-center">
               <motion.div
                 initial={{ opacity: 0, y: -26 }}
@@ -60,7 +61,7 @@ function Podium({ top, meId }: { top: Entry[]; meId?: string }) {
                 initial={{ scaleY: 0 }}
                 animate={{ scaleY: 1 }}
                 transition={{ type: "spring", stiffness: 210, damping: 20, delay: s.delay }}
-                style={{ height: s.h, originY: 1 }}
+                style={{ height: `calc(${s.h}px * var(--step, 1))`, originY: 1 }}
                 className={`mt-2.5 flex flex-col items-center justify-start rounded-t-2xl pt-3 ${s.cls}`}
               >
                 <span className="font-display text-4xl font-black leading-none">{e.rank}</span>
@@ -77,6 +78,8 @@ function Podium({ top, meId }: { top: Entry[]; meId?: string }) {
 }
 
 const CLASSES = "classes";
+/** Under fewer rows than this there is room to say how to get up */
+const SHORT = 10;
 
 function Leaderboard() {
   const [lobbyId, setLobbyId] = useState(useSearchParams().get("of") === CLASSES ? CLASSES : "");
@@ -89,10 +92,11 @@ function Leaderboard() {
   // The nearest person with more XP than me
   const above = mine > 0 ? (list.slice(0, mine).reverse().find((e) => xpOf(e) > xpOf(list[mine])) ?? null) : null;
   const podium = list.slice(0, 3).filter((e) => xpOf(e) > 0);
+  const own = (lobbies as { id: string; kind?: string }[]).find((l) => l.id === lobbyId);
 
   return (
-    <div className="mx-auto max-w-xl px-4 py-4">
-      <div className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+    <div className="mx-auto max-w-xl px-4 py-4 lg:max-w-none lg:px-8">
+      <div className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:flex-wrap lg:px-0">
         {[{ id: "", name: "Бүгд" }, ...lobbies, { id: CLASSES, name: "Ангиуд" }].map((l: { id: string; name: string }) => (
           <button
             key={l.id}
@@ -119,11 +123,13 @@ function Leaderboard() {
               <div className="border-t-4 border-secondary" />
             </>
           ) : (
-            <div className="mt-4 rounded-3xl bg-neon-gold px-5 py-6 text-center text-[#241800]">
-              <Crown size={44} className="animate-wiggle mx-auto" fill="currentColor" aria-hidden="true" />
-              <p className="mt-2 font-display text-2xl font-extrabold leading-tight">Титэм эзэнгүй байна</p>
-              <p className="mt-1.5 text-[15px] leading-snug">Бүгд 0 XP-ээс эхэлж байна. Эхний quest-ийг хийсэн хүн тэргүүлнэ.</p>
-              <Link href="/quests" className="press mt-4 inline-flex min-h-12 items-center rounded-xl bg-[#241800] px-6 font-bold text-white">Quest сонгох</Link>
+            <div className="mt-4 rounded-3xl bg-neon-gold px-5 py-6 text-center text-[#241800] lg:flex lg:items-center lg:gap-6 lg:rounded-[2rem] lg:p-8 lg:text-left">
+              <Crown className="animate-wiggle mx-auto size-11 flex-shrink-0 lg:mx-0 lg:size-20" fill="currentColor" aria-hidden="true" />
+              <div className="lg:flex-1">
+                <p className="mt-2 font-display text-2xl font-extrabold leading-tight lg:mt-0 lg:text-3xl">Титэм эзэнгүй байна</p>
+                <p className="mt-1.5 text-[15px] leading-snug">Бүгд 0 XP-ээс эхэлж байна. Эхний quest-ийг хийсэн хүн тэргүүлнэ.</p>
+              </div>
+              <Link href="/quests" className="press mt-4 inline-flex min-h-12 flex-shrink-0 items-center rounded-xl bg-[#241800] px-6 font-bold text-white lg:mt-0">Quest сонгох</Link>
             </div>
           )}
 
@@ -142,7 +148,7 @@ function Leaderboard() {
                   aria-current={e.id === user?.id ? "true" : undefined}
                   className={`flex items-center gap-3 py-3 ${e.id === user?.id ? "-mx-3 rounded-xl bg-secondary px-3" : ""}`}
                 >
-                  <span className="w-7 flex-shrink-0 text-center font-display text-[15px] font-bold text-muted-foreground tnum">{xpOf(e) > 0 ? e.rank : ""}</span>
+                  {podium.length > 0 && <span className="w-7 flex-shrink-0 text-center font-display text-[15px] font-bold text-muted-foreground tnum">{xpOf(e) > 0 ? e.rank : ""}</span>}
                   <UserAvatar user={e} size={42} linkToProfile={false} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold leading-tight">{e.displayName}</span>
@@ -161,6 +167,13 @@ function Leaderboard() {
               </li>
             ))}
           </ol>
+
+          {list.length < SHORT && (
+            <section aria-labelledby="up" className="mt-7 lg:mt-9">
+              <h2 id="up" className="font-display text-lg font-bold lg:text-xl">Яаж урагшлах вэ?</h2>
+              <EarnList ways={own ? teamWays(own) : XP_WAYS} className="-mx-2.5 mt-1.5 lg:grid lg:grid-cols-2 lg:gap-x-6" />
+            </section>
+          )}
         </div>
       )}
     </div>

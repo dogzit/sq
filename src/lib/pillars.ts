@@ -10,6 +10,15 @@ export const PILLAR_INFO: Record<Pillar, { mn: string; en: string; hintMn: strin
   EXPLORE: { mn: "Нээ", en: "Explore", hintMn: "Шинэ газар, шинэ мэдлэг", hintEn: "New places, new knowledge" },
 };
 
+/** Whoever wants to write a quest starts with this question. An answer to it is a quest that nobody else has. */
+export const PILLAR_IDEA: Record<Pillar, string> = {
+  MOVE: "Ямар тоглоом найзуудыг чинь гүйлгэж чадах вэ?",
+  CREATE: "Гэрт байгаа гурван зүйлээр юу хийж болох вэ?",
+  CONNECT: "Аав, ээжээсээ хэзээ ч асууж байгаагүй зүйл юу вэ?",
+  KIND: "Өнөөдөр хэнд жаахан тус хэрэгтэй байна вэ?",
+  EXPLORE: "Сургуулийн замд чинь хэн ч анзаардаггүй юу байдаг вэ?",
+};
+
 export function isPillar(value: unknown): value is Pillar {
   return typeof value === "string" && (PILLARS as readonly string[]).includes(value);
 }

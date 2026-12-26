@@ -64,7 +64,7 @@ export default async function CertificateCheck({ params, searchParams }: Props) 
       <Link href={`/certificate/${encodeURIComponent(code)}${lang === "en" ? "" : "?lang=en"}`} hrefLang={lang === "en" ? "mn" : "en"} className="inline-flex min-h-11 items-center">{t.other}</Link>
     </span>
   );
-  if (!cert) return <AuthScreen title={t.none} lead={t.noneLead} footer={footer}>{null}</AuthScreen>;
+  if (!cert) return <AuthScreen welcome={false} title={t.none} lead={t.noneLead} footer={footer}>{null}</AuthScreen>;
 
   const [from, to] = [certDay(cert.firstAt, lang), certDay(cert.lastAt, lang)];
   const [quests, hours, days] = paper.numbers;
@@ -80,7 +80,7 @@ export default async function CertificateCheck({ params, searchParams }: Props) 
     [t.made, certDay(cert.createdAt, lang)],
   ];
   return (
-    <AuthScreen title={t.title} lead={t.lead} footer={footer}>
+    <AuthScreen welcome={false} title={t.title} lead={t.lead} footer={footer}>
       <dl lang={lang}>
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-baseline justify-between gap-5 border-b border-[#2A263C] py-2.5 last:border-0">

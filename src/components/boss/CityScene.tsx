@@ -56,8 +56,8 @@ const BOWS = Array.from({ length: 10 }, (_, i) => -600 + i * 160);
 const ON_BOW = [1, 2, 3, 4, 5].map((k) => k / 6).map((t) => ({ x: t * 160, y: Math.round((48 * t * (1 - t) - 8 * ((1 - t) ** 2 + t ** 2)) * 10) / 10 }));
 
 /** The tree on the square, from the middle of December on */
-const NewYearTree = () => (
-  <g transform="translate(338 388)">
+const NewYearTree = ({ x = 338, className }: { x?: number; className?: string }) => (
+  <g transform={`translate(${x} 388)`} className={className}>
     <ellipse rx="34" ry="5" fill="#fff" opacity="0.75" />
     <path d="M-5 0 V-14 H5 V0 Z" fill="#4A2B1B" />
     <path d="M0 -108 L17 -76 H9 L26 -47 H14 L34 -10 H-34 L-14 -47 H-26 L-9 -76 H-17 Z" fill="#13784E" stroke="#06301F" strokeWidth="2" strokeLinejoin="round" />
@@ -73,7 +73,7 @@ const NewYearTree = () => (
 );
 
 /** Mountains, towers, the sail-shaped hotel and gers. Also stands on the cards that people share. */
-export function Skyline({ colors: c, glow = 0.9, festive = false, peaks = true, className }: { colors: CityColors; glow?: number; festive?: boolean; peaks?: boolean; className?: string }) {
+export function Skyline({ colors: c, glow = 0.9, festive = false, tree, peaks = true, className }: { colors: CityColors; glow?: number; festive?: boolean; tree?: "aside" | "phone"; peaks?: boolean; className?: string }) {
   const id = useId().replace(/:/g, "");
   return (
     <svg viewBox="-600 0 1600 420" preserveAspectRatio="xMidYMax slice" className={className} aria-hidden="true">
@@ -116,7 +116,8 @@ export function Skyline({ colors: c, glow = 0.9, festive = false, peaks = true, 
       <use href={`#city-${id}`} transform="scale(-1 1)" />
       <use href={`#city-${id}`} transform="translate(800 0)" />
       <use href={`#city-${id}`} transform="translate(-800 0)" />
-      {festive && <NewYearTree />}
+      {festive && <NewYearTree className={tree && "lg:hidden"} />}
+      {festive && tree === "aside" && <NewYearTree x={470} className="max-lg:hidden" />}
     </svg>
   );
 }
@@ -127,13 +128,19 @@ export default function CityScene({
   className = "",
   moon = true,
   tree = true,
+  wordsLeft = false,
+  peaks = true,
   children,
 }: {
   sky?: Sky | null;
   className?: string;
   moon?: boolean;
-  /** Leave the New Year tree out where something else stands at the bottom */
-  tree?: boolean;
+  /** Leave the New Year tree out where something else stands at the bottom, or only on a wide screen */
+  tree?: boolean | "phone";
+  /** On a wide screen the words stand at the left, over the windows of the city: it gets darker there */
+  wordsLeft?: boolean;
+  /** Snow on the mountains. Without it white words can stand on them. */
+  peaks?: boolean;
   children?: React.ReactNode;
 }) {
   const phase = useSyncExternalStore(everyMinute, phaseNow, () => "night" as Phase);
@@ -161,9 +168,9 @@ export default function CityScene({
             </g>
           ))}
         {!moon ? null : phase === "night" ? (
-          <path d="M66 150 A22 22 0 1 0 85 183 A18 18 0 1 1 66 150 Z" fill="#F4EFD8" />
+          <path d="M66 150 A22 22 0 1 0 85 183 A18 18 0 1 1 66 150 Z" fill="#F4EFD8" className={wordsLeft ? "lg:hidden" : ""} />
         ) : (
-          <circle cx="66" cy={phase === "day" ? 168 : 214} r="26" fill={phase === "day" ? "#FFF3B8" : "#FFD08A"} />
+          <circle cx="66" cy={phase === "day" ? 168 : 214} r="26" fill={phase === "day" ? "#FFF3B8" : "#FFD08A"} className={wordsLeft ? "lg:hidden" : ""} />
         )}
         {sky === "cloud" && (
           <g fill="#fff" opacity={dark ? 0.1 : 0.3} className="cloud">
@@ -189,7 +196,7 @@ export default function CityScene({
             </g>
           ))}
       </svg>
-      <Skyline colors={c} glow={phase === "day" ? 0.35 : 0.9} festive={festive && tree} className="absolute inset-x-0 bottom-0 -z-10 h-[420px] w-full" />
+      <Skyline colors={c} peaks={peaks} glow={phase === "day" ? 0.35 : 0.9} festive={festive && !!tree} tree={tree === "phone" ? "phone" : wordsLeft ? "aside" : undefined} className="absolute inset-x-0 bottom-0 -z-10 h-[420px] w-full" />
 
       {falling && (
         <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
@@ -211,6 +218,7 @@ export default function CityScene({
           ))}
         </div>
       )}
+      {wordsLeft && <div className="absolute inset-y-0 left-0 -z-10 hidden w-3/4 bg-gradient-to-r from-[#0B0A16]/90 via-[#0B0A16]/65 to-transparent lg:block" aria-hidden="true" />}
       {children}
     </div>
   );

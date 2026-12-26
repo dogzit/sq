@@ -5,13 +5,15 @@ import Link from "next/link";
 import useSWR from "swr";
 import { toast } from "sonner";
 import { ChevronRight, Images, Play, Plus, Trash2 } from "lucide-react";
+import EmptyState from "@/components/EmptyState";
+import QuestsNext from "@/components/QuestsNext";
 import MediaThumb from "@/components/MediaThumb";
 import RecapBanner from "@/components/recap/RecapBanner";
 import TopBar from "@/components/TopBar";
 import { SkeletonList } from "@/components/Skeleton";
 import Sheet from "@/components/Sheet";
 import { splitLeadingEmoji } from "@/components/QuestCard";
-import { mongoliaMonthKey } from "@/lib/mongolia-time";
+import { useMonthKey } from "@/lib/clock";
 import { ApiError, fetchJson, useSubmissions } from "@/lib/swr";
 import { monthName } from "@/lib/time-words";
 
@@ -59,6 +61,7 @@ export default function AlbumsPage() {
     fetchJson(url),
   );
   const { submissions, isLoading: subsLoading } = useSubmissions();
+  const month = useMonthKey();
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -132,13 +135,15 @@ export default function AlbumsPage() {
         }
       />
 
-      <div className="mx-auto max-w-xl px-4 py-5">
-        <RecapBanner always />
-        <Link href="/recap?tab=month" className="game-card mb-8 mt-3 flex min-h-14 items-center gap-3 px-4 py-3">
-          <Images size={24} className="flex-shrink-0 text-neon-pink" aria-hidden="true" />
-          <span className="flex-1 text-[15px] font-bold">{monthName(mongoliaMonthKey())}ын зургийн хана</span>
-          <ChevronRight size={20} className="text-muted-foreground" aria-hidden="true" />
-        </Link>
+      <div className="mx-auto max-w-xl px-4 py-5 lg:max-w-none lg:px-8">
+        <div className="mb-8 space-y-3 lg:grid lg:grid-cols-[3fr_2fr] lg:gap-4 lg:space-y-0">
+          <RecapBanner always />
+          <Link href="/recap?tab=month" className="game-card flex min-h-14 items-center gap-3 px-4 py-3 lg:!rounded-[1.5rem] lg:px-5">
+            <Images className="size-6 flex-shrink-0 text-neon-pink lg:size-9" aria-hidden="true" />
+            <span className="flex-1 text-[15px] font-bold leading-snug lg:text-lg">{monthName(month)}ын зургийн хана</span>
+            <ChevronRight size={20} className="text-muted-foreground" aria-hidden="true" />
+          </Link>
+        </div>
         {isLoading ? (
           <SkeletonList count={3} />
         ) : error ? (
@@ -147,14 +152,15 @@ export default function AlbumsPage() {
             <button onClick={() => mutate()} className="btn-game-outline mt-5">Дахин оролдох</button>
           </div>
         ) : albums.length === 0 ? (
-          <div className="py-14 text-center">
-            <Images size={46} strokeWidth={1.6} className="mx-auto text-neon-pink" aria-hidden="true" />
-            <h2 className="mt-4 font-display text-2xl font-extrabold leading-tight">Хийсэн зүйлсээ нэг дор хадгал</h2>
-            <p className="mx-auto mt-2 max-w-xs text-muted-foreground">Батлагдсан quest-ийнхээ зургуудаас цомог угсарна.</p>
-            <button onClick={() => setCreating(true)} className="btn-game mt-6">Эхний цомог</button>
-          </div>
+          <EmptyState title="Хийсэн зүйлсээ нэг дор хадгал" text="Батлагдсан quest-ийнхээ зургуудаас цомог угсарна. Аялал, төрсөн өдөр, багийнхаа долоо хоног, юу ч байж болно.">
+            {available.length > 0 ? (
+              <button onClick={() => setCreating(true)} className="btn-game">Эхний цомог</button>
+            ) : (
+              <Link href="/quests" className="btn-game">Эхний зургаа авах</Link>
+            )}
+          </EmptyState>
         ) : (
-          <ul className="grid grid-cols-2 gap-x-5 gap-y-8 pt-3">
+          <ul className="grid grid-cols-2 gap-x-5 gap-y-8 pt-3 lg:grid-cols-3 lg:gap-x-8">
             {albums.map((album) => (
               <li key={album.id}>
                 <button onClick={() => setOpenId(album.id)} className="press block w-full text-left">
@@ -172,6 +178,7 @@ export default function AlbumsPage() {
             ))}
           </ul>
         )}
+        {!isLoading && !subsLoading && !error && albums.length === 0 && available.length === 0 && <QuestsNext title="Эхний зураг эндээс гарна" className="mt-6 lg:mt-9" />}
       </div>
 
       <Sheet open={!!opened} onClose={close} title={opened?.title ?? ""}>

@@ -98,9 +98,9 @@ export default function PairToday({ pair, refresh }: { pair: PairView; refresh: 
             </div>
           </div>
         )}
-        <ul className="hide-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
+        <ul className="hide-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:grid lg:grid-cols-4 lg:px-0">
           {STICKERS.map((s) => (
-            <li key={s.id} className="flex-shrink-0">
+            <li key={s.id} className="flex flex-shrink-0">
               <button
                 disabled={busy}
                 aria-pressed={sent?.id === s.id}
@@ -108,10 +108,10 @@ export default function PairToday({ pair, refresh }: { pair: PairView; refresh: 
                   setFlying({ emoji: s.emoji, key: Date.now() });
                   send({ sticker: s.id }, () => {});
                 }}
-                className={`press flex w-[5.6rem] flex-col items-center gap-1.5 rounded-2xl bg-secondary px-1.5 pb-2.5 pt-3 ${sent?.id === s.id ? "outline outline-2 -outline-offset-2 outline-neon-pink" : ""}`}
+                className={`press flex w-[5.6rem] flex-col items-center lg:w-full gap-1.5 rounded-2xl bg-secondary px-1.5 pb-2.5 pt-3 ${sent?.id === s.id ? "outline outline-2 -outline-offset-2 outline-neon-pink" : ""}`}
               >
                 <span className="text-[1.9rem] leading-none">{s.emoji}</span>
-                <span className="flex h-8 items-center text-center text-xs font-semibold leading-tight">{s.label}</span>
+                <span className="flex min-h-8 items-center text-center text-xs font-semibold leading-tight"><span className="min-w-0">{s.label}</span></span>
               </button>
             </li>
           ))}

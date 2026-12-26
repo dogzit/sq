@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
+import EmptyState from "@/components/EmptyState";
 import MediaThumb from "@/components/MediaThumb";
 import PastSeasons from "@/components/PastSeasons";
+import QuestsNext from "@/components/QuestsNext";
 import TopBar from "@/components/TopBar";
 import { fetchJson } from "@/lib/swr";
 import { SkeletonList } from "@/components/Skeleton";
@@ -55,33 +57,38 @@ export default function HistoryPage() {
     <>
       <TopBar title="Quest-ийн түүх" showBack />
 
-      <div className="mx-auto max-w-xl px-4 py-5">
-        <p className="font-display text-2xl font-extrabold leading-tight">
-          <span className="text-volt tnum">{approved.length}</span> quest, <span className="text-volt tnum">{totalXp.toLocaleString("en-US")}</span> XP
-        </p>
+      <div className="@container mx-auto max-w-xl px-4 py-5 lg:max-w-none lg:px-8">
+        {(loading || submissions.length > 0) && (
+          <>
+            <p className="font-display text-2xl font-extrabold leading-tight">
+              <span className="text-volt tnum">{approved.length}</span> quest, <span className="text-volt tnum">{totalXp.toLocaleString("en-US")}</span> XP
+            </p>
 
-        <div className="hide-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Шүүлтүүр">
-          {(["ALL", "APPROVED", "PENDING", "REJECTED"] as const).map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              aria-pressed={filter === f}
-              className={`press min-h-11 whitespace-nowrap rounded-xl px-4 text-sm font-semibold ${filter === f ? "bg-volt text-ink" : "bg-secondary text-secondary-foreground"}`}
-            >
-              {f === "ALL" ? "Бүгд" : STATUS[f].label}
-            </button>
-          ))}
-        </div>
+            <div className="hide-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0" role="group" aria-label="Шүүлтүүр">
+              {(["ALL", "APPROVED", "PENDING", "REJECTED"] as const).map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setFilter(f)}
+                  aria-pressed={filter === f}
+                  className={`press min-h-11 whitespace-nowrap rounded-xl px-4 text-sm font-semibold ${filter === f ? "bg-volt text-ink" : "bg-secondary text-secondary-foreground"}`}
+                >
+                  {f === "ALL" ? "Бүгд" : STATUS[f].label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
 
         {loading ? (
           <div className="mt-4"><SkeletonList count={4} /></div>
+        ) : submissions.length === 0 ? (
+          <EmptyState title="Түүх чинь эхлээгүй байна" text="Илгээсэн quest бүр зураг, санал, XP-тэйгээ энд үлдэнэ.">
+            <Link href="/quests" className="btn-game">Эхний quest-ээ сонгох</Link>
+          </EmptyState>
         ) : filtered.length === 0 ? (
-          <div className="py-16 text-center">
-            <p className="text-muted-foreground">{filter === "ALL" ? "Түүх чинь эхлээгүй байна." : "Ийм төлөвтэй quest алга."}</p>
-            {filter === "ALL" && <Link href="/quests" className="btn-game mt-5">Эхний quest-ээ сонгох</Link>}
-          </div>
+          <p className="py-16 text-center text-muted-foreground">Ийм төлөвтэй quest алга.</p>
         ) : (
-          <ul className="mt-3">
+          <ul className="split-list mt-3">
             {filtered.map((s) => {
               const { label, color, icon: Icon } = STATUS[s.vetoStatus];
               const more = s.extraMediaUrls?.length ?? 0;
@@ -109,7 +116,8 @@ export default function HistoryPage() {
           </ul>
         )}
 
-        <PastSeasons />
+        {!loading && <PastSeasons />}
+        {!loading && submissions.length === 0 && <QuestsNext className="mt-8" />}
       </div>
     </>
   );

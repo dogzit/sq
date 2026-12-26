@@ -46,8 +46,8 @@ const infoOf = ({ code, season, name, quests, minutes, days, approvals, pillars,
 const NUMBERS = ["quests", "minutes", "days", "approvals", "firstAt", "lastAt"] as const;
 const same = (a: CertificateFacts, b: CertificateFacts) => NUMBERS.every((key) => a[key] === b[key]);
 
-/** Every season of this person that is worth a paper, the newest first, how many quests the running one still needs, and the name on the newest paper. */
-export async function certificateSeasons(userId: string): Promise<{ seasons: CertificateSeason[]; missing: number; name: string | null }> {
+/** Every season of this person that is worth a paper, the newest first, which season runs now, how many quests that one still needs, and the name on the newest paper. */
+export async function certificateSeasons(userId: string): Promise<{ seasons: CertificateSeason[]; running: number; missing: number; name: string | null }> {
   const [past, now, last, made] = await Promise.all([
     prisma.pastQuest.findMany({ where: { userId, status: "APPROVED" }, select: { season: true, doneAt: true, minutes: true, pillar: true, approveCount: true } }),
     prisma.questSubmission.findMany({ where: { userId, vetoStatus: "APPROVED" }, select: { createdAt: true, approveCount: true, quest: { select: { minutes: true, pillar: true } } } }),
@@ -66,7 +66,7 @@ export async function certificateSeasons(userId: string): Promise<{ seasons: Cer
       const newest = made.find((c) => c.season === season);
       return { season, running: season === running, facts, made: newest && same(infoOf(newest), facts) ? infoOf(newest) : null };
     });
-  return { seasons, missing: Math.max(0, CERT_FROM - now.length), name: made[0]?.name ?? null };
+  return { seasons, running, missing: Math.max(0, CERT_FROM - now.length), name: made[0]?.name ?? null };
 }
 
 /** Freeze the numbers of a season under a new code. The same name and numbers give the same paper again. Null when there is too little to say. */

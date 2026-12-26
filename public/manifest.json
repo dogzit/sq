@@ -82,18 +82,46 @@
   ],
   "screenshots": [
     {
-      "src": "/screenshots/narrow.png",
-      "sizes": "390x844",
-      "type": "image/png",
+      "src": "/screenshots/phone-home.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
       "form_factor": "narrow",
-      "label": "Багийн босс ба өдрийн quest"
+      "label": "Долоо хоногийн босс"
     },
     {
-      "src": "/screenshots/wide.png",
-      "sizes": "1280x720",
-      "type": "image/png",
+      "src": "/screenshots/phone-quests.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Өдөр бүр шинэ quest"
+    },
+    {
+      "src": "/screenshots/phone-shop.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Coin зарцуулах дэлгүүр"
+    },
+    {
+      "src": "/screenshots/computer-home.jpg",
+      "sizes": "1920x1080",
+      "type": "image/jpeg",
       "form_factor": "wide",
-      "label": "Нүүр хуудас"
+      "label": "Долоо хоногийн босс"
+    },
+    {
+      "src": "/screenshots/computer-quests.jpg",
+      "sizes": "1920x1080",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Өдөр бүр шинэ quest"
+    },
+    {
+      "src": "/screenshots/computer-shop.jpg",
+      "sizes": "1920x1080",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Coin зарцуулах дэлгүүр"
     }
   ],
   "shortcuts": [

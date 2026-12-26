@@ -6,6 +6,7 @@ import BottomPrompt from "@/components/BottomPrompt";
 import InstallGuide from "@/components/InstallGuide";
 import { chromeLink, isStandalone, useBrowser } from "@/lib/device";
 import { isSnoozed, snooze } from "@/lib/snooze";
+import { useWide } from "@/lib/use-wide";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -17,6 +18,7 @@ const LATER = "pwa-install-dismissed";
 /** Offers the app on the home screen: with one tap in Chrome, with a short guide on an iPhone. */
 export default function InstallPrompt() {
   const browser = useBrowser();
+  const computer = useWide() && !browser;
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [show, setShow] = useState(false);
   const [guide, setGuide] = useState(false);
@@ -67,13 +69,15 @@ export default function InstallPrompt() {
       <BottomPrompt
         open={show}
         icon={inApp ? <ExternalLink size={24} aria-hidden="true" /> : <Download size={24} aria-hidden="true" />}
-        title={inApp ? (browser === "in-app-ios" ? "Safari-аар нээгээрэй" : "Chrome-оор нээгээрэй") : "Утсандаа суулгах уу?"}
+        title={inApp ? (browser === "in-app-ios" ? "Safari-аар нээгээрэй" : "Chrome-оор нээгээрэй") : computer ? "Компьютертоо суулгах уу?" : "Утсандаа суулгах уу?"}
         text={
           inApp
             ? "Чи өөр апп дотор байна. Энд мэдэгдэл ирэхгүй, нэвтрэлт чинь үлдэхгүй байж магадгүй."
             : browser === "ios"
               ? "Дэлгэц дээрээс шууд нээгдэж, мэдэгдэл ирдэг болно. 20 секунд."
-              : "Дэлгэц дээрээс шууд нээгдэнэ. Дэлгүүрээс татах шаардлагагүй."
+              : computer
+                ? "Хөтчөөс тусдаа, өөрийн цонхоор нээгдэнэ. Утсан дээрээ ч бас суулгаж болно."
+                : "Дэлгэц дээрээс шууд нээгдэнэ. Дэлгүүрээс татах шаардлагагүй."
         }
         action={browser === "in-app-android" ? "Нээх" : browser ? "Яаж?" : "Суулгах"}
         onAction={handleInstall}

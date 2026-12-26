@@ -2033,8 +2033,8 @@ describe.skipIf(!url)("routes against Postgres", () => {
       const [me, other] = [await makeUser(), await makeUser()];
       await done(me, 4);
       const empty = (await call(me, list)).data;
-      expect(empty).toEqual({ seasons: [], missing: 1, name: null });
       const season = ((await db.seasonResult.aggregate({ _max: { season: true } }))._max.season ?? 0) + 1;
+      expect(empty).toEqual({ seasons: [], running: season, missing: 1, name: null });
       expect((await call(me, make, { body: { season, name: "Туяа" } })).status).toBe(409);
 
       await done(me, 1);

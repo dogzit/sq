@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import TopBar from "@/components/TopBar";
 import { ChevronRight, Coins } from "lucide-react";
+import PeopleToMeet from "@/components/People";
 import { SkeletonList } from "@/components/Skeleton";
 import { GAMES, GameIcon, type GameType } from "@/components/games/GameIcon";
 import UserAvatar from "@/components/UserAvatar";
@@ -168,7 +169,7 @@ export default function GamesHubPage() {
         }
       />
 
-      <div className="mx-auto max-w-xl space-y-9 px-4 py-5">
+      <div className="mx-auto max-w-xl space-y-9 px-4 py-5 lg:max-w-none lg:px-8">
         {/* Incoming + outgoing challenges */}
         {challenges.length > 0 && (
           <section>
@@ -211,30 +212,34 @@ export default function GamesHubPage() {
         {/* Create challenge */}
         <section>
           <h2 className="font-display text-xl font-bold">Найзаа дууд</h2>
-          <div className="mt-4 grid grid-cols-3 gap-2" role="group" aria-label="Тоглоом">
+          <div className="mt-4 grid grid-cols-3 gap-2 lg:gap-4" role="group" aria-label="Тоглоом">
             {(Object.keys(GAMES) as GameType[]).map((g) => (
               <button
                 key={g}
                 onClick={() => setGameType(g)}
                 aria-pressed={gameType === g}
-                className={`press flex h-32 flex-col justify-between rounded-2xl p-3 text-left transition-opacity ${GAMES[g].cls} ${gameType === g ? "" : "opacity-45"}`}
+                className={`press flex h-32 flex-col justify-between rounded-2xl p-3 text-left transition-opacity lg:h-44 lg:rounded-3xl lg:p-5 ${GAMES[g].cls} ${gameType === g ? "" : "opacity-45 hover:opacity-75"}`}
               >
-                <GameIcon type={g} size={38} />
-                <span className="text-[15px] font-bold leading-tight">{GAMES[g].mn}</span>
+                <GameIcon type={g} className="size-[38px] lg:size-14" />
+                <span className="text-[15px] font-bold leading-tight lg:text-xl">{GAMES[g].mn}</span>
               </button>
             ))}
           </div>
+          <p className="mt-3 leading-snug text-muted-foreground">
+            {GAMES[gameType].rule}
+            {maxBet > 0 && " Ялсан нь хоёр дэнчинг авна."}
+          </p>
 
           <h3 className="mb-2 mt-6 font-bold">Хэнтэй?</h3>
           {loading ? (
             <SkeletonList count={1} />
           ) : friends.length === 0 ? (
             <p className="text-muted-foreground">
-              Найз хараахан алга.{" "}
-              <Link href="/users" className="font-semibold text-volt">Хүн хайх</Link>
+              Найз болсон хүнээ шууд дуудна. Доороос сонгох юм уу{" "}
+              <Link href="/users" className="font-semibold text-volt">нэрээр нь хай</Link>.
             </p>
           ) : (
-            <ul className="hide-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4">
+            <ul className="hide-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-wrap lg:px-0">
               {friends.map((f) => {
                 const on = selectedFriend?.id === f.id;
                 return (
@@ -253,24 +258,30 @@ export default function GamesHubPage() {
             </ul>
           )}
 
-          {maxBet > 0 ? (
-            <label className="mt-5 block">
-              <span className="flex items-baseline justify-between">
-                <span className="font-bold">Дэнчин</span>
-                <span className="inline-flex items-center gap-1.5 font-display text-2xl font-bold text-neon-gold tnum">
-                  <Coins size={21} aria-hidden="true" /> {stake}
-                </span>
-              </span>
-              <input type="range" min={MIN_BET} max={maxBet} step={5} value={stake} onChange={(e) => setBet(Number(e.target.value))} className="mt-2 h-11 w-full" />
-            </label>
-          ) : (
-            <p className="mt-5 text-muted-foreground">Зоос бол зөвхөн аз. Тийм болохоор дэнчингүй тоглоно.</p>
-          )}
+          {friends.length > 0 && (
+            <>
+              {maxBet > 0 ? (
+                <label className="mt-5 block">
+                  <span className="flex items-baseline justify-between">
+                    <span className="font-bold">Дэнчин</span>
+                    <span className="inline-flex items-center gap-1.5 font-display text-2xl font-bold text-neon-gold tnum">
+                      <Coins size={21} aria-hidden="true" /> {stake}
+                    </span>
+                  </span>
+                  <input type="range" min={MIN_BET} max={maxBet} step={5} value={stake} onChange={(e) => setBet(Number(e.target.value))} className="mt-2 h-11 w-full" />
+                </label>
+              ) : (
+                <p className="mt-5 text-muted-foreground">Зоос бол зөвхөн аз. Тийм болохоор дэнчингүй тоглоно.</p>
+              )}
 
-          <button onClick={sendChallenge} disabled={!selectedFriend || busy || coins < stake} className="btn-game mt-3 w-full !py-4 text-base">
-            {coins < stake ? "Coin хүрэхгүй байна" : selectedFriend ? `${selectedFriend.displayName}, тоглоё!` : "Эхлээд найзаа сонго"}
-          </button>
+              <button onClick={sendChallenge} disabled={!selectedFriend || busy || coins < stake} className="btn-game mt-3 w-full !py-4 text-base">
+                {coins < stake ? "Coin хүрэхгүй байна" : selectedFriend ? `${selectedFriend.displayName}, тоглоё!` : "Эхлээд найзаа сонго"}
+              </button>
+            </>
+          )}
         </section>
+
+        {!loading && friends.length === 0 && <PeopleToMeet limit={8} />}
 
         {recentMatches.length > 0 && (
           <section>

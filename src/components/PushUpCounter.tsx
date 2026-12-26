@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Coins, RotateCcw, VideoOff } from "lucide-react";
+import PushUpFigure from "@/components/PushUpFigure";
 import * as tf from "@tensorflow/tfjs";
 import "@tensorflow/tfjs-backend-webgl";
 import * as poseDetection from "@tensorflow-models/pose-detection";
@@ -146,7 +147,7 @@ export default function PushUpCounter({ target = 10, cooldownDays = 5, onSuccess
         if (!cancelled) {
           const name = e instanceof Error ? e.name : "";
           setError(
-            name === "NotAllowedError" ? "Камерын зөвшөөрөл алга. Утасныхаа тохиргооноос SideQuest-д камер зөвшөөрөөрэй."
+            name === "NotAllowedError" ? "Камерын зөвшөөрөл алга. Утас эсвэл браузерынхаа тохиргооноос SideQuest-д камер зөвшөөрөөрэй."
               : name === "NotFoundError" ? "Энэ төхөөрөмжид камер олдсонгүй."
               : name === "NotReadableError" ? "Камерыг өөр апп ашиглаж байна. Түүнийг хаагаад дахин оролдоорой."
               : "Камер асаж чадсангүй. Интернетээ шалгаад дахин оролдоорой.",
@@ -349,8 +350,8 @@ export default function PushUpCounter({ target = 10, cooldownDays = 5, onSuccess
   const status = error ? "Алдаа" : loading ? "Ачаалж байна" : detected ? "Харж байна" : "Биеэ харуул";
 
   return (
-    <div className="w-full max-w-xl mx-auto space-y-3">
-      <div className="relative aspect-[3/4] sm:aspect-[4/3] bg-black rounded-3xl overflow-hidden">
+    <div className="w-full max-w-xl mx-auto space-y-3 lg:max-w-none">
+      <div className="relative aspect-[3/4] sm:aspect-[4/3] bg-black rounded-3xl overflow-hidden lg:aspect-[16/9]">
         <video
           ref={videoRef}
           playsInline
@@ -393,14 +394,16 @@ export default function PushUpCounter({ target = 10, cooldownDays = 5, onSuccess
 
         {/* Privacy consent screen */}
         {!consented && !error && !done && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#0B0A12] p-6 text-white">
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-5 bg-[#1C1830] p-6 text-white lg:flex-row lg:gap-10 lg:px-10">
+            <PushUpFigure className="w-full max-w-[17rem] lg:w-1/2 lg:max-w-none" />
             <div className="w-full max-w-sm">
-              <VideoOff size={40} strokeWidth={1.8} className="text-[#C8FF3D]" aria-hidden="true" />
-              <h3 className="mt-4 font-display text-2xl font-extrabold leading-tight">Бичлэг утаснаасаа гарахгүй</h3>
-              <p className="mt-3 text-[17px] leading-relaxed text-[#CFCBE0]">
-                Тохойн өнцгийг утас чинь өөрөө тооцоолно. Дүрс хаана ч хадгалагдахгүй, манай сервер рүү зөвхөн хийсэн тоо очно. Хуудсаа хаахад камер унтарна.
+              <h3 className="flex items-start gap-2.5 font-display text-[1.35rem] font-extrabold leading-tight">
+                <VideoOff size={25} className="mt-0.5 flex-shrink-0 text-[#C8FF3D]" aria-hidden="true" /> Бичлэг хаашаа ч явахгүй
+              </h3>
+              <p className="mt-3 leading-relaxed text-[#CFCBE0]">
+                Тохойн өнцгийг энэ төхөөрөмж өөрөө тооцоолно. Дүрс хаана ч хадгалагдахгүй, манай сервер рүү зөвхөн хийсэн тоо очно. Хуудсаа хаахад камер унтарна.
               </p>
-              <button onClick={() => setConsented(true)} className="btn-game mt-6 w-full !py-4 text-base">Камераа асаах</button>
+              <button onClick={() => setConsented(true)} className="btn-game mt-5 w-full !py-4 text-base">Камераа асаах</button>
             </div>
           </div>
         )}

@@ -48,7 +48,7 @@ const clock = (iso: string) => {
 };
 
 /** `canManage`: leaders of the team may take away any message. */
-export default function LobbyChat({ lobbyId, canManage = false }: { lobbyId: string; canManage?: boolean }) {
+export default function LobbyChat({ lobbyId, canManage = false, className = "h-[64dvh]" }: { lobbyId: string; canManage?: boolean; className?: string }) {
   const { user } = useUser();
   const { blocked } = useBlocks();
   const [all, setMessages] = useState<ChatMessage[]>([]);
@@ -200,7 +200,7 @@ export default function LobbyChat({ lobbyId, canManage = false }: { lobbyId: str
   }
 
   return (
-    <div className="flex h-[64dvh] flex-col overflow-hidden rounded-3xl bg-secondary/60">
+    <div className={`flex flex-col overflow-hidden rounded-3xl bg-secondary/60 ${className}`}>
       <div
         ref={scrollRef}
         onScroll={onScrollContainer}

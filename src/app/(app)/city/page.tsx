@@ -47,7 +47,7 @@ function Quests() {
       ) : open.length > 0 ? (
         <>
           <p className="mt-0.5 text-sm text-muted-foreground">Батлагдмагц хотод нэг цонх асна</p>
-          <div className="mt-3 space-y-2.5">
+          <div className="mt-3 grid gap-2.5 @2xl:grid-cols-2 @2xl:[&>*:last-child:nth-child(odd)]:col-span-2">
             {open.map((q) => (
               <QuestCard key={q.id} quest={q} />
             ))}
@@ -88,8 +88,8 @@ export default function CityPage() {
   return (
     <div className="relative">
       <TopBar overlay showBack title="Гэрэлт хот" />
-      <div className="bg-[#080716] text-white">
-        <div className="mx-auto max-w-3xl pt-[4.6rem]">
+      <div className="bg-[#080716] text-white lg:mx-8 lg:overflow-hidden lg:rounded-[2rem]">
+        <div className="mx-auto max-w-3xl pt-[4.6rem] lg:max-w-none lg:pt-9">
           <div className="relative z-10 px-5 text-center">
             {city && total === 0 ? (
               <>
@@ -98,7 +98,7 @@ export default function CityPage() {
               </>
             ) : (
               <>
-                <p className="font-display text-[3.6rem] font-black leading-none tnum" aria-hidden="true">{city ? big(shown) : " "}</p>
+                <p className="font-display text-[3.6rem] font-black leading-none tnum" aria-hidden="true">{city ? big(shown) : "\u00A0"}</p>
                 <p className="mt-1.5 text-[15px] font-semibold leading-snug">
                   <span className="sr-only">{big(total)} </span>
                   {total >= CITY_GOAL ? "сайн үйл. Хот бүхэлдээ гэрэлтлээ!" : `сайн үйл. Зорилго ${big(CITY_GOAL)}`}
@@ -110,12 +110,12 @@ export default function CityPage() {
             total={shown}
             mine={mine}
             label={`Шөнийн Улаанбаатар: ${big(CITY_GOAL)} цонхны ${big(Math.min(total, CITY_GOAL))} нь асаалттай`}
-            className="-mt-11 block w-full sm:[mask-image:linear-gradient(90deg,transparent,#000_7%,#000_93%,transparent)]"
+            className="-mt-11 block w-full sm:[mask-image:linear-gradient(90deg,transparent,#000_7%,#000_93%,transparent)] lg:[mask-image:none]"
           />
         </div>
       </div>
 
-      <div className="mx-auto max-w-2xl space-y-9 px-4 py-7">
+      <div className="@container mx-auto max-w-2xl space-y-9 px-4 py-7 lg:max-w-none lg:px-8">
         {isError && !city && <p className="text-[15px] text-muted-foreground">Тоог уншиж чадсангүй. Сүлжээгээ шалгаад дахин нээгээрэй.</p>}
         {mine.length > 0 && (
           <p className="flex items-center gap-3 text-[17px] font-bold leading-snug">
@@ -129,7 +129,7 @@ export default function CityPage() {
         <section>
           <h2 className={H2}>Дөрвөн том гэрэл</h2>
           <p className="mt-0.5 text-sm text-muted-foreground tnum">{next ? `Дараагийнх нь: ${next.mn}. ${next.at - total} цонх дутуу` : "Бүгд асаалттай"}</p>
-          <ul className="mt-3 grid grid-cols-2 gap-3">
+          <ul className="mt-3 grid grid-cols-2 gap-3 @xl:grid-cols-4">
             {CITY_STEPS.map((s) => {
               const lit = total >= s.at;
               return (
@@ -149,35 +149,37 @@ export default function CityPage() {
           </ul>
         </section>
 
-        <section>
-          <h2 className={H2}>Шагнал</h2>
-          <ul className="mt-3 grid grid-cols-2 gap-3">
-            {CITY_STEPS.map(({ at, prize }) =>
-              prize ? (
-                <PrizeTile
-                  key={at}
-                  value={prize.value}
-                  how={`${big(at)} цонх асахад, ${prize.need === 1 ? "ганц ч болов цонх" : `${prize.need} цонх`} асаасан хүн бүрд`}
-                  purchaseId={city?.owned[prize.value]}
-                  onChange={mutate}
-                />
-              ) : null,
-            )}
-          </ul>
-          <p className="mt-3 text-center text-[13px] text-muted-foreground">Дэлгүүрт зарахгүй. Зөвхөн сайн үйлээр авна.</p>
-        </section>
+        <div className="space-y-9 @2xl:grid @2xl:grid-cols-2 @2xl:gap-10 @2xl:space-y-0">
+          <section>
+            <h2 className={H2}>Шагнал</h2>
+            <ul className="mt-3 grid grid-cols-2 gap-3">
+              {CITY_STEPS.map(({ at, prize }) =>
+                prize ? (
+                  <PrizeTile
+                    key={at}
+                    value={prize.value}
+                    how={`${big(at)} цонх асахад, ${prize.need === 1 ? "ганц ч болов цонх" : `${prize.need} цонх`} асаасан хүн бүрд`}
+                    purchaseId={city?.owned[prize.value]}
+                    onChange={mutate}
+                  />
+                ) : null,
+              )}
+            </ul>
+            <p className="mt-3 text-center text-[13px] text-muted-foreground">Дэлгүүрт зарахгүй. Зөвхөн сайн үйлээр авна.</p>
+          </section>
 
-        <section>
-          <h2 className={H2}>Яаж тоолдог вэ?</h2>
-          <dl className="mt-3 space-y-4">
-            {RULES.map((r) => (
-              <div key={r.title}>
-                <dt className="font-bold">{r.title}</dt>
-                <dd className="mt-0.5 text-[15px] leading-relaxed text-muted-foreground">{r.text}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+          <section>
+            <h2 className={H2}>Яаж тоолдог вэ?</h2>
+            <dl className="mt-3 space-y-4">
+              {RULES.map((r) => (
+                <div key={r.title}>
+                  <dt className="font-bold">{r.title}</dt>
+                  <dd className="mt-0.5 text-[15px] leading-relaxed text-muted-foreground">{r.text}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </div>
       </div>
     </div>
   );

@@ -4,7 +4,8 @@ import { useTheme } from "@/components/ThemeProvider";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
@@ -35,8 +36,14 @@ function MonitorIcon({ className }: { className?: string }) {
   );
 }
 
+const CHOICES = [
+  { value: "light", Icon: SunIcon, label: "Гэрэлтэй" },
+  { value: "dark", Icon: MoonIcon, label: "Харанхуй" },
+  { value: "system", Icon: MonitorIcon, label: "Төхөөрөмжийн тохиргоогоор" },
+] as const;
+
 export default function ThemeToggle() {
-  const { setTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
 
   return (
     <DropdownMenu>
@@ -45,16 +52,14 @@ export default function ThemeToggle() {
         <MoonIcon className="absolute rotate-90 scale-0 transition-transform dark:rotate-0 dark:scale-100" />
         <span className="sr-only">Өнгө сонгох</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => setTheme("light")}>
-          <SunIcon className="mr-2" /> Гэрэлтэй
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme("dark")}>
-          <MoonIcon className="mr-2" /> Харанхуй
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme("system")}>
-          <MonitorIcon className="mr-2" /> Утасны тохиргоогоор
-        </DropdownMenuItem>
+      <DropdownMenuContent align="end" className="w-max rounded-2xl p-1.5">
+        <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+          {CHOICES.map(({ value, Icon, label }) => (
+            <DropdownMenuRadioItem key={value} value={value} closeOnClick className="min-h-11 cursor-pointer gap-3 rounded-xl pl-3 pr-10 text-[15px] font-medium">
+              <Icon /> {label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );

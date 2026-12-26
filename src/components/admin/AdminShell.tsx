@@ -80,7 +80,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           </nav>
         )}
 
-        <main className="min-w-0 flex-1 px-4 pb-28 pt-5 lg:px-0 lg:pt-0">{children}</main>
+        <div className="min-w-0 flex-1 px-4 pt-5 lg:px-0 lg:pt-0">{children}</div>
       </div>
     </>
   );

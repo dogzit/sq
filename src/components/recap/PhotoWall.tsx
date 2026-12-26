@@ -8,17 +8,26 @@ import { splitLeadingEmoji } from "@/components/QuestCard";
 import Sheet from "@/components/Sheet";
 import { fitWidth } from "@/lib/media-url";
 import type { MonthView } from "@/lib/swr";
+import { useWide } from "@/lib/use-wide";
 
 export type WallPhoto = MonthView["photos"][number];
 export const photoTitle = (p: { title: string }) => splitLeadingEmoji(p.title).rest || p.title;
 
 const TILT = [-3.2, 2.4, -1.6, 3.4, -2.4, 1.8, 2.9];
 
-/** Two, three, two, three: photos on wires, the way they hang in a kitchen. */
-function rowsOf(photos: WallPhoto[]): WallPhoto[][] {
+/** Two, three, two, three: photos on wires, the way they hang in a kitchen. A wide screen has room for four and five. */
+function rowsOf(photos: WallPhoto[], wide: boolean): WallPhoto[][] {
   const rows: WallPhoto[][] = [];
   for (let i = 0; i < photos.length; ) {
     const left = photos.length - i;
+    if (wide) {
+      // Five go on one wire, and nobody hangs alone at the end
+      const wish = rows.length % 2 ? 5 : 4;
+      const take = left === 5 ? 5 : left - wish === 1 ? wish - 1 : wish;
+      rows.push(photos.slice(i, i + take));
+      i += take;
+      continue;
+    }
     // A single photo at the end would look forgotten
     const take = photos.length < 3 || left === 4 ? 2 : rows.length % 2 ? 3 : 2;
     rows.push(photos.slice(i, i + take));
@@ -30,12 +39,13 @@ function rowsOf(photos: WallPhoto[]): WallPhoto[][] {
 export default function PhotoWall({ photos, names }: { photos: WallPhoto[]; names: boolean }) {
   const [open, setOpen] = useState<WallPhoto | null>(null);
   const [shown, setShown] = useState<WallPhoto | null>(null);
+  const wide = useWide();
   let n = 0;
   return (
     <>
-      <div className="-mx-4 space-y-1 overflow-hidden pb-3">
-        {rowsOf(photos).map((row, r) => (
-          <div key={row[0].id} className="relative px-4 pt-5">
+      <div className="-mx-4 space-y-1 overflow-hidden pb-3 lg:-mx-8 lg:space-y-3">
+        {rowsOf(photos, wide).map((row, r) => (
+          <div key={row[0].id} className="relative px-4 pt-5 lg:px-8">
             <svg viewBox="0 0 400 40" preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-10 w-full" aria-hidden="true">
               <path d={r % 2 ? "M-4 8 Q170 46 404 4" : "M-4 3 Q230 48 404 10"} fill="none" stroke="var(--muted-foreground)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
             </svg>
@@ -43,7 +53,7 @@ export default function PhotoWall({ photos, names }: { photos: WallPhoto[]; name
               {row.map((p) => {
                 const i = n++;
                 return (
-                  <li key={p.id} className={row.length === 3 ? "w-[31%]" : "w-[43%]"}>
+                  <li key={p.id} className={wide ? "w-[18.5%] min-w-32 max-w-44" : row.length === 3 ? "w-[31%]" : "w-[43%]"}>
                     <motion.button
                       onClick={() => {
                         setShown(p);

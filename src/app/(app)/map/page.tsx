@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ChevronDown, CloudFog, LocateFixed, MapPin, Radio } from "lucide-react";
+import { ChevronDown, CloudFog, LocateFixed, Plus, PowerOff, Radio, UsersRound, Zap } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import UserAvatar from "@/components/UserAvatar";
 import { FadeIn } from "@/components/AnimatedList";
@@ -30,6 +30,14 @@ type IncomingLocation = {
   updatedAt: string;
 };
 
+type Member = { id: string; username: string; displayName: string; avatarUrl: string | null; equippedFrameValue?: string | null };
+
+const FACTS = [
+  { icon: UsersRound, text: "Байршлыг чинь зөвхөн багийнхан чинь харна." },
+  { icon: Zap, text: "Quest батлагдсаны дараа 1 цаг бие биенээ газрын зураг дээр харна." },
+  { icon: PowerOff, text: "Хуудаснаас гармагц чиний байршил өөрөө унтарна." },
+];
+
 function timeAgo(iso: string): string {
   const diff = Math.max(0, Date.now() - new Date(iso).getTime());
   const s = Math.floor(diff / 1000);
@@ -43,9 +51,9 @@ function timeAgo(iso: string): string {
 
 export default function MapPage() {
   const { user } = useUser();
-  const { lobbies: all } = useLobbies();
+  const { lobbies: all, isLoading: teamsLoading } = useLobbies();
   // A school class has no map
-  const lobbies = useMemo(() => (all as { id: string; name: string; kind: string; members: { userId: string }[] }[]).filter((l) => l.kind === "TEAM"), [all]);
+  const lobbies = useMemo(() => (all as { id: string; name: string; kind: string; members: { userId: string; user: Member }[] }[]).filter((l) => l.kind === "TEAM"), [all]);
   const [selectedLobby, setSelectedLobby] = useState<string>("");
   const [sharing, setSharing] = useState(false);
   const [myPos, setMyPos] = useState<{ lat: number; lng: number; accuracy?: number | null } | null>(null);
@@ -231,6 +239,8 @@ export default function MapPage() {
   const mergedLocations: FriendLocation[] = useMemo(() => {
     const byId = new Map<string, FriendLocation>();
     for (const l of locations ?? []) {
+      // The server lists me too, but `myPos` carries my own marker
+      if (user && l.userId === user.id) continue;
       byId.set(l.userId, l as FriendLocation);
     }
     for (const [uid, p] of Object.entries(liveMap)) {
@@ -255,18 +265,24 @@ export default function MapPage() {
 
   const onlineCount = mergedLocations.filter(
     (l) => now - new Date(l.updatedAt).getTime() < 90_000,
-  ).length;
+  ).length + (sharing ? 1 : 0);
+
+  const team = lobbies.find((l) => l.id === lobbyId);
+  const at = new Map(mergedLocations.map((l) => [l.userId, timeAgo(l.updatedAt)]));
+  /** I stand first in the list, then everybody who is on the map */
+  const seen = (m: { userId: string }) => (m.userId === myId ? 2 : at.has(m.userId) ? 1 : 0);
 
   // ─────────────────────────────────────────────
   // RENDER
   // ─────────────────────────────────────────────
   return (
-    <div className="flex flex-col h-[calc(100dvh-5rem)] overflow-hidden">
+    <div className="flex flex-col h-[calc(100dvh-5rem)] overflow-hidden lg:h-dvh lg:pb-8">
       <TopBar
         showBack
         title="Хаана"
         rightAction={
-          <button
+          // Without a team nobody could see me anyway
+          team && <button
             onClick={toggleSharing}
             aria-pressed={sharing}
             className={`press inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 text-sm font-bold ${sharing ? "bg-volt text-ink" : "bg-secondary"}`}
@@ -277,85 +293,126 @@ export default function MapPage() {
         }
       />
 
-      <div className="px-4 pt-3 pb-2 flex-shrink-0 flex items-center gap-2">
-        {(lobbies?.length ?? 0) > 0 && (
-          <div className="relative flex-1">
-            <select
-              value={selectedLobby}
-              onChange={(e) => setSelectedLobby(e.target.value)}
-              aria-label="Баг"
-              className="h-11 w-full bg-secondary border border-border rounded-xl px-4 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-volt/40 appearance-none pr-9"
-            >
-              {(lobbies ?? []).map((l: any) => (
-                <option key={l.id} value={l.id}>{l.name}</option>
+      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-6 lg:px-8 xl:grid-cols-[minmax(0,1fr)_21rem] xl:gap-8">
+        <div className={`flex-shrink-0 px-4 pt-3 pb-2 lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:p-0 ${team ? "" : "max-lg:hidden"}`}>
+          {team && (
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <select
+                  value={selectedLobby}
+                  onChange={(e) => setSelectedLobby(e.target.value)}
+                  aria-label="Баг"
+                  className="h-11 w-full bg-secondary border border-border rounded-xl px-4 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-volt/40 appearance-none pr-9"
+                >
+                  {(lobbies ?? []).map((l: any) => (
+                    <option key={l.id} value={l.id}>{l.name}</option>
+                  ))}
+                </select>
+                <ChevronDown size={19} aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              </div>
+              <div className="flex h-11 items-center gap-2 whitespace-nowrap rounded-xl bg-secondary px-3.5 text-sm font-semibold">
+                <span className={`h-2.5 w-2.5 rounded-full ${onlineCount ? "bg-neon-green" : "bg-muted-foreground"}`} /> {onlineCount} гадаа
+              </div>
+            </div>
+          )}
+
+          {/* A wide screen has room for the whole team beside the map */}
+          <div className="hidden lg:block">
+            {team && user && (
+              <ul className="mt-4">
+                {[...team.members].sort((a, b) => seen(b) - seen(a)).map(({ user: p }) => {
+                  const me = p.id === user.id;
+                  const status = me ? (sharing ? "одоо" : "унтраалттай") : (at.get(p.id) ?? "харагдахгүй");
+                  return (
+                    <li key={p.id} className="border-b border-border last:border-0">
+                      <button
+                        onClick={() => setFocusUserId(me ? "__me__" : p.id)}
+                        disabled={me ? !myPos : !at.has(p.id)}
+                        className="flex w-full items-center gap-3 rounded-xl px-1 py-2.5 text-left transition-colors enabled:hover:bg-secondary"
+                      >
+                        <UserAvatar user={p} size={42} linkToProfile={false} />
+                        <span className="min-w-0 flex-1 truncate font-semibold">{me ? "Чи" : p.displayName}</span>
+                        <span className={`text-[13px] font-semibold ${status === "одоо" ? "text-neon-green" : "text-muted-foreground"}`}>{status}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <ul className={`space-y-4 rounded-3xl bg-secondary p-5 ${team ? "mt-6" : ""}`}>
+              {FACTS.map(({ icon: Icon, text }) => (
+                <li key={text} className="flex gap-3 text-[15px] leading-snug">
+                  <Icon size={20} className="mt-px flex-shrink-0 text-volt" aria-hidden="true" /> {text}
+                </li>
               ))}
-            </select>
-            <ChevronDown size={19} aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            </ul>
           </div>
-        )}
-        <div className="flex h-11 items-center gap-2 whitespace-nowrap rounded-xl bg-secondary px-3.5 text-sm font-semibold">
-          <span className={`h-2.5 w-2.5 rounded-full ${onlineCount ? "bg-neon-green" : "bg-muted-foreground"}`} /> {onlineCount} гадаа
         </div>
-      </div>
 
-      {/* MAP */}
-      <div className="relative flex-1 min-h-0">
-        {(lobbies?.length ?? 0) === 0 ? (
-          <EmptyState />
-        ) : fogOfWar && !isLoading ? (
-          <>
-            <MapView locations={[]} myPosition={myPos} home={townOf(user?.town).at} me={user ? {
-              displayName: user.displayName,
-              avatarUrl: user.avatarUrl ?? null,
-              equippedFrameValue: user.equippedFrameValue ?? null,
-            } : null} />
-            <FogOverlay />
-          </>
-        ) : isLoading || !user ? (
-          <div className="h-full">
+        {/* MAP */}
+        <div className="relative flex-1 min-h-0 lg:isolate lg:overflow-hidden lg:rounded-[2rem]">
+          {teamsLoading ? (
             <div className="skeleton-shimmer h-full w-full" />
-          </div>
-        ) : (
-          <MapView
-            locations={mergedLocations}
-            myPosition={myPos}
-            home={townOf(user?.town).at}
-            me={user ? {
-              displayName: user.displayName,
-              avatarUrl: user.avatarUrl ?? null,
-              equippedFrameValue: user.equippedFrameValue ?? null,
-            } : null}
-            focusUserId={focusUserId}
-            onFocused={() => setFocusUserId(null)}
-          />
-        )}
+          ) : (lobbies?.length ?? 0) === 0 ? (
+            <>
+              <MapView covered locations={[]} myPosition={null} home={townOf(user?.town).at} />
+              <NoTeam me={user} />
+            </>
+          ) : fogOfWar && !isLoading ? (
+            <>
+              <MapView covered locations={[]} myPosition={myPos} home={townOf(user?.town).at} me={user ? {
+                displayName: user.displayName,
+                avatarUrl: user.avatarUrl ?? null,
+                equippedFrameValue: user.equippedFrameValue ?? null,
+              } : null} />
+              <FogOverlay />
+            </>
+          ) : isLoading || !user ? (
+            <div className="h-full">
+              <div className="skeleton-shimmer h-full w-full" />
+            </div>
+          ) : (
+            <MapView
+              locations={mergedLocations}
+              myPosition={myPos}
+              home={townOf(user?.town).at}
+              me={user ? {
+                displayName: user.displayName,
+                avatarUrl: user.avatarUrl ?? null,
+                equippedFrameValue: user.equippedFrameValue ?? null,
+              } : null}
+              focusUserId={focusUserId}
+              onFocused={() => setFocusUserId(null)}
+            />
+          )}
 
-        {/* Bottom carousel of friends */}
-        {!fogOfWar && (mergedLocations.length > 0 || myPos) && (
-          <FriendCarousel
-            me={user ? {
-              id: user.id,
-              displayName: user.displayName,
-              avatarUrl: user.avatarUrl ?? null,
-              equippedFrameValue: user.equippedFrameValue ?? null,
-              live: !!myPos,
-            } : null}
-            friends={mergedLocations}
-            onFocusMe={() => myPos && setFocusUserId("__me__")}
-            onFocusFriend={(id) => setFocusUserId(id)}
-          />
-        )}
+          {/* Bottom carousel of friends */}
+          {!fogOfWar && (mergedLocations.length > 0 || myPos) && (
+            <FriendCarousel
+              me={user ? {
+                id: user.id,
+                displayName: user.displayName,
+                avatarUrl: user.avatarUrl ?? null,
+                equippedFrameValue: user.equippedFrameValue ?? null,
+                live: sharing,
+              } : null}
+              friends={mergedLocations}
+              onFocusMe={() => myPos && setFocusUserId("__me__")}
+              onFocusFriend={(id) => setFocusUserId(id)}
+            />
+          )}
 
-        {/* Recenter FAB */}
-        {!fogOfWar && myPos && (
-          <button
-            onClick={() => setFocusUserId("__me__")}
-            className="absolute top-3 right-3 z-[400] w-11 h-11 rounded-full bg-background border border-border flex items-center justify-center text-foreground shadow-lg hover:text-volt transition-colors"
-            aria-label="Намайг харах"
-          >
-            <LocateFixed size={20} aria-hidden="true" />
-          </button>
-        )}
+          {/* Recenter FAB */}
+          {!fogOfWar && myPos && (
+            <button
+              onClick={() => setFocusUserId("__me__")}
+              className="absolute top-3 right-3 z-[400] w-11 h-11 rounded-full bg-background border border-border flex items-center justify-center text-foreground shadow-lg hover:text-volt transition-colors lg:right-4 lg:top-[7.75rem] lg:rounded-2xl"
+              aria-label="Намайг харах"
+            >
+              <LocateFixed size={20} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -378,15 +435,24 @@ function FogOverlay() {
   );
 }
 
-function EmptyState() {
+/** A friend is still missing here */
+const Place = () => (
+  <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-muted-foreground bg-background/60 text-muted-foreground"><Plus size={24} /></span>
+);
+
+function NoTeam({ me }: { me?: { displayName: string; avatarUrl: string | null; equippedFrameValue?: string | null } | null }) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
-      <div className="max-w-xs">
-        <MapPin size={46} strokeWidth={1.6} className="mx-auto text-muted-foreground" aria-hidden="true" />
-        <h2 className="mt-3 font-display text-xl font-bold">Эхлээд багтай бол</h2>
-        <p className="mt-2 text-muted-foreground">Байршлыг зөвхөн багийнхан хоорондоо хардаг.</p>
-        <Link href="/lobbies" className="btn-game mt-5">Багууд</Link>
-      </div>
+    <div className="absolute inset-0 z-[500] flex items-center justify-center bg-background/70 p-6">
+      <FadeIn className="max-w-xs text-center">
+        <span className="mb-4 flex justify-center gap-2" aria-hidden="true">
+          <Place />
+          {me && <UserAvatar user={me} size={64} linkToProfile={false} ring />}
+          <Place />
+        </span>
+        <h2 className="font-display text-2xl font-extrabold">Эхлээд багтай бол</h2>
+        <p className="mt-2 leading-relaxed">Багийнхан чинь хаана яваа нь энд харагдана. Өөр хэн ч харахгүй.</p>
+        <Link href="/lobbies" className="btn-game mt-5">Багтай болох</Link>
+      </FadeIn>
     </div>
   );
 }
@@ -403,7 +469,7 @@ function FriendCarousel({
   onFocusFriend: (userId: string) => void;
 }) {
   return (
-    <div className="absolute bottom-3 left-0 right-0 z-[400] px-3 pointer-events-none">
+    <div className="absolute bottom-3 left-0 right-0 z-[400] px-3 pointer-events-none lg:hidden">
       <div className="pointer-events-auto bg-background border border-border rounded-2xl p-2 shadow-2xl">
         <div className="flex gap-2 overflow-x-auto hide-scrollbar snap-x">
           {me && (

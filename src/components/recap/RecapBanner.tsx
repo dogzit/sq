@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import Boss from "@/components/boss/Boss";
 import { bossOfWeek } from "@/lib/bosses";
-import { everyMinute } from "@/lib/clock";
+import { everyMinute, useWeekKey } from "@/lib/clock";
 import { mongoliaWeekKey, weekBounds } from "@/lib/mongolia-time";
 import { LOOKS, type Look } from "@/lib/story";
 import { useRecap } from "@/lib/swr";
@@ -32,6 +32,7 @@ function Mini({ look, className, children }: { look: Look; className: string; ch
 /** The way to the cards. The first page shows it only when a week has just ended well, and `always` keeps it. */
 export default function RecapBanner({ always = false }: { always?: boolean }) {
   const week = useSyncExternalStore(everyMinute, () => weekToShow(), () => null);
+  const thisWeek = useWeekKey();
   const { recap } = useRecap(always || !!week);
 
   const best = (recap?.teams ?? [])
@@ -40,10 +41,10 @@ export default function RecapBanner({ always = false }: { always?: boolean }) {
   if (!always && (!best || best.quests < ENOUGH)) return null;
 
   const time = best && timeWords(best.minutes);
-  const boss = best?.boss ?? { id: bossOfWeek(mongoliaWeekKey()).id, beaten: false };
+  const boss = best?.boss ?? { id: bossOfWeek(thisWeek).id, beaten: false };
   return (
     <Link href={best ? `/recap?team=${best.id}` : "/recap"} className="press relative flex h-[8.75rem] items-center overflow-hidden rounded-[1.5rem] bg-volt text-ink">
-      <span className="relative z-10 block w-[60%] pl-5">
+      <span className="relative z-10 block w-[56%] pl-5 lg:w-[60%]">
         <span className="block font-display text-[1.35rem] font-black leading-[1.05]">{time ? `${time.value} ${time.unit} утасгүй` : "Долоо хоногийн карт"}</span>
         <span className="mt-1.5 block text-[13px] font-semibold leading-snug [overflow-wrap:anywhere]">{best ? `«${best.name}» багийн карт бэлэн. Story-доо тавь.` : "Хийсэн quest-ээ story-д тавих зураг болго."}</span>
       </span>

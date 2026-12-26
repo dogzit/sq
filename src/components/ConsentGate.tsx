@@ -28,7 +28,7 @@ export default function ConsentGate({ children }: { children: React.ReactNode })
   if (need === "terms") return <Terms hasBirthDate={!!user.birthDate} birthDate={user.birthDate} />;
   if (need === "guardian") return <Waiting status={user.guardian?.status ?? null} email={user.guardian?.email ?? ""} />;
   return (
-    <AuthScreen title="Бүртгэл чинь түр хаагдсан" lead="Бусад тоглогчийн гомдлыг админ шалгаад ийм шийдвэр гаргасан." footer={<SignOut />}>
+    <AuthScreen welcome={false} title="Бүртгэл чинь түр хаагдсан" lead="Бусад тоглогчийн гомдлыг админ шалгаад ийм шийдвэр гаргасан." footer={<SignOut />}>
       <p className="leading-relaxed text-[#C9C4DC]">
         {CONTACT_EMAIL ? <>Андуурсан гэж бодож байвал <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-white underline underline-offset-4">{CONTACT_EMAIL}</a> хаягаар бичээрэй.</> : "Андуурсан гэж бодож байвал админд хэлээрэй."}
       </p>
@@ -97,7 +97,7 @@ function Waiting({ status, email }: { status: "PENDING" | "REFUSED" | null; emai
 
   if (status === "REFUSED") {
     return (
-      <AuthScreen title="Эцэг эх чинь зөвшөөрөөгүй" lead="Тиймээс SIDEQUEST-ийг одоогоор ашиглах боломжгүй." footer={<SignOut />}>
+      <AuthScreen welcome={false} title="Эцэг эх чинь зөвшөөрөөгүй" lead="Тиймээс SIDEQUEST-ийг одоогоор ашиглах боломжгүй." footer={<SignOut />}>
         <p className="leading-relaxed text-[#C9C4DC]">Хамт сууж ярилцаад үзээрэй. Бодлоо өөрчилбөл <strong className="text-white">{email}</strong> хаягт очсон захидлаас хариугаа сольж болно.</p>
         <DeleteAccount />
       </AuthScreen>

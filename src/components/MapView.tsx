@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MapContainer, TileLayer, Marker, Popup, useMap, Circle } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, useMap, Circle, ZoomControl } from "react-leaflet";
 import L from "leaflet";
 import { thumb } from "@/lib/media-url";
 import { FRAME_COLORS } from "@/lib/shop-catalog";
@@ -27,6 +27,8 @@ interface MapViewProps {
   home: readonly [number, number];
   focusUserId?: string | null;
   onFocused?: () => void;
+  /** Something lies over the map, so it needs no buttons */
+  covered?: boolean;
 }
 
 // CARTO needs a key. Without one the map uses OpenStreetMap, darkened in globals.css (.map-night).
@@ -181,6 +183,7 @@ export default function MapView({
   home,
   focusUserId,
   onFocused,
+  covered = false,
 }: MapViewProps) {
   const isDark = useIsDark();
   useTick(30_000);
@@ -224,6 +227,8 @@ export default function MapView({
         url={isDark ? TILES.dark : TILES.light}
       />
 
+      {/* Fingers zoom on a phone, so the buttons are for wide screens only (globals.css) */}
+      {!covered && <ZoomControl position="topright" zoomInTitle="Ойртуулах" zoomOutTitle="Холдуулах" />}
       <AutoFitOnce positions={allPositions} />
       <FlyToTarget target={focusTarget} onDone={onFocused} />
 

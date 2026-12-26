@@ -186,12 +186,12 @@ function seal(ctx: Ctx, x: number, y: number, r: number) {
   knot(ctx, x, y, r * 0.66, "#4B3BC0");
 }
 
-/** `art` holds the QR code and the icons of the directions as drawings. */
-export async function drawCertificate(art: HTMLElement, cert: CertificateInfo, lang: CertLang): Promise<HTMLCanvasElement> {
+/** `art` holds the QR code and the icons of the directions as drawings. An example has no code, and says across the paper what it is. */
+export async function drawCertificate(art: HTMLElement, cert: CertificateInfo, lang: CertLang, example?: string): Promise<HTMLCanvasElement> {
   const t = CERT_TEXT[lang];
   const names = Object.values(t.pillars).join(" ");
   const small = t.small(cert);
-  const { canvas, ctx } = await start(`${t.title} ${cert.name} ${t.did(cert)} ${small} ${names} ${t.season(cert.season)} ${t.numbers.join(" ")} ${t.made("")} ${t.check} SIDEQUEST ${SITE} ${cert.code} 0123456789.,-`, CERT.w, CERT.h);
+  const { canvas, ctx } = await start(`${t.title} ${cert.name} ${t.did(cert)} ${small} ${names} ${t.season(cert.season)} ${t.numbers.join(" ")} ${t.made("")} ${t.check} SIDEQUEST ${SITE} ${cert.code} ${example ?? ""} 0123456789.,-`, CERT.w, CERT.h);
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, CERT.w, CERT.h);
   rosette(ctx, MID, 760);
@@ -258,10 +258,18 @@ export async function drawCertificate(art: HTMLElement, cert: CertificateInfo, l
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(await pictureOf(qr, [0, 0, modules, modules], 236), 1854, 1200);
   ctx.imageSmoothingEnabled = true;
-  write(t.check, 1470, plain(25, 700), INK, 1972);
+  if (!example) write(t.check, 1470, plain(25, 700), INK, 1972);
   write(t.made(certDay(cert.createdAt, lang)), 1272, plain(38, 700));
   ctx.font = plain(26);
   wrap(ctx, small, 1130).forEach((line, i) => write(line, 1324 + i * 37, plain(26)));
-  write(`${SITE}/certificate/${cert.code}`, 1470, plain(27, 700));
+  write(example ? SITE : `${SITE}/certificate/${cert.code}`, 1470, plain(27, 700));
+  if (example) {
+    ctx.save();
+    ctx.translate(MID, CERT.h / 2);
+    ctx.rotate(-0.42);
+    ctx.globalAlpha = 0.16;
+    write(example, 150, big(fit(ctx, example, 440, 1700)), "#D41C68", 0);
+    ctx.restore();
+  }
   return canvas;
 }

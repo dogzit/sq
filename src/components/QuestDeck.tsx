@@ -12,7 +12,7 @@ import { PILLAR_INFO, pillarOf } from "@/lib/pillars";
 
 const THROW = 90;
 
-export function QuestFace({ quest, lang = "mn" }: { quest: any; lang?: "mn" | "en" }) {
+export function QuestFace({ quest, lang = "mn", small = false }: { quest: any; lang?: "mn" | "en"; small?: boolean }) {
   const pillar = pillarOf(quest);
   const { emoji, rest } = splitLeadingEmoji(quest.title);
   return (
@@ -27,10 +27,10 @@ export function QuestFace({ quest, lang = "mn" }: { quest: any; lang?: "mn" | "e
         </span>
         <Difficulty level={quest.difficulty} size={15} />
       </div>
-      <div className="mt-4 text-[3.4rem] leading-none">{emoji ?? <PillarIcon pillar={pillar} size={52} />}</div>
-      <h3 className="mt-4 font-display text-[1.3rem] font-extrabold leading-[1.15] [text-wrap:balance]">{rest || quest.title}</h3>
-      <p className="mt-2 line-clamp-4 text-[15px] font-medium leading-snug">{quest.description}</p>
-      <div className="mt-auto flex items-center gap-4 pt-3 font-display text-[13px] font-bold tnum">
+      <div className={`mt-4 leading-none ${small ? "text-[2.6rem]" : "text-[3.4rem]"}`}>{emoji ?? <PillarIcon pillar={pillar} size={small ? 40 : 52} />}</div>
+      <h3 className={`font-display font-extrabold leading-[1.15] [text-wrap:balance] ${small ? "mt-3 text-[1.15rem]" : "mt-4 text-[1.3rem]"}`}>{rest || quest.title}</h3>
+      <p className={`font-medium leading-snug ${small ? "mt-1.5 line-clamp-3 text-sm" : "mt-2 line-clamp-4 text-[15px]"}`}>{quest.description}</p>
+      <div className={`mt-auto flex items-center whitespace-nowrap pt-3 font-display text-[13px] font-bold tnum ${small ? "gap-3" : "gap-4"}`}>
         {quest.pairId && (
           <span className="inline-flex items-center gap-1">
             <Heart size={16} fill="currentColor" aria-hidden="true" /> Болзоо
@@ -45,7 +45,8 @@ export function QuestFace({ quest, lang = "mn" }: { quest: any; lang?: "mn" | "e
             <span className="inline-flex items-center gap-1">
               <Zap size={16} fill="currentColor" aria-hidden="true" /> {quest.xpReward} XP
             </span>
-            <span className="inline-flex items-center gap-1">
+            {/* A narrow card has room for two of the three */}
+            <span className={`inline-flex items-center gap-1 ${small ? "@max-[13.5rem]:hidden" : ""}`}>
               <Coins size={16} aria-hidden="true" /> {quest.coinReward}
             </span>
           </>
@@ -158,6 +159,26 @@ export default function QuestDeck({ quests }: { quests: any[] }) {
       <p className="sr-only" aria-live="polite">
         {splitLeadingEmoji(top.title).rest}
       </p>
+    </div>
+  );
+}
+
+/** The same cards side by side, for a screen that has room for them. What comes last takes the room that is left in its row. */
+export function QuestHand({ quests, children }: { quests: any[]; children?: React.ReactNode }) {
+  return (
+    <div className="@container">
+      <ul className="grid grid-cols-2 gap-4 @2xl:grid-cols-3">
+        {quests.map((q, i) => (
+          <motion.li key={q.id} className={`@container ${children ? "" : "@max-2xl:last:odd:col-span-2"}`} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.32, delay: Math.min(i, 8) * 0.05, ease: [0.16, 1, 0.3, 1] }}>
+            <Link href={q.href ?? `/quests/${q.id}`} className="block h-[17rem] rounded-[1.75rem] transition-transform duration-200 ease-out hover:-translate-y-1.5 hover:-rotate-1 active:scale-[0.98]">
+              <QuestFace quest={q} small />
+            </Link>
+          </motion.li>
+        ))}
+        {children && (
+          <li className="@max-2xl:[&:nth-child(odd)]:col-span-2 @2xl:[&:nth-child(3n+1)]:col-span-3 @2xl:[&:nth-child(3n+2)]:col-span-2">{children}</li>
+        )}
+      </ul>
     </div>
   );
 }

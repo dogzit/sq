@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import PeopleToMeet from "@/components/People";
 import TopBar from "@/components/TopBar";
 import Sheet from "@/components/Sheet";
 import { SkeletonList } from "@/components/Skeleton";
@@ -198,7 +199,7 @@ export default function NotificationsPage() {
         }
       />
 
-      <div className={`mx-auto max-w-xl px-4 py-4 ${selectMode ? "pb-24" : ""}`}>
+      <div className={`mx-auto max-w-xl px-4 py-4 lg:max-w-none lg:px-8 ${selectMode ? "pb-24 lg:pb-6" : ""}`}>
         <PushToggle />
 
         {notifications.length > 0 && (
@@ -219,10 +220,13 @@ export default function NotificationsPage() {
         {isLoading ? (
           <div className="mt-4"><SkeletonList count={5} /></div>
         ) : filtered.length === 0 ? (
-          <div className="py-16 text-center">
-            <Bell size={42} strokeWidth={1.6} className="mx-auto text-muted-foreground" aria-hidden="true" />
-            <p className="mt-3 text-muted-foreground">{filter === "unread" ? "Бүгдийг уншчихсан байна." : "Одоохондоо нам гүм. Найзаа дуудвал эндээс дуу гарна."}</p>
-          </div>
+          <>
+            <div className="py-14 text-center">
+              <Bell size={42} strokeWidth={1.6} className="mx-auto text-muted-foreground" aria-hidden="true" />
+              <p className="mt-3 text-muted-foreground">{filter === "unread" ? "Бүгдийг уншчихсан байна." : "Одоохондоо нам гүм. Найзаа дуудвал эндээс дуу гарна."}</p>
+            </div>
+            {filter === "all" && <PeopleToMeet />}
+          </>
         ) : (
           groups.map((group) => (
             <section key={group.label} className="mt-7">
@@ -266,8 +270,8 @@ export default function NotificationsPage() {
 
       {/* Action bar: sits above the bottom navigation while in select mode */}
       {selectMode && (
-        <div className="fixed inset-x-0 bottom-[calc(3.55rem+env(safe-area-inset-bottom))] z-[60] border-t border-border bg-card px-4 py-3">
-          <div className="mx-auto flex max-w-xl gap-3">
+        <div className="fixed inset-x-0 bottom-[calc(3.55rem+env(safe-area-inset-bottom))] z-[60] border-t border-border bg-card px-4 py-3 lg:sticky lg:inset-x-auto lg:bottom-6 lg:mx-8 lg:rounded-2xl lg:border">
+          <div className="mx-auto flex max-w-xl gap-3 lg:max-w-none">
             <button onClick={() => setSelected(selected.size === filtered.length ? new Set() : new Set(filtered.map((n) => n.id)))} className="btn-game-outline flex-1">
               {selected.size === filtered.length ? "Болиулах" : "Бүгдийг сонгох"}
             </button>

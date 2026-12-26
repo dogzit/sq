@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import TopBar from "@/components/TopBar";
 import PillarIcon from "@/components/PillarIcon";
 import { Difficulty as Bolts } from "@/components/QuestCard";
 import { QuestFace } from "@/components/QuestDeck";
 import RewardSlider from "@/components/create/RewardSlider";
-import { DIFFICULTY_MN, PILLARS, PILLAR_INFO, type Pillar } from "@/lib/pillars";
+import Tips from "@/components/create/Tips";
+import { DIFFICULTY_MN, PILLARS, PILLAR_IDEA, PILLAR_INFO, isPillar, type Pillar } from "@/lib/pillars";
 import { toast } from "sonner";
 
 type Difficulty = "EASY" | "MEDIUM" | "HARD" | "LEGENDARY";
@@ -22,11 +23,18 @@ const CAPS: Record<Difficulty, { xp: number; coins: number }> = {
 
 const FIELD = "mt-2 w-full rounded-xl border border-border bg-secondary px-4 text-base outline-none placeholder:text-muted-foreground focus:border-volt";
 
-export default function CreateQuestPage() {
+const GOOD = [
+  "Өнөөдөр, гарт байгаа зүйлээр, мөнгөгүй хийж болно.",
+  "Нэг тодорхой үйлдэл, нэг санаанд оромгүй нөхцөлтэй.",
+  "Нэг зургаар баталж болно. Юуг авахыг нь бичсэн байна.",
+];
+
+function CreateQuest() {
   const router = useRouter();
+  const wanted = useSearchParams().get("pillar");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [pillar, setPillar] = useState<Pillar>("MOVE");
+  const [pillar, setPillar] = useState<Pillar>(isPillar(wanted) ? wanted : "MOVE");
   const [difficulty, setDifficulty] = useState<Difficulty>("MEDIUM");
   const [xpReward, setXpReward] = useState(50);
   const [coinReward, setCoinReward] = useState(15);
@@ -63,18 +71,21 @@ export default function CreateQuestPage() {
   }
 
   return (
-    <>
-      <TopBar showBack title="Quest зохиох" />
-
-      <div className="mx-auto max-w-xl px-4 py-5">
-        {/* The card is drawn while the author types */}
-        <div className="mx-auto h-[19rem] max-w-[19rem] -rotate-2">
-          <QuestFace
-            quest={{ title: title.trim() || "Quest-ийн нэр", description: description.trim() || "Юу хийх, ямар зургаар батлахыг доор бич.", difficulty, pillar, xpReward, coinReward }}
-          />
+    <div className="mx-auto max-w-xl px-4 py-5 lg:grid lg:max-w-none lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-8 lg:px-8 xl:grid-cols-[minmax(0,1fr)_22rem] xl:gap-16">
+      <div className="lg:order-2">
+        <div className="lg:sticky lg:top-24">
+          {/* The card is drawn while the author types */}
+          <div className="mx-auto h-[19rem] max-w-[19rem] -rotate-2">
+            <QuestFace
+              quest={{ title: title.trim() || "Quest-ийн нэр", description: description.trim() || "Юу хийх, ямар зургаар батлахыг бич.", difficulty, pillar, xpReward, coinReward }}
+            />
+          </div>
+          <div className="mt-10 hidden lg:block"><Tips title="Сайн quest" tips={GOOD} /></div>
         </div>
+      </div>
 
-        <fieldset className="mt-8">
+      <div>
+        <fieldset className="mt-8 lg:mt-0">
           <legend className="font-bold">Аль талын quest вэ?</legend>
           <div className="mt-2 grid grid-cols-5 gap-2">
             {PILLARS.map((p) => (
@@ -90,7 +101,8 @@ export default function CreateQuestPage() {
               </button>
             ))}
           </div>
-          <p className="mt-2 text-sm text-muted-foreground">{PILLAR_INFO[pillar].hintMn}</p>
+          <p className="mt-3 text-sm text-muted-foreground">{PILLAR_INFO[pillar].hintMn}. Санаа олох асуулт:</p>
+          <p className="mt-0.5 font-semibold leading-snug">{PILLAR_IDEA[pillar]}</p>
         </fieldset>
 
         <label className="mt-6 block">
@@ -138,7 +150,19 @@ export default function CreateQuestPage() {
         <button onClick={submit} disabled={submitting} className="btn-game mt-6 w-full !py-4 text-base">
           {submitting ? "Явуулж байна..." : "Явуулах"}
         </button>
+        <div className="mt-10 lg:hidden"><Tips title="Сайн quest" tips={GOOD} /></div>
       </div>
+    </div>
+  );
+}
+
+export default function CreateQuestPage() {
+  return (
+    <>
+      <TopBar showBack title="Quest зохиох" />
+      <Suspense>
+        <CreateQuest />
+      </Suspense>
     </>
   );
 }

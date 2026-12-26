@@ -147,14 +147,14 @@ function Sides({ contest }: { contest: ContestView }) {
   );
 }
 
-function Prizes({ contest, onChange }: { contest: ContestView; onChange: () => unknown }) {
-  const tile = (value: string, how: string) => <PrizeTile value={value} how={how} purchaseId={contest.owned[value]} onChange={onChange} />;
+function Prizes({ contest, onChange }: { contest: ContestView | null; onChange: () => unknown }) {
+  const tile = (value: string, how: string) => <PrizeTile value={value} how={how} purchaseId={contest?.owned[value]} onChange={onChange} />;
   return (
     <section>
       <h2 className={H2}>Шагнал</h2>
       <ul className="mt-3 grid grid-cols-2 gap-3">
         {tile(PRIZES.title, `Дөрвөн босс унавал, ${HITS_FOR_PRIZE} өдөр цохисон хүн бүрд`)}
-        {tile(PRIZES.frame, `Түрүүлсэн ${contest.bySchool ? "сургуулийн" : "ангийн"} ${HITS_FOR_PRIZE} өдөр цохисон хүн бүрд`)}
+        {tile(PRIZES.frame, `Түрүүлсэн ${contest?.bySchool ? "сургуулийн" : "ангийн"} ${HITS_FOR_PRIZE} өдөр цохисон хүн бүрд`)}
       </ul>
       <p className="mt-3 text-center text-[13px] text-muted-foreground">Зөвхөн тэмцээнээр авна. Дэлгүүрт зарахгүй.</p>
     </section>
@@ -166,6 +166,55 @@ const RULES = [
   { title: "Хүн бүр чухал", text: `Нийт цохилтыг сурагчийн тоонд хуваадаг. Тиймээс ганц идэвхтэй хүн түрүүлүүлж чадахгүй. Сурагч нь ${SMALL_CLASS} хүрэхгүй ангийг ${SMALL_CLASS} гэж бодно.` },
   { title: "Нэр гарахгүй", text: "Бусад анги танай ангийн нэр, сургууль, тоог л харна. Сурагчийн нэр энд гарахгүй." },
 ];
+
+const Rules = () => (
+  <section>
+    <h2 className={H2}>Яаж тоолдог вэ?</h2>
+    <dl className="mt-3 space-y-4">
+      {RULES.map((r) => (
+        <div key={r.title}>
+          <dt className="font-bold">{r.title}</dt>
+          <dd className="mt-0.5 text-[15px] leading-relaxed text-muted-foreground">{r.text}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+);
+
+/** Two parts under each other on a phone and side by side where they fit */
+const Pair = ({ children }: { children: React.ReactNode }) => <div className="space-y-9 @2xl:grid @2xl:grid-cols-2 @2xl:items-start @2xl:gap-10 @2xl:space-y-0">{children}</div>;
+
+/** Between two contests: what it is, what there is to win, and how a class gets in */
+function NoContest() {
+  return (
+    <div className="relative">
+      <TopBar overlay showBack title="Тэмцээн" />
+      <CityScene className="px-4 pb-6 pt-[4.75rem] lg:mx-8 lg:rounded-[2rem] lg:p-9" moon={false} tree={false} wordsLeft>
+        <div className="mx-auto max-w-md lg:grid lg:max-w-none lg:grid-cols-2 lg:items-center lg:gap-8">
+          <div className="text-center lg:text-left">
+            <h1 className="font-display text-[2rem] font-black leading-none [text-shadow:0_3px_14px_rgba(0,0,0,.55)] [text-wrap:balance] lg:text-4xl">Анги ангиараа дөрвөн босстой</h1>
+            <p className="mt-3 text-[15px] font-semibold leading-snug [text-shadow:0_1px_8px_rgba(0,0,0,.8)]">Одоо тэмцээн алга. Анги чинь дараагийнхад ороход энд болон нүүр хуудсанд гарна.</p>
+          </div>
+          <FourBosses hp={1} maxHp={1} className="mx-auto mt-6 w-full max-w-[22rem] lg:mt-0" />
+        </div>
+      </CityScene>
+
+      <div className="@container mx-auto max-w-2xl space-y-9 px-4 py-7 lg:max-w-none lg:px-8">
+        <section className="game-card flex flex-wrap items-center gap-x-5 gap-y-3 p-5">
+          <span className="min-w-[14rem] flex-1">
+            <span className="block font-display text-lg font-bold leading-tight">Танай анги орох уу?</span>
+            <span className="mt-1 block text-[15px] leading-snug text-muted-foreground">Ангийг багш нь үүсгэдэг, үнэгүй. Энэ хуудсыг багшдаа явуул.</span>
+          </span>
+          <Link href="/class" className="btn-game">Багшид зориулсан хуудас</Link>
+        </section>
+        <Pair>
+          <Rules />
+          <Prizes contest={null} onChange={() => {}} />
+        </Pair>
+      </div>
+    </div>
+  );
+}
 
 function Winner({ contest }: { contest: ContestView }) {
   const winners = contest.sides.filter((s) => s.winner);
@@ -194,17 +243,18 @@ function Winner({ contest }: { contest: ContestView }) {
 export default function ContestPage() {
   const { contest, isLoading, isError, mutate } = useContest();
 
+  if (!contest && !isLoading && !isError) return <NoContest />;
   if (!contest) {
     return (
       <>
         <TopBar title="Тэмцээн" showBack />
-        <div className="mx-auto max-w-2xl px-4 py-6">
+        <div className="mx-auto max-w-2xl px-4 py-6 lg:max-w-none lg:px-8">
           {isLoading ? (
             <div className="skeleton-shimmer h-96 rounded-3xl" />
           ) : (
             <div className="game-card p-7 text-center">
-              <h2 className="font-display text-lg font-bold">{isError ? "Уншиж чадсангүй" : "Одоо тэмцээн алга"}</h2>
-              <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted-foreground">{isError ? "Сүлжээгээ шалгаад дахин нээгээрэй." : "Анги чинь тэмцээнд ороход энд болон нүүр хуудсанд гарна."}</p>
+              <h2 className="font-display text-lg font-bold">Уншиж чадсангүй</h2>
+              <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted-foreground">Сүлжээгээ шалгаад дахин нээгээрэй.</p>
               <Link href="/dashboard" className="btn-game mt-4">Нүүр рүү</Link>
             </div>
           )}
@@ -219,7 +269,7 @@ export default function ContestPage() {
   return (
     <div className="relative">
       <TopBar overlay showBack title="Тэмцээн" />
-      <CityScene className="px-4 pb-6 pt-[4.75rem]" moon={false} tree={false}>
+      <CityScene className="px-4 pb-6 pt-[4.75rem] lg:mx-8 lg:rounded-[2rem] lg:p-9" moon={false} tree={false}>
         <div className="mx-auto max-w-md">
           <div className="text-center">
             <h1 className="font-display text-[2.2rem] font-black leading-none [overflow-wrap:anywhere] [text-shadow:0_3px_14px_rgba(0,0,0,.55)] [text-wrap:balance]">{contest.title}</h1>
@@ -245,22 +295,14 @@ export default function ContestPage() {
         </div>
       </CityScene>
 
-      <div className="mx-auto max-w-2xl space-y-9 px-4 py-7">
+      <div className="@container mx-auto max-w-2xl space-y-9 px-4 py-7 lg:max-w-none lg:px-8">
         {phase === "done" && <Winner contest={contest} />}
-        {phase !== "soon" && <Mine contest={contest} />}
-        <Sides contest={contest} />
-        <Prizes contest={contest} onChange={() => mutate()} />
-        <section>
-          <h2 className={H2}>Яаж тоолдог вэ?</h2>
-          <dl className="mt-3 space-y-4">
-            {RULES.map((r) => (
-              <div key={r.title}>
-                <dt className="font-bold">{r.title}</dt>
-                <dd className="mt-0.5 text-[15px] leading-relaxed text-muted-foreground">{r.text}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        <Pair>
+          {phase !== "soon" && <Mine contest={contest} />}
+          <Sides contest={contest} />
+          <Prizes contest={contest} onChange={() => mutate()} />
+          <Rules />
+        </Pair>
       </div>
     </div>
   );

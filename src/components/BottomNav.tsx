@@ -4,51 +4,17 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
-import {
-  Brain, Camera, Dumbbell, Gamepad2, Heart, Home, Images, LifeBuoy, Map as MapIcon, Medal, PartyPopper, Plus,
-  Search, Shield, ShoppingBag, Tent, Trophy, User, Users, UsersRound, Zap, type LucideIcon,
-} from "lucide-react";
-import PillarIcon from "@/components/PillarIcon";
-import { splitLeadingEmoji } from "@/components/QuestCard";
+import { Plus } from "lucide-react";
+import ProveList from "@/components/ProveList";
 import { shownEvent } from "@/lib/events";
 import { buzz } from "@/lib/haptics";
-import { pillarOf } from "@/lib/pillars";
+import { ADMIN, EVENT, PLACES, TABS } from "@/lib/places";
 import { useQuests, useUser } from "@/lib/swr";
-
-const TABS: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/dashboard", label: "Нүүр", icon: Home },
-  { href: "/quests", label: "Quest", icon: Zap },
-  { href: "/lobbies", label: "Баг", icon: Users },
-  { href: "/profile", label: "Би", icon: User },
-];
-
-const PLACES: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/feed", label: "Найзууд", icon: UsersRound },
-  { href: "/pair", label: "Хос", icon: Heart },
-  { href: "/leaderboard", label: "Чансаа", icon: Trophy },
-  { href: "/achievements", label: "Медаль", icon: Medal },
-  { href: "/shop", label: "Дэлгүүр", icon: ShoppingBag },
-  { href: "/map", label: "Газрын зураг", icon: MapIcon },
-  { href: "/games", label: "Тоглоом", icon: Gamepad2 },
-  { href: "/trivia", label: "Асуулт", icon: Brain },
-  { href: "/albums", label: "Дурсамж", icon: Images },
-  { href: "/pushups", label: "Суниалт", icon: Dumbbell },
-  { href: "/safe-mode", label: "Амралт", icon: Tent },
-  { href: "/users", label: "Хүн хайх", icon: Search },
-  { href: "/help", label: "Тусламж", icon: LifeBuoy },
-];
 
 /** Opens from the middle button: prove a quest now, or go anywhere else in the app. */
 function ActionSheet({ onClose, isAdmin }: { onClose: () => void; isAdmin: boolean }) {
-  const { quests } = useQuests();
   const drag = useDragControls();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const open = quests.filter((q: any) => !q.submissions?.length).slice(0, 4);
-  const places = [
-    ...(shownEvent() ? [{ href: "/event", label: "Event", icon: PartyPopper }] : []),
-    ...PLACES,
-    ...(isAdmin ? [{ href: "/admin", label: "Админ", icon: Shield }] : []),
-  ];
+  const places = [...(shownEvent() ? [EVENT] : []), ...PLACES, ...(isAdmin ? [ADMIN] : [])];
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -57,7 +23,7 @@ function ActionSheet({ onClose, isAdmin }: { onClose: () => void; isAdmin: boole
   }, [onClose]);
 
   return (
-    <motion.div className="fixed inset-0 z-[60]" initial="hidden" animate="show" exit="hidden">
+    <motion.div className="fixed inset-0 z-[60] lg:hidden" initial="hidden" animate="show" exit="hidden">
       <motion.button
         aria-label="Хаах"
         onClick={onClose}
@@ -84,34 +50,7 @@ function ActionSheet({ onClose, isAdmin }: { onClose: () => void; isAdmin: boole
         </div>
 
         <h2 className="font-display text-lg font-bold">Юу хийсэн бэ?</h2>
-        {open.length > 0 ? (
-          <ul className="mt-3 space-y-2">
-            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-            {open.map((q: any) => {
-              const pillar = pillarOf(q);
-              return (
-                <li key={q.id}>
-                  <Link
-                    href={`/quests/${q.id}#submit`}
-                    onClick={onClose}
-                    data-pillar={pillar}
-                    className="press flex min-h-14 items-center gap-3 rounded-2xl bg-secondary px-3 py-2.5"
-                  >
-                    <span className="pillar-solid flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl">
-                      <PillarIcon pillar={pillar} size={18} />
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-sm font-semibold">{splitLeadingEmoji(q.title).rest || q.title}</span>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-volt">
-                      <Camera size={17} aria-hidden="true" /> Батлах
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="mt-2 text-sm text-muted-foreground">Батлах quest алга. Шинийг нь Quest хуудаснаас сонго.</p>
-        )}
+        <ProveList onPick={onClose} />
 
         <nav aria-label="Бусад хуудас" className="mt-6 grid grid-cols-4 gap-x-1 gap-y-4">
           {places.map(({ href, label, icon: Icon }, i) => (
@@ -178,7 +117,7 @@ export default function BottomNav() {
       <AnimatePresence>{open && <ActionSheet onClose={() => setOpen(false)} isAdmin={!!user?.isAdmin} />}</AnimatePresence>
       <nav
         aria-label="Үндсэн цэс"
-        className="fixed inset-x-0 bottom-0 z-[70] border-t border-border bg-background"
+        className="fixed inset-x-0 bottom-0 z-[70] border-t border-border bg-background lg:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <div className="relative isolate mx-auto flex max-w-2xl items-center px-1">

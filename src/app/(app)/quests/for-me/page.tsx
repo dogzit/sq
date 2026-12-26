@@ -57,8 +57,8 @@ export default function ForMePage() {
   return (
     <div className="relative">
       <TopBar overlay showBack title="Зөвхөн чамд" />
-      <CityScene moon={false} className="flex min-h-[calc(100dvh-4rem)] flex-col px-4 pb-32 pt-20">
-        <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
+      <CityScene moon={false} className="flex min-h-[calc(100dvh-4rem)] flex-col px-4 pb-32 pt-20 lg:mx-8 lg:min-h-[calc(100dvh-6.5rem)] lg:rounded-[2rem] lg:px-10 lg:pb-28 lg:pt-12">
+        <div className="mx-auto flex w-full max-w-md flex-1 flex-col lg:max-w-lg">
           {!info ? (
             isError ? <p className="mt-10 text-center">Уншиж чадсангүй. Дахин оролдоно уу.</p> : <SkeletonList count={3} />
           ) : showCard ? (

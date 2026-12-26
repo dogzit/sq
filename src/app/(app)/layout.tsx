@@ -1,4 +1,5 @@
 import AccentGuard from "@/components/AccentGuard";
+import AppFrame from "@/components/AppFrame";
 import BottomNav from "@/components/BottomNav";
 import ConfirmHost from "@/components/Confirm";
 import ConsentGate from "@/components/ConsentGate";
@@ -11,7 +12,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <ConsentGate>
     <div className="flex flex-col min-h-dvh">
-      <main className="flex-1 pb-28">{children}</main>
+      <AppFrame>{children}</AppFrame>
       <InstallPrompt />
       <BottomNav />
       <ProfileCompleteModal />

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { mongoliaDateKey } from "./src/lib/mongolia-time";
 
 const isDev = process.env.NODE_ENV === "development";
 
@@ -29,6 +30,8 @@ const csp = Object.entries({
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  // The HTML of the pages is written on this day, see src/lib/clock.ts
+  compiler: { define: { "process.env.BUILT_ON": mongoliaDateKey() } },
   turbopack: {
     resolveAlias: {
       "@mediapipe/pose": "./src/lib/mediapipe-pose-stub.ts",

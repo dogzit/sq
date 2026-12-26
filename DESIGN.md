@@ -39,6 +39,24 @@ All three carry the full Mongolian alphabet (Ө, Ү need the `cyrillic-ext` subs
 - **Icons**: lucide, 2px stroke. Emoji appear only as content (quest titles, shop items, achievements), not as interface icons.
 - **Boss** (`components/boss/Boss.tsx`): authored SVG, four weekly variants.
 
+## Wide screens
+
+Below 1024 px the app is a phone app: one column and the bar at the bottom. From 1024 px (`lg`) it is a page of a computer and never a phone column in the middle of the screen.
+
+- **Frame** (`AppFrame`): the menu at the left with every place (`lib/places.ts`, the same list as the phone's «+»), and from 1280 px (`xl`) a common right column with today's quests, the event, the ranking and the city (`SideColumn`). The content is at most 82rem wide.
+- **Pages with columns of their own** (home, team, quest, profile, shop, map, match) are listed in `OWN_COLUMNS` and get no common right column.
+- **Scenes** that fill the top of a phone become a rounded panel (`lg:mx-8 lg:rounded-[2rem]`).
+- **Width of the column, not of the screen**: parts that stand in both narrow and wide columns use container queries (`@container`, `@2xl:`).
+- **CSS first.** `useWide()` is only for what may exist once (the chat, the map) or asks the server.
+- A list that runs sideways or under a finger on the phone lies open on a wide screen: tabs become sections, the deck of quests becomes a hand of cards, the feed gets two columns.
+- What comes from below on a phone (`Sheet`) is a window in the middle of a wide screen. Steps that follow each other on a phone stand side by side in one window, with a picture of the result (`ProfileCompleteModal`).
+
+## Nothing here yet
+
+An empty page is never one grey sentence. `EmptyState` says what will stand here and gives the first step, and under it comes something to do now: open quests (`QuestsNext`), people (`PeopleToMeet`) or how it works (`EarnList`). An example is marked as one («Жишээ»). Numbers are never invented.
+
+A photo or a card that loads later has its room kept free, so nothing jumps under the finger.
+
 ## Motion
 
 The one big moment is **the hit**: when friends approve a quest, the player's strike flies into the boss, the boss recoils, and the health bar drains. It plays once per approval.

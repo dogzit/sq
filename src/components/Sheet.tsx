@@ -4,8 +4,9 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
+import { useWide } from "@/lib/use-wide";
 
-/** A panel that slides up from the bottom. Closes on Escape, on the backdrop and on the cross. */
+/** A panel that slides up from the bottom, or a window in the middle of a computer screen. Closes on Escape, on the backdrop and on the cross. */
 export default function Sheet({
   open,
   onClose,
@@ -18,6 +19,7 @@ export default function Sheet({
   children: React.ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const wide = useWide();
 
   useEffect(() => {
     if (!open) return;
@@ -45,9 +47,9 @@ export default function Sheet({
             aria-modal="true"
             aria-label={title}
             tabIndex={-1}
-            variants={{ hidden: { y: "100%" }, show: { y: 0 } }}
+            variants={wide ? { hidden: { opacity: 0, y: 20, scale: 0.97 }, show: { opacity: 1, y: 0, scale: 1 } } : { hidden: { y: "100%" }, show: { y: 0 } }}
             transition={{ type: "spring", stiffness: 380, damping: 36 }}
-            className="absolute inset-x-0 bottom-0 mx-auto max-h-[86dvh] max-w-xl overflow-y-auto rounded-t-[1.75rem] border-t border-border bg-card px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 outline-none"
+            className="absolute inset-x-0 bottom-0 mx-auto max-h-[86dvh] max-w-xl overflow-y-auto rounded-t-[1.75rem] border-t border-border bg-card px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 outline-none lg:top-0 lg:my-auto lg:h-fit lg:rounded-[1.75rem] lg:border lg:px-7 lg:pb-7 lg:pt-5"
           >
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="font-display text-lg font-bold leading-tight">{title}</h2>

@@ -1,11 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import useSWRInfinite from "swr/infinite";
 import Link from "next/link";
-import { Medal, RotateCw, Users, Zap } from "lucide-react";
+import { Medal, RotateCw, Zap } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Boss from "@/components/boss/Boss";
+import EmptyState from "@/components/EmptyState";
+import PeopleToMeet from "@/components/People";
 import PillarIcon from "@/components/PillarIcon";
 import SafetyMenu from "@/components/SafetyMenu";
 import UserAvatar from "@/components/UserAvatar";
@@ -13,6 +15,7 @@ import { FadeIn } from "@/components/AnimatedList";
 import { fitWidth } from "@/lib/media-url";
 import { pillarOf } from "@/lib/pillars";
 import { fetchJson } from "@/lib/swr";
+import { useWide } from "@/lib/use-wide";
 import { formatTimeAgo } from "@/lib/utils";
 
 type UserLite = {
@@ -52,6 +55,18 @@ function getKey(pageIndex: number, previous: FeedPage | null) {
   return `/api/feed?cursor=${encodeURIComponent(previous.nextCursor)}`;
 }
 
+/** Two columns on a wide screen. The next one always goes to the column with more room. A medal is one line high, a photo about eight. */
+function inColumns(events: FeedEvent[]) {
+  const columns: FeedEvent[][] = [[], []];
+  const filled = [0, 0];
+  for (const e of events) {
+    const to = filled[1] < filled[0] ? 1 : 0;
+    columns[to].push(e);
+    filled[to] += e.kind === "submission" ? 8 : 1;
+  }
+  return columns;
+}
+
 /** One week of friends. It has an end, and it never loads more by itself. */
 export default function FeedPage() {
   const { data, error, setSize, isLoading, isValidating, mutate } = useSWRInfinite<FeedPage>(
@@ -62,6 +77,7 @@ export default function FeedPage() {
 
   const events = useMemo(() => (data ?? []).flatMap((p) => p?.events ?? []), [data]);
   const hasMore = !!data?.[data.length - 1]?.nextCursor;
+  const wide = useWide();
 
   return (
     <>
@@ -75,33 +91,37 @@ export default function FeedPage() {
         }
       />
 
-      <div className="mx-auto max-w-xl px-4 py-5">
+      <div className="mx-auto max-w-xl px-4 py-5 lg:max-w-none lg:px-8">
         {isLoading && events.length === 0 ? (
           <FeedSkeleton />
         ) : error && events.length === 0 ? (
           <p className="py-16 text-center text-muted-foreground">Уншиж чадсангүй. Дээрх сумыг дарж дахин оролдоно уу.</p>
         ) : events.length === 0 ? (
-          <div className="py-10 text-center">
-            <Users size={44} strokeWidth={1.6} className="mx-auto text-muted-foreground" aria-hidden="true" />
-            <h2 className="mt-4 font-display text-xl font-bold">Энэ долоо хоногт чимээгүй байна</h2>
-            <p className="mx-auto mt-2 max-w-xs text-muted-foreground">Найзууд чинь quest хиймэгц зураг нь энд гарна. Эхнийх нь чи болж ч болно.</p>
-            <div className="mt-6 flex justify-center gap-3">
+          <>
+            <EmptyState title="Энэ долоо хоногт чимээгүй байна" text="Найзууд чинь quest хиймэгц зураг нь энд гарна. Эхнийх нь чи болж ч болно.">
               <Link href="/quests" className="btn-game">Quest сонгох</Link>
               <Link href="/users" className="btn-game-outline">Найз олох</Link>
-            </div>
-          </div>
+            </EmptyState>
+            <PeopleToMeet limit={8} className="mt-6 lg:mt-9" />
+          </>
         ) : (
           <>
-            <ul className="space-y-8">
-              {events.map((e) => (
-                <li key={e.id}>
-                  <FadeIn>{e.kind === "submission" ? <Shot event={e} onBlocked={() => mutate()} /> : <Badge event={e} />}</FadeIn>
-                </li>
+            <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
+              {(wide ? inColumns(events) : [events]).map((column, i) => column.length > 0 && (
+                <ul key={i} className="space-y-8 lg:space-y-10">
+                  {column.map((e) => (
+                    <li key={e.id}>
+                      <FadeIn>{e.kind === "submission" ? <Shot event={e} onBlocked={() => mutate()} /> : <Badge event={e} />}</FadeIn>
+                    </li>
+                  ))}
+                </ul>
               ))}
-            </ul>
+              {/* A quiet week leaves room beside one photo, or under two */}
+              {wide && events.length < 3 && <PeopleToMeet limit={8} className={events.length === 2 ? "col-span-2 mt-10" : ""} />}
+            </div>
 
             {hasMore ? (
-              <button onClick={() => setSize((s) => s + 1)} disabled={isValidating} className="btn-game-outline mt-8 w-full">
+              <button onClick={() => setSize((s) => s + 1)} disabled={isValidating} className="btn-game-outline mt-8 w-full lg:mx-auto lg:flex lg:w-80 lg:justify-center">
                 {isValidating ? "Уншиж байна..." : "Цааш үзэх"}
               </button>
             ) : (
@@ -140,13 +160,8 @@ function Shot({ event: e, onBlocked }: { event: Extract<FeedEvent, { kind: "subm
         </span>
         <SafetyMenu kind="SUBMISSION" subjectId={e.id.replace(/^sub_/, "")} person={e.user} onBlocked={onBlocked} className="-ml-1 -mr-2 h-11 w-9" />
       </div>
-      <div className="overflow-hidden rounded-2xl bg-black">
-        {e.mediaType === "VIDEO" ? (
-          <video src={e.mediaUrl} className="max-h-[30rem] w-full object-contain" controls playsInline preload="metadata" />
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={fitWidth(e.mediaUrl)} alt={e.quest ? `${e.quest.title}: ${e.user.displayName}` : ""} className="max-h-[30rem] w-full object-cover" loading="lazy" decoding="async" />
-        )}
+      <div className="overflow-hidden rounded-2xl bg-secondary">
+        <Media url={e.mediaUrl} type={e.mediaType} alt={e.quest ? `${e.quest.title}: ${e.user.displayName}` : ""} />
       </div>
       {e.quest && (
         <h2 className="mt-3 font-bold leading-snug">
@@ -155,6 +170,21 @@ function Shot({ event: e, onBlocked }: { event: Extract<FeedEvent, { kind: "subm
       )}
       {e.caption && <p className="mt-1 text-[15px] text-muted-foreground">{e.caption}</p>}
     </article>
+  );
+}
+
+/** A photo comes without its size. Most are standing phone photos, so that room is kept free, and the list below does not jump when they arrive. */
+function Media({ url, type, alt }: { url: string; type: "IMAGE" | "VIDEO"; alt: string }) {
+  const [shape, setShape] = useState(3 / 4);
+  return (
+    <div className="max-h-[30rem] w-full" style={{ aspectRatio: shape }}>
+      {type === "VIDEO" ? (
+        <video src={url} onLoadedMetadata={(ev) => setShape(ev.currentTarget.videoWidth / ev.currentTarget.videoHeight || 1)} className="h-full w-full bg-black object-contain" controls playsInline preload="metadata" />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={fitWidth(url)} alt={alt} onLoad={(ev) => setShape(ev.currentTarget.naturalWidth / ev.currentTarget.naturalHeight || 1)} className="h-full w-full object-cover" loading="lazy" decoding="async" />
+      )}
+    </div>
   );
 }
 
@@ -176,14 +206,14 @@ function Badge({ event: e }: { event: Extract<FeedEvent, { kind: "achievement" }
 
 function FeedSkeleton() {
   return (
-    <div className="space-y-8" aria-hidden="true">
+    <div className="space-y-8 lg:grid lg:grid-cols-2 lg:gap-x-8 lg:space-y-0" aria-hidden="true">
       {[0, 1].map((i) => (
         <div key={i}>
           <div className="mb-3 flex items-center gap-3">
             <div className="skeleton-shimmer h-10 w-10 rounded-full" />
             <div className="skeleton-shimmer h-4 w-36 rounded" />
           </div>
-          <div className="skeleton-shimmer aspect-[4/3] rounded-2xl" />
+          <div className="skeleton-shimmer aspect-[3/4] max-h-[30rem] w-full rounded-2xl" />
         </div>
       ))}
     </div>

@@ -17,11 +17,12 @@ import PairCard from "@/components/pair/PairCard";
 import PulseCard from "@/components/PulseCard";
 import PushPermissionPrompt from "@/components/PushPermissionPrompt";
 import QuestCard, { questRank, sortQuestsByDoneLast } from "@/components/QuestCard";
-import QuestDeck from "@/components/QuestDeck";
+import QuestDeck, { QuestHand } from "@/components/QuestDeck";
 import RecapBanner from "@/components/recap/RecapBanner";
 import UserAvatar from "@/components/UserAvatar";
 import { buzz } from "@/lib/haptics";
 import { fetchJson, useCheckIn, useLobbies, useQuests, useUser } from "@/lib/swr";
+import { useWide } from "@/lib/use-wide";
 import { calculateLevel, levelProgress, xpToNextLevel } from "@/lib/utils";
 
 interface PushupStatusLite {
@@ -195,6 +196,7 @@ export default function DashboardPage() {
   const { quests, isLoading: questsLoading } = useQuests();
   const { lobbies } = useLobbies();
   const { data: pushups } = useSWR<PushupStatusLite>("/api/pushups/status", getJson);
+  const wide = useWide();
 
   // What to say when there is nothing left to pick
   const empty =
@@ -209,77 +211,85 @@ export default function DashboardPage() {
   const toVote = quests.filter((q: any) => (q._count?.submissions ?? 0) > 0);
   const votes = toVote.reduce((n: number, q: any) => n + q._count.submissions, 0);
 
+  // A phone shows one column, in the order of the numbers. A computer shows the two groups side by side,
+  // and a small one puts the cards of the second group in two columns under the quests.
   return (
     <div className="relative">
-      <TopBar overlay title="SideQuest" />
+      <TopBar overlay title="SideQuest" wideTitle={user ? `Сайн уу, ${user.displayName}!` : "Нүүр"} />
       <BossStage linked />
 
-      <div className="mx-auto max-w-2xl space-y-7 px-4 py-5">
-        {user ? <PlayerBar user={user} /> : <div className="skeleton-shimmer h-[3.1rem] rounded-2xl" />}
-
-        <EventCard />
-        <ContestCard />
-        <RecapBanner />
-        <PairCard />
-
-        {votes > 0 && (
-          <Link
-            href={toVote.length === 1 ? `/quests/${toVote[0].id}` : "/quests"}
-            className="press flex items-center gap-3 rounded-[1.25rem] bg-neon-pink p-4 text-[#22000E]"
-          >
-            <Vote size={26} className="flex-shrink-0" aria-hidden="true" />
-            <span className="flex-1 text-[15px] font-bold leading-snug">{votes} найз чиний саналыг хүлээж байна</span>
-            <ChevronRight size={20} aria-hidden="true" />
-          </Link>
-        )}
-
-        <section>
-          <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="font-display text-lg font-bold">Өнөөдөр юу хийх вэ?</h2>
-            <Link href="/quests" className="-my-2 py-2 text-sm font-semibold text-volt">
-              Бүгд
+      <div className="mx-auto flex max-w-2xl flex-col gap-7 px-4 py-5 lg:max-w-none lg:px-8 lg:py-8 xl:grid xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-start xl:gap-8">
+        <div className="contents xl:flex xl:flex-col xl:gap-8">
+          {votes > 0 && (
+            <Link
+              href={toVote.length === 1 ? `/quests/${toVote[0].id}` : "/quests"}
+              className="press order-6 flex items-center gap-3 rounded-[1.25rem] bg-neon-pink p-4 text-[#22000E] lg:order-none"
+            >
+              <Vote size={26} className="flex-shrink-0" aria-hidden="true" />
+              <span className="flex-1 text-[15px] font-bold leading-snug">{votes} найз чиний саналыг хүлээж байна</span>
+              <ChevronRight size={20} aria-hidden="true" />
             </Link>
-          </div>
-          {questsLoading ? (
-            <div className="skeleton-shimmer h-[19rem] rounded-[1.75rem]" />
-          ) : open.length > 0 ? (
-            <QuestDeck quests={open} />
-          ) : (
-            <div className="game-card p-6 text-center">
-              <h3 className="font-display text-base font-bold">{empty.title}</h3>
-              <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted-foreground">{empty.text}</p>
-              <Link href={empty.href} className="btn-game mt-4">{empty.action}</Link>
-            </div>
           )}
-        </section>
 
-        <CheckIn />
-        <StreakRescue />
-        <CityCard />
-
-        {waiting.length > 0 && (
-          <section>
-            <h2 className="mb-3 font-display text-lg font-bold">Батлагдахыг хүлээж буй</h2>
-            <div className="space-y-2.5">
-              {waiting.slice(0, 3).map((q: any) => (
-                <QuestCard key={q.id} quest={q} />
-              ))}
+          <section className="order-7 lg:order-none">
+            <div className="mb-3 flex items-baseline justify-between lg:mb-4">
+              <h2 className="font-display text-lg font-bold lg:text-xl">Өнөөдөр юу хийх вэ?</h2>
+              <Link href="/quests" className="-my-2 py-2 text-sm font-semibold text-volt">
+                Бүгд
+              </Link>
             </div>
+            {questsLoading ? (
+              <div className="skeleton-shimmer h-[19rem] rounded-[1.75rem] lg:h-[17rem]" />
+            ) : open.length > 0 ? (
+              wide ? <QuestHand quests={open.slice(0, 6)} /> : <QuestDeck quests={open} />
+            ) : (
+              <div className="game-card p-6 text-center">
+                <h3 className="font-display text-base font-bold">{empty.title}</h3>
+                <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted-foreground">{empty.text}</p>
+                <Link href={empty.href} className="btn-game mt-4">{empty.action}</Link>
+              </div>
+            )}
           </section>
-        )}
 
-        <PulseCard />
+          <div className="order-3 empty:hidden lg:order-none"><ContestCard /></div>
+          <div className="order-4 empty:hidden lg:order-none"><RecapBanner /></div>
 
-        {pushups?.unlocked && (
-          <Link href="/pushups" className="game-card flex items-center gap-3 p-4">
-            <Dumbbell size={28} className="flex-shrink-0 text-volt" aria-hidden="true" />
-            <span className="flex-1">
-              <span className="block text-[15px] font-bold">Камер тоолдог суниалт</span>
-              <span className="block text-[13px] text-muted-foreground">Нэг суниалт {pushups.coinsPerRep} coin</span>
-            </span>
-            <ChevronRight size={20} className="text-muted-foreground" aria-hidden="true" />
-          </Link>
-        )}
+          {waiting.length > 0 && (
+            <section className="order-11 lg:order-1 xl:order-none">
+              <h2 className="mb-3 font-display text-lg font-bold lg:text-xl">Батлагдахыг хүлээж буй</h2>
+              <div className="space-y-2.5 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0">
+                {waiting.slice(0, wide ? 4 : 3).map((q: any) => (
+                  <QuestCard key={q.id} quest={q} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          <div className="order-12 empty:hidden lg:order-1 xl:order-none"><PulseCard /></div>
+        </div>
+
+        <div className="contents lg:block lg:columns-2 lg:gap-5 lg:*:mb-5 lg:*:break-inside-avoid xl:flex xl:columns-auto xl:flex-col xl:*:mb-0">
+          {/* On a computer the side menu says all this */}
+          <div className="order-1 lg:hidden">
+            {user ? <PlayerBar user={user} /> : <div className="skeleton-shimmer h-[3.1rem] rounded-2xl" />}
+          </div>
+          <div className="order-8"><CheckIn /></div>
+          <div className="order-9 empty:hidden"><StreakRescue /></div>
+          <div className="order-5 empty:hidden"><PairCard /></div>
+          <div className="order-2 empty:hidden"><EventCard /></div>
+          <div className="order-10 empty:hidden"><CityCard /></div>
+
+          {pushups?.unlocked && (
+            <Link href="/pushups" className="game-card order-12 flex items-center gap-3 p-4">
+              <Dumbbell size={28} className="flex-shrink-0 text-volt" aria-hidden="true" />
+              <span className="flex-1">
+                <span className="block text-[15px] font-bold">Камер тоолдог суниалт</span>
+                <span className="block text-[13px] text-muted-foreground">Нэг суниалт {pushups.coinsPerRep} coin</span>
+              </span>
+              <ChevronRight size={20} className="text-muted-foreground" aria-hidden="true" />
+            </Link>
+          )}
+        </div>
       </div>
       <PushPermissionPrompt />
     </div>

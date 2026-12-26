@@ -12,8 +12,9 @@ import PaySheet from "@/components/PaySheet";
 import { SkeletonList } from "@/components/Skeleton";
 import { currentAccent, setAccent } from "@/lib/accent";
 import { BOSSES, bossOfWeek } from "@/lib/bosses";
+import { useWeekKey } from "@/lib/clock";
 import { buzz } from "@/lib/haptics";
-import { mongoliaDateKey, mongoliaWeekKey } from "@/lib/mongolia-time";
+import { mongoliaDateKey } from "@/lib/mongolia-time";
 import { ACCENTS, BOSS_LOOKS, PLANS, QUEST_THEMES, type Accent, type Product } from "@/lib/plans";
 import { inStoreApp } from "@/lib/store-app";
 import { ApiError, fetchJson, usePlus, useUser } from "@/lib/swr";
@@ -42,7 +43,7 @@ export default function PlusPage() {
 
   const lobby = info?.lobbies.find((l) => l.id === lobbyId) ?? info?.lobbies.find((l) => l.canManage) ?? info?.lobbies[0];
   const canPay = !!info?.canBuy && !store;
-  const guest = bossOfWeek(mongoliaWeekKey());
+  const guest = bossOfWeek(useWeekKey());
   // The boss of an event keeps its own name, so the names are tried on an everyday one
   const boss = guest.special ? BOSSES[0] : guest;
   const look = lobby?.active && lobby.bossLook ? BOSS_LOOKS[lobby.bossLook] : null;
@@ -71,7 +72,7 @@ export default function PlusPage() {
     <>
       <div className="relative">
         <TopBar overlay showBack title="Plus" />
-        <CityScene moon={false} className="flex h-[21rem] flex-col items-center justify-end px-4 pb-6 text-center">
+        <CityScene moon={false} className="flex h-[21rem] flex-col items-center justify-end px-4 pb-6 text-center lg:mx-8 lg:h-[19rem] lg:rounded-[2rem]">
           <motion.div key={look?.name ?? "boss"} initial={{ scale: 0.7, rotate: -8, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 240, damping: 14 }}>
             <Boss id={boss.id} className="h-40" />
           </motion.div>
@@ -82,7 +83,7 @@ export default function PlusPage() {
         </CityScene>
       </div>
 
-      <div className="mx-auto max-w-xl space-y-12 px-4 pb-16 pt-7">
+      <div className="mx-auto max-w-xl space-y-12 px-4 pb-16 pt-7 lg:max-w-none lg:px-8 lg:pb-0">
         {!info ? (
           isError ? <p className="py-10 text-center text-muted-foreground">Уншиж чадсангүй. Дахин оролдоно уу.</p> : <SkeletonList count={4} />
         ) : (
@@ -94,59 +95,61 @@ export default function PlusPage() {
               </p>
             )}
 
-            <section>
-              <div className="flex items-end justify-between gap-4">
-                <h2 className={H2}>Plus, чамд</h2>
-                <Price product="PLUS_30" />
-              </div>
-              <Link href="/quests/for-me" className="press mt-5 flex items-center gap-4 rounded-3xl bg-secondary p-5">
-                <Sparkles size={34} className="flex-shrink-0 text-volt" aria-hidden="true" />
-                <span className="flex-1">
-                  <span className="block text-lg font-bold leading-snug">Өдөр бүр зөвхөн чамд зориулсан quest</span>
-                  <span className="mt-0.5 block text-muted-foreground">Сэтгэл санаа, зав, цаг агаарт чинь тааруулна. Plus-гүй бол долоо хоногт нэг.</span>
-                </span>
-                <ChevronRight size={20} className="text-muted-foreground" aria-hidden="true" />
-              </Link>
-              <h3 className="mt-7 font-semibold">Аппын өнгө</h3>
-              <div role="group" aria-label="Аппын өнгө" className="mt-3 flex justify-between gap-2">
-                {ACCENTS.map((a) => (
-                  <button key={a.key} onClick={() => changeAccent(a.key)} aria-pressed={accent === a.key} disabled={!info.plus.active} className="press flex flex-1 flex-col items-center gap-2 text-sm font-semibold disabled:opacity-50">
-                    <span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-[#14170A] ${accent === a.key ? "outline outline-[3px] outline-offset-[3px] outline-foreground" : ""}`} style={{ background: a.color }}>
-                      {accent === a.key && <Check size={26} strokeWidth={3.4} aria-hidden="true" />}
-                    </span>
-                    {a.name}
-                  </button>
-                ))}
-              </div>
-              <Status active={info.plus.active} until={info.plus.until} on={info.paymentsOn} />
-              {canPay && <button onClick={() => setOrder({ product: "PLUS_30" })} className="btn-game mt-5 w-full">{info.plus.until && info.plus.active ? "30 хоног нэмэх" : "Plus авах"}</button>}
-            </section>
+            <div className="space-y-12 lg:grid lg:grid-cols-2 lg:gap-10 lg:space-y-0">
+              <section>
+                <div className="flex items-end justify-between gap-4">
+                  <h2 className={H2}>Plus, чамд</h2>
+                  <Price product="PLUS_30" />
+                </div>
+                <Link href="/quests/for-me" className="press mt-5 flex items-center gap-4 rounded-3xl bg-secondary p-5">
+                  <Sparkles size={34} className="flex-shrink-0 text-volt" aria-hidden="true" />
+                  <span className="flex-1">
+                    <span className="block text-lg font-bold leading-snug">Өдөр бүр зөвхөн чамд зориулсан quest</span>
+                    <span className="mt-0.5 block text-muted-foreground">Сэтгэл санаа, зав, цаг агаарт чинь тааруулна. Plus-гүй бол долоо хоногт нэг.</span>
+                  </span>
+                  <ChevronRight size={20} className="text-muted-foreground" aria-hidden="true" />
+                </Link>
+                <h3 className="mt-7 font-semibold">Аппын өнгө</h3>
+                <div role="group" aria-label="Аппын өнгө" className="mt-3 flex justify-between gap-2">
+                  {ACCENTS.map((a) => (
+                    <button key={a.key} onClick={() => changeAccent(a.key)} aria-pressed={accent === a.key} disabled={!info.plus.active} className="press flex flex-1 flex-col items-center gap-2 text-sm font-semibold disabled:opacity-50">
+                      <span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-[#14170A] ${accent === a.key ? "outline outline-[3px] outline-offset-[3px] outline-foreground" : ""}`} style={{ background: a.color }}>
+                        {accent === a.key && <Check size={26} strokeWidth={3.4} aria-hidden="true" />}
+                      </span>
+                      {a.name}
+                    </button>
+                  ))}
+                </div>
+                <Status active={info.plus.active} until={info.plus.until} on={info.paymentsOn} />
+                {canPay && <button onClick={() => setOrder({ product: "PLUS_30" })} className="btn-game mt-5 w-full">{info.plus.until && info.plus.active ? "30 хоног нэмэх" : "Plus авах"}</button>}
+              </section>
 
-            <section>
-              <div className="flex items-end justify-between gap-4">
-                <h2 className={H2}>Багийн пасс</h2>
-                <Price product="PARTY_PASS_30" />
-              </div>
-              <p className="mt-2 text-muted-foreground">Нэг хүн авбал бүх багт үйлчилнэ. Ахлагч нь сонгоно.</p>
-              {!lobby ? (
-                <Link href="/lobbies" className="btn-game mt-5">Эхлээд багтай болох</Link>
-              ) : (
-                <>
-                  {info.lobbies.length > 1 && (
-                    <div role="group" aria-label="Баг" className="mt-5 flex flex-wrap gap-2">
-                      {info.lobbies.map((l) => <button key={l.id} onClick={() => setLobbyId(l.id)} aria-pressed={lobby.id === l.id} className={chip(lobby.id === l.id)}>{l.name}</button>)}
-                    </div>
-                  )}
-                  <h3 className="mt-7 font-semibold">Маргаашийн quest-үүд юуны тухай байх вэ?</h3>
-                  <Choices value={lobby.questTheme} none="Холимог" options={QUEST_THEMES} disabled={!lobby.active || !lobby.canManage} onPick={(k) => choose({ questTheme: k })} />
-                  <h3 className="mt-7 font-semibold">Энэ удаа хэнтэй тулалдах вэ?</h3>
-                  <Choices value={lobby.bossLook} none={boss.name} options={BOSS_LOOKS} disabled={!lobby.active || !lobby.canManage} onPick={(k) => choose({ bossLook: k })} />
-                  {!lobby.canManage && <p className="mt-4 text-sm text-muted-foreground">«{lobby.name}» багийн ахлагч солино.</p>}
-                  <Status active={lobby.active} until={lobby.until} on={info.paymentsOn} />
-                  {canPay && <button onClick={() => setOrder({ product: "PARTY_PASS_30", lobbyId: lobby.id, lobbyName: lobby.name })} className="btn-game mt-5 w-full">{lobby.until && lobby.active ? "30 хоног нэмэх" : `«${lobby.name}» багт авах`}</button>}
-                </>
-              )}
-            </section>
+              <section>
+                <div className="flex items-end justify-between gap-4">
+                  <h2 className={H2}>Багийн пасс</h2>
+                  <Price product="PARTY_PASS_30" />
+                </div>
+                <p className="mt-2 text-muted-foreground">Нэг хүн авбал бүх багт үйлчилнэ. Ахлагч нь сонгоно.</p>
+                {!lobby ? (
+                  <Link href="/lobbies" className="btn-game mt-5">Эхлээд багтай болох</Link>
+                ) : (
+                  <>
+                    {info.lobbies.length > 1 && (
+                      <div role="group" aria-label="Баг" className="mt-5 flex flex-wrap gap-2">
+                        {info.lobbies.map((l) => <button key={l.id} onClick={() => setLobbyId(l.id)} aria-pressed={lobby.id === l.id} className={chip(lobby.id === l.id)}>{l.name}</button>)}
+                      </div>
+                    )}
+                    <h3 className="mt-7 font-semibold">Маргаашийн quest-үүд юуны тухай байх вэ?</h3>
+                    <Choices value={lobby.questTheme} none="Холимог" options={QUEST_THEMES} disabled={!lobby.active || !lobby.canManage} onPick={(k) => choose({ questTheme: k })} />
+                    <h3 className="mt-7 font-semibold">Энэ удаа хэнтэй тулалдах вэ?</h3>
+                    <Choices value={lobby.bossLook} none={boss.name} options={BOSS_LOOKS} disabled={!lobby.active || !lobby.canManage} onPick={(k) => choose({ bossLook: k })} />
+                    {!lobby.canManage && <p className="mt-4 text-sm text-muted-foreground">«{lobby.name}» багийн ахлагч солино.</p>}
+                    <Status active={lobby.active} until={lobby.until} on={info.paymentsOn} />
+                    {canPay && <button onClick={() => setOrder({ product: "PARTY_PASS_30", lobbyId: lobby.id, lobbyName: lobby.name })} className="btn-game mt-5 w-full">{lobby.until && lobby.active ? "30 хоног нэмэх" : `«${lobby.name}» багт авах`}</button>}
+                  </>
+                )}
+              </section>
+            </div>
 
             <section>
               <h2 className="font-display text-xl font-bold">Юуг хэзээ ч зарахгүй вэ?</h2>

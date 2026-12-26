@@ -244,6 +244,8 @@ input[type="range"] { accent-color: var(--volt); }
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+/* The jump over the menu ends here. A line around the whole page would say nothing. */
+#main:focus-visible { outline: none; }
 
 .dark body {
   background: var(--background);
@@ -450,6 +452,16 @@ input[type="range"] { accent-color: var(--volt); }
 ::-webkit-scrollbar { width: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+/* A list of lines that stands in two columns where its container has room. The last row has no line under it. */
+@utility split-list {
+  @container (width >= 42rem) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2rem;
+    > :nth-last-child(2):nth-child(odd) { border-bottom-width: 0; }
+  }
+}
 
 .hide-scrollbar::-webkit-scrollbar { display: none; }
 .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -739,6 +751,16 @@ input[type="range"] { accent-color: var(--volt); }
 }
 .leaflet-container .leaflet-control-attribution.leaflet-control-attribution a { color: inherit; text-decoration: underline; }
 .leaflet-control-attribution svg { display: none !important; }
+/* Fingers zoom on a phone. A mouse gets buttons. */
+.leaflet-container .leaflet-control-zoom { display: none; }
+@media (min-width: 64rem) {
+  .leaflet-container .leaflet-control-zoom { display: block; margin: 1rem; overflow: hidden; border: 1px solid var(--border); border-radius: 1rem; }
+  .leaflet-container .leaflet-control-zoom a { width: 2.75rem; height: 2.75rem; font: 600 1.35rem/2.75rem var(--font-sans); background: var(--background); color: var(--foreground); border-color: var(--border); }
+  .leaflet-container .leaflet-control-zoom a:hover { color: var(--volt); }
+  .leaflet-container .leaflet-control-zoom a.leaflet-disabled { color: var(--muted-foreground); }
+  /* The map has round corners there, which would cut the credit */
+  .leaflet-container .leaflet-control-attribution.leaflet-control-attribution { margin: 0 1.25rem 0.6rem 0; border-radius: 0.5rem; }
+}
 /* OpenStreetMap only draws day tiles. This turns them into night. */
 .map-night .leaflet-tile-pane { filter: invert(1) hue-rotate(205deg) brightness(0.78) contrast(0.92) saturate(0.55); }
 /* CARTO draws its street names almost black on black */

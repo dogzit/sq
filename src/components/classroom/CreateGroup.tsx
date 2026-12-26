@@ -27,7 +27,7 @@ const DONE: Record<Kind, string> = {
 };
 
 /** The form for a new team of friends or family, or for a school class when a teacher fills it in. */
-export default function CreateGroup({ first }: { first: Kind }) {
+export default function CreateGroup({ first, focus = true, className = "mt-4" }: { first: Kind; focus?: boolean; className?: string }) {
   const router = useRouter();
   const { user } = useUser();
   const { mutate } = useLobbies();
@@ -57,12 +57,12 @@ export default function CreateGroup({ first }: { first: Kind }) {
   }
 
   return (
-    <div className="mt-4">
+    <div className={`@container ${className}`}>
       <div role="radiogroup" aria-label="Хэнтэй хамт" className="grid grid-cols-3 gap-1 rounded-2xl bg-secondary p-1">
         {KINDS.map(({ key, label, icon: Icon }) => (
-          <button key={key} role="radio" aria-checked={kind === key} onClick={() => setKind(key)} className={`relative isolate inline-flex min-h-12 items-center justify-center gap-2 rounded-xl text-[15px] font-bold transition-colors ${kind === key ? "text-ink" : "text-muted-foreground"}`}>
+          <button key={key} role="radio" aria-checked={kind === key} onClick={() => setKind(key)} className={`relative isolate inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl text-[15px] font-bold transition-colors ${kind === key ? "text-ink" : "text-muted-foreground"}`}>
             {kind === key && <motion.span layoutId="group-kind" className="absolute inset-0 -z-10 rounded-xl bg-volt" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
-            <Icon size={19} aria-hidden="true" /> {label}
+            <Icon size={19} className="hidden @xs:block" aria-hidden="true" /> {label}
           </button>
         ))}
       </div>
@@ -79,7 +79,7 @@ export default function CreateGroup({ first }: { first: Kind }) {
         <form onSubmit={create} className="mt-5 space-y-4">
           <div>
             <label className="mb-1.5 block text-sm font-semibold" htmlFor="lobby-name">{inClass ? "Ангийн нэр" : "Багийн нэр"}</label>
-            <input id="lobby-name" autoFocus value={name} onChange={(e) => setNames({ ...names, [kind]: e.target.value })} required maxLength={50} placeholder={inClass ? "10А" : "10Б Шөнийн баг"} className={field} />
+            <input id="lobby-name" autoFocus={focus} value={name} onChange={(e) => setNames({ ...names, [kind]: e.target.value })} required maxLength={50} placeholder={inClass ? "10А" : "10Б Шөнийн баг"} className={field} />
           </div>
           {kind === "family" && (
             <p className="text-[15px] leading-snug">Гэр бүлийнхнээ холбоосоор урина. Өдөр бүр гэртээ хамт хийх quest ирнэ. Зургийг нь зөвхөн гэр бүлийнхэн чинь харна.</p>

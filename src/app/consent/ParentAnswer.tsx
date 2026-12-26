@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, House, ShieldCheck, Trash2, X } from "lucide-react";
+import { Check, House, ShieldCheck, Trash2, Unlink, X } from "lucide-react";
 import Sheet from "@/components/Sheet";
 import { CONTACT_EMAIL, CONTACT_PHONE, OPERATOR_NAME, RELATIONS } from "@/lib/legal";
 import { ApiError, fetchJson } from "@/lib/swr";
@@ -87,6 +87,8 @@ export default function ParentAnswer() {
     }
   }
 
+  const asked = !!consent && !gone && !error && consent.status !== "GRANTED";
+  const contact = <><a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline underline-offset-4">{CONTACT_EMAIL}</a>{CONTACT_PHONE && <>, <a href={`tel:${CONTACT_PHONE.replace(/[^+\d]/g, "")}`} className="font-semibold underline underline-offset-4 tnum">{CONTACT_PHONE}</a></>}.</>;
   const eraseButton = (
     <button onClick={() => setAsking(true)} disabled={busy} className="mt-3 flex min-h-12 items-center gap-2 font-semibold text-[#FF9BC4]">
       <Trash2 size={19} aria-hidden="true" /> Бүртгэл, мэдээллийг бүрмөсөн устгах
@@ -95,7 +97,7 @@ export default function ParentAnswer() {
 
   return (
     <main lang="mn" className="dark min-h-dvh bg-[#0B0A12] text-[#F1EFF9]">
-      <div className="mx-auto max-w-xl px-5 pb-16">
+      <div className={`mx-auto max-w-xl px-5 pb-16 ${asked ? "lg:max-w-5xl" : ""}`}>
         <header className="flex h-16 items-center font-display text-xl font-extrabold">SideQuest</header>
         {gone ? (
           <section className="pt-8" role="status">
@@ -104,7 +106,12 @@ export default function ParentAnswer() {
             <p className="mt-3 text-[17px] leading-relaxed text-[#C9C4DC]">{consent?.child.displayName} нэртэй бүртгэл, зураг, бичсэн зүйл манай апп дээр үлдээгүй. Өгөгдлийн сангийн нөөц хуулбарт түр үлдэж болно.</p>
           </section>
         ) : error ? (
-          <p className="py-16 text-[17px] leading-relaxed" role="alert">{error}</p>
+          <section className="pt-8" role="alert">
+            <Unlink size={52} strokeWidth={2.2} className="text-[#FFC83D]" aria-hidden="true" />
+            <h1 className="mt-4 font-display text-3xl font-extrabold leading-tight">Энэ холбоос нээгдсэнгүй</h1>
+            <p className="mt-3 text-[17px] leading-relaxed text-[#C9C4DC]">{error}</p>
+            {CONTACT_EMAIL && <p className="mt-6 leading-relaxed">Болохгүй бол бидэнд бичээрэй: {contact}</p>}
+          </section>
         ) : !consent ? (
           <p className="py-16 text-[#A09AB8]" role="status">Ачаалж байна...</p>
         ) : consent.status === "GRANTED" ? (
@@ -125,60 +132,64 @@ export default function ParentAnswer() {
             {eraseButton}
           </section>
         ) : (
-          <>
-            <h1 className="pt-6 font-display text-[clamp(1.8rem,7vw,2.6rem)] font-black leading-[1.08] [text-wrap:balance]">
-              {consent.child.displayName} таны зөвшөөрлийг хүсэж байна
-            </h1>
-            <p className="mt-3 text-[17px] leading-relaxed text-[#C9C4DC]">
-              Хэрэглэгчийн нэр: <strong className="text-white">@{consent.child.username}</strong>. SIDEQUEST бол утсаа тавьж, найзуудтайгаа гадаа юм хийлгэх гэсэн апп{OPERATOR_NAME && `. Хариуцагч: ${OPERATOR_NAME}`}.
-            </p>
-            {consent.status === "REFUSED" && (
-              <div className="mt-5 rounded-2xl bg-[#1C1929] px-4 py-3.5 leading-relaxed">
-                <p>Та зөвшөөрөөгүй тул бүртгэл хаалттай байна. Бодлоо өөрчилсөн бол доор зөвшөөрч болно.</p>
-                {eraseButton}
-              </div>
-            )}
-            <ul className="mt-7 space-y-4">
-              {FACTS.map((f) => (
-                <li key={f} className="flex gap-3 leading-relaxed">
-                  <ShieldCheck size={22} className="mt-0.5 flex-shrink-0 text-[#C8FF3D]" aria-hidden="true" /> {f}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-6 leading-relaxed">
-              Дэлгэрэнгүй: <Link href="/privacy" target="_blank" className="font-semibold underline underline-offset-4">нууцлалын бодлого</Link>, <Link href="/terms" target="_blank" className="font-semibold underline underline-offset-4">үйлчилгээний нөхцөл</Link>.
-              {CONTACT_EMAIL && <> Асуулт: <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline underline-offset-4">{CONTACT_EMAIL}</a>{CONTACT_PHONE && <>, <a href={`tel:${CONTACT_PHONE.replace(/[^+\d]/g, "")}`} className="font-semibold underline underline-offset-4 tnum">{CONTACT_PHONE}</a></>}.</>}
-            </p>
-
-            <form onSubmit={(e) => { e.preventDefault(); answer("grant"); }} className="mt-9 space-y-5 rounded-3xl bg-[#161422] p-5">
-              <label className="block text-sm font-semibold">
-                Таны нэр
-                <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={80} autoComplete="name" className="mt-1.5 h-13 w-full rounded-xl border border-[#3A3552] bg-[#0B0A12] px-4 text-base font-normal focus:border-[#C8FF3D] focus:outline-none focus:ring-2 focus:ring-[#C8FF3D]/40" />
-              </label>
-              <fieldset>
-                <legend className="mb-1.5 text-sm font-semibold">Та хүүхдийн хэн бэ?</legend>
-                <div className="flex flex-wrap gap-2">
-                  {RELATIONS.map((r) => (
-                    <label key={r} className="cursor-pointer">
-                      <input type="radio" name="relation" value={r} required checked={relation === r} onChange={() => setRelation(r)} className="peer sr-only" />
-                      <span className="flex h-12 items-center rounded-xl bg-[#2A263C] px-4 font-semibold peer-checked:bg-[#C8FF3D] peer-checked:text-[#141021] peer-focus-visible:ring-2 peer-focus-visible:ring-white">{r}</span>
-                    </label>
-                  ))}
+          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_27rem] lg:items-start lg:gap-14">
+            <div>
+              <h1 className="pt-6 font-display text-[clamp(1.8rem,7vw,2.6rem)] font-black leading-[1.08] [text-wrap:balance]">
+                {consent.child.displayName} таны зөвшөөрлийг хүсэж байна
+              </h1>
+              <p className="mt-3 text-[17px] leading-relaxed text-[#C9C4DC]">
+                Хэрэглэгчийн нэр: <strong className="text-white">@{consent.child.username}</strong>. SIDEQUEST бол утсаа тавьж, найзуудтайгаа гадаа юм хийлгэх гэсэн апп{OPERATOR_NAME && `. Хариуцагч: ${OPERATOR_NAME}`}.
+              </p>
+              {consent.status === "REFUSED" && (
+                <div className="mt-5 rounded-2xl bg-[#1C1929] px-4 py-3.5 leading-relaxed">
+                  <p>Та зөвшөөрөөгүй тул бүртгэл хаалттай байна. Бодлоо өөрчилсөн бол энэ хуудсан дээр зөвшөөрч болно.</p>
+                  {eraseButton}
                 </div>
-              </fieldset>
-              <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-snug">
-                <input type="checkbox" required checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-0.5 h-6 w-6 flex-shrink-0 accent-[#C8FF3D]" />
-                <span>Би 18 нас хүрсэн, энэ хүүхдийн хууль ёсны төлөөлөгч. Мэдээллийг нь нууцлалын бодлогод бичсэнээр хадгалж, ашиглахыг зөвшөөрч байна.</span>
-              </label>
-              {problem && <p className="font-semibold text-[#FF9BC4]" role="alert">{problem}</p>}
-              <button type="submit" disabled={busy} className="btn-game w-full !py-4 text-base">{busy ? "Түр хүлээнэ үү..." : "Зөвшөөрч байна"}</button>
-            </form>
-            {consent.status === "PENDING" && (
-              <button onClick={() => answer("refuse")} disabled={busy} className="mx-auto mt-4 flex min-h-12 items-center gap-2 px-4 font-semibold text-[#C9C4DC]">
-                <X size={19} aria-hidden="true" /> Зөвшөөрөхгүй
-              </button>
-            )}
-          </>
+              )}
+              <ul className="mt-7 space-y-4">
+                {FACTS.map((f) => (
+                  <li key={f} className="flex gap-3 leading-relaxed">
+                    <ShieldCheck size={22} className="mt-0.5 flex-shrink-0 text-[#C8FF3D]" aria-hidden="true" /> {f}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-6 leading-relaxed">
+                Дэлгэрэнгүй: <Link href="/privacy" target="_blank" className="font-semibold underline underline-offset-4">нууцлалын бодлого</Link>, <Link href="/terms" target="_blank" className="font-semibold underline underline-offset-4">үйлчилгээний нөхцөл</Link>.
+                {CONTACT_EMAIL && <> Асуулт: {contact}</>}
+              </p>
+            </div>
+
+            <div className="lg:sticky lg:top-6">
+              <form onSubmit={(e) => { e.preventDefault(); answer("grant"); }} className="mt-9 space-y-5 rounded-3xl bg-[#161422] p-5">
+                <label className="block text-sm font-semibold">
+                  Таны нэр
+                  <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={80} autoComplete="name" className="mt-1.5 h-13 w-full rounded-xl border border-[#3A3552] bg-[#0B0A12] px-4 text-base font-normal focus:border-[#C8FF3D] focus:outline-none focus:ring-2 focus:ring-[#C8FF3D]/40" />
+                </label>
+                <fieldset>
+                  <legend className="mb-1.5 text-sm font-semibold">Та хүүхдийн хэн бэ?</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {RELATIONS.map((r) => (
+                      <label key={r} className="cursor-pointer">
+                        <input type="radio" name="relation" value={r} required checked={relation === r} onChange={() => setRelation(r)} className="peer sr-only" />
+                        <span className="flex h-12 items-center rounded-xl bg-[#2A263C] px-4 font-semibold peer-checked:bg-[#C8FF3D] peer-checked:text-[#141021] peer-focus-visible:ring-2 peer-focus-visible:ring-white">{r}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-snug">
+                  <input type="checkbox" required checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-0.5 h-6 w-6 flex-shrink-0 accent-[#C8FF3D]" />
+                  <span>Би 18 нас хүрсэн, энэ хүүхдийн хууль ёсны төлөөлөгч. Мэдээллийг нь нууцлалын бодлогод бичсэнээр хадгалж, ашиглахыг зөвшөөрч байна.</span>
+                </label>
+                {problem && <p className="font-semibold text-[#FF9BC4]" role="alert">{problem}</p>}
+                <button type="submit" disabled={busy} className="btn-game w-full !py-4 text-base">{busy ? "Түр хүлээнэ үү..." : "Зөвшөөрч байна"}</button>
+              </form>
+              {consent.status === "PENDING" && (
+                <button onClick={() => answer("refuse")} disabled={busy} className="mx-auto mt-4 flex min-h-12 items-center gap-2 px-4 font-semibold text-[#C9C4DC]">
+                  <X size={19} aria-hidden="true" /> Зөвшөөрөхгүй
+                </button>
+              )}
+            </div>
+          </div>
         )}
       </div>
       <Sheet open={asking} onClose={() => setAsking(false)} title="Бүрмөсөн устгах уу?">

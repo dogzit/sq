@@ -1,49 +1,54 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Bell } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import { inSideMenu } from "@/lib/places";
 import { useNotifications } from "@/lib/swr";
 
 interface TopBarProps {
   title: string;
+  /** A computer has the name of the app in its side menu, so the page may say something else there */
+  wideTitle?: string;
   showBack?: boolean;
   rightAction?: React.ReactNode;
   /** Lies over the page's own scene instead of above it. */
   overlay?: boolean;
 }
 
-export default function TopBar({ title, showBack, rightAction, overlay }: TopBarProps) {
+/** The name of the page. On a computer the bell and the theme live in the side menu, and no page lies under the bar. */
+export default function TopBar({ title, wideTitle, showBack, rightAction, overlay }: TopBarProps) {
   const router = useRouter();
+  const inMenu = inSideMenu(usePathname());
   const { unreadCount } = useNotifications();
 
   return (
     <header
-      className={
-        overlay
-          ? "absolute inset-x-0 top-[env(safe-area-inset-top)] z-40 flex h-[3.75rem] items-center justify-between px-4 text-white"
-          : "sticky top-0 z-40 flex h-[3.75rem] items-center justify-between border-b border-border bg-background/90 px-4 backdrop-blur-xl"
-      }
+      className={`z-40 flex h-[3.75rem] items-center justify-between px-4 lg:sticky lg:top-0 lg:h-[4.5rem] lg:border-0 lg:bg-background/90 lg:px-8 lg:text-foreground lg:backdrop-blur-xl ${
+        overlay ? "absolute inset-x-0 top-[env(safe-area-inset-top)] text-white" : "sticky top-0 border-b border-border bg-background/90 backdrop-blur-xl"
+      }`}
     >
       <div className="flex min-w-0 items-center gap-1">
         {showBack && (
           <button
             onClick={() => router.back()}
             aria-label="Буцах"
-            className={`press -ml-3 flex h-11 w-11 flex-shrink-0 items-center justify-center ${overlay ? "" : "text-muted-foreground hover:text-foreground"}`}
+            className={`press -ml-3 flex h-11 w-11 flex-shrink-0 items-center justify-center lg:text-muted-foreground lg:hover:text-foreground ${inMenu ? "lg:hidden" : ""} ${overlay ? "" : "text-muted-foreground hover:text-foreground"}`}
           >
             <ArrowLeft size={22} aria-hidden="true" />
           </button>
         )}
-        <h1 className="truncate font-display text-[1.05rem] font-bold">{title}</h1>
+        <h1 className="truncate font-display text-[1.05rem] font-bold lg:text-2xl lg:font-extrabold">
+          {wideTitle ? <><span className="lg:hidden">{title}</span><span className="hidden lg:inline">{wideTitle}</span></> : title}
+        </h1>
       </div>
       <div className="flex flex-shrink-0 items-center gap-1">
         {rightAction}
         <Link
           href="/notifications"
           aria-label={unreadCount > 0 ? `Мэдэгдэл, ${unreadCount} уншаагүй` : "Мэдэгдэл"}
-          className={`press relative flex h-11 w-11 items-center justify-center rounded-xl ${overlay ? "" : "text-muted-foreground hover:text-foreground"}`}
+          className={`press relative flex h-11 w-11 items-center justify-center rounded-xl lg:hidden ${overlay ? "" : "text-muted-foreground hover:text-foreground"}`}
         >
           <Bell size={21} aria-hidden="true" className={unreadCount > 0 ? "animate-wiggle" : ""} />
           {unreadCount > 0 && (
@@ -52,7 +57,7 @@ export default function TopBar({ title, showBack, rightAction, overlay }: TopBar
             </span>
           )}
         </Link>
-        {!overlay && <ThemeToggle />}
+        {!overlay && <span className="lg:hidden"><ThemeToggle /></span>}
       </div>
     </header>
   );

@@ -3,31 +3,49 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronRight, PenLine, Sparkles } from "lucide-react";
+import { ChevronRight, PenLine, Sparkles, Swords } from "lucide-react";
 import PillarIcon from "@/components/PillarIcon";
 import QuestCard, { questRank, sortQuestsByDoneLast } from "@/components/QuestCard";
+import { QuestHand } from "@/components/QuestDeck";
 import { SkeletonList } from "@/components/Skeleton";
 import TopBar from "@/components/TopBar";
 import { eventById } from "@/lib/events";
 import { PILLARS, PILLAR_INFO, type Pillar } from "@/lib/pillars";
 import { useLobbies, useQuests } from "@/lib/swr";
+import { useWide } from "@/lib/use-wide";
+
+/** Cards in two columns where they fit. The last one of an odd number takes the whole row. */
+const LIST = "grid gap-2.5 @2xl:grid-cols-2 @2xl:[&>*:last-child:nth-child(odd)]:col-span-2";
 
 export default function QuestsPage() {
   const { quests, isLoading } = useQuests();
-  const { lobbies } = useLobbies();
+  const { lobbies, isLoading: teamsLoading } = useLobbies();
   const inLobby = lobbies.length > 0;
+  const wide = useWide();
   const [filter, setFilter] = useState<Pillar | null>(null);
 
   const list = sortQuestsByDoneLast(filter ? quests.filter((q: any) => q.pillar === filter) : quests);
   const toVote = list.filter((q: any) => (q._count?.submissions ?? 0) > 0);
   const open = list.filter((q: any) => !toVote.includes(q) && questRank(q) === 0);
   const mine = list.filter((q: any) => !toVote.includes(q) && questRank(q) > 0);
-  const sections: { title: string; items: any[]; href?: string }[] = [
+  const sections: { title: string; items: any[]; href?: string; cards?: boolean }[] = [
     { title: "Чиний санал хэрэгтэй", items: toVote },
-    { title: "Хийх", items: open.filter((q: any) => !q.eventId) },
-    { title: eventById(open.find((q: any) => q.eventId)?.eventId)?.name ?? "Event", items: open.filter((q: any) => q.eventId), href: "/event" },
+    { title: "Хийх", items: open.filter((q: any) => !q.eventId), cards: wide },
+    { title: eventById(open.find((q: any) => q.eventId)?.eventId)?.name ?? "Event", items: open.filter((q: any) => q.eventId), href: "/event", cards: wide },
     { title: "Илгээсэн", items: mine },
   ].filter((s) => s.items.length > 0);
+  const write = (
+    <Link href="/quests/create" className="press flex h-full items-center gap-3 rounded-[1.25rem] border-2 border-dashed border-border p-4 transition-colors hover:border-volt lg:min-h-24 lg:rounded-[1.75rem] lg:p-5">
+      <PenLine size={24} className="flex-shrink-0 text-volt" aria-hidden="true" />
+      <span className="flex-1">
+        <span className="block text-[15px] font-bold">Өөрөө quest зохио</span>
+        <span className="block text-[13px] text-muted-foreground">Админ баталбал бүгд хийнэ, чи шагнал авна</span>
+      </span>
+      <ChevronRight size={20} className="text-muted-foreground" aria-hidden="true" />
+    </Link>
+  );
+  // On a computer the way to a quest of one's own closes the first row of cards that has room
+  const withWrite = sections.find((s) => s.cards)?.title;
 
   return (
     <>
@@ -40,7 +58,7 @@ export default function QuestsPage() {
         }
       />
 
-      <div className="mx-auto max-w-2xl px-4 py-4">
+      <div className="mx-auto max-w-2xl px-4 py-4 lg:max-w-none lg:px-8">
         <Link href="/quests/for-me" className="press mb-4 flex items-center gap-4 rounded-3xl bg-volt p-4 text-ink">
           <Sparkles size={32} className="flex-shrink-0" aria-hidden="true" />
           <span className="flex-1">
@@ -49,7 +67,7 @@ export default function QuestsPage() {
           </span>
           <ChevronRight size={22} aria-hidden="true" />
         </Link>
-        <div role="group" aria-label="Чиглэлээр шүүх" className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        <div role="group" aria-label="Чиглэлээр шүүх" className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0">
           <button
             onClick={() => setFilter(null)}
             aria-pressed={filter === null}
@@ -70,7 +88,7 @@ export default function QuestsPage() {
           ))}
         </div>
 
-        <div className="mt-5 space-y-7">
+        <div className="@container mt-5 space-y-7">
           {isLoading ? (
             <SkeletonList count={4} />
           ) : sections.length === 0 ? (
@@ -94,34 +112,43 @@ export default function QuestsPage() {
                   </h2>
                   {s.href && <Link href={s.href} className="-my-2 py-2 text-sm font-semibold text-volt">Шагнал харах</Link>}
                 </div>
-                <div className="space-y-2.5">
-                  <AnimatePresence initial={false} mode="popLayout">
-                    {s.items.map((q: any) => (
-                      <motion.div
-                        key={q.id}
-                        layout
-                        initial={{ opacity: 0, scale: 0.96 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.96 }}
-                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                      >
-                        <QuestCard quest={q} />
-                      </motion.div>
-                    ))}
-                  </AnimatePresence>
-                </div>
+                {s.cards ? (
+                  <QuestHand quests={s.items}>{s.title === withWrite && write}</QuestHand>
+                ) : (
+                  <div className={LIST}>
+                    <AnimatePresence initial={false} mode="popLayout">
+                      {s.items.map((q: any) => (
+                        <motion.div
+                          key={q.id}
+                          layout
+                          initial={{ opacity: 0, scale: 0.96 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.96 }}
+                          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                        >
+                          <QuestCard quest={q} />
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
+                  </div>
+                )}
               </section>
             ))
           )}
 
-          <Link href="/quests/create" className="press flex items-center gap-3 rounded-[1.25rem] border-2 border-dashed border-border p-4">
-            <PenLine size={24} className="flex-shrink-0 text-volt" aria-hidden="true" />
-            <span className="flex-1">
-              <span className="block text-[15px] font-bold">Өөрөө quest зохио</span>
-              <span className="block text-[13px] text-muted-foreground">Админ баталбал бүгд хийнэ, чи шагнал авна</span>
-            </span>
-            <ChevronRight size={20} className="text-muted-foreground" aria-hidden="true" />
-          </Link>
+          {!isLoading && !withWrite && write}
+
+          {sections.length > 0 && !inLobby && !teamsLoading && (
+            <Link href="/lobbies" className="game-card flex items-center gap-4 p-4 xl:hidden">
+              <Swords size={30} className="flex-shrink-0 text-neon-pink" aria-hidden="true" />
+              <span className="flex-1">
+                <span className="block text-[15px] font-bold leading-snug">Багтай бол quest олон болно</span>
+                <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">Өдөр бүр багт чинь шинэ quest ирнэ, хийсэн бүр боссыг цохино</span>
+              </span>
+              <ChevronRight size={20} className="flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+            </Link>
+          )}
+          {!isLoading && sections.length > 0 && <p className="text-[13px] text-muted-foreground">Шинэ quest өглөө бүр 7 цагт ирнэ.</p>}
         </div>
       </div>
     </>

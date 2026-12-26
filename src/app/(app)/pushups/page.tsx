@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import useSWR from "swr";
 import { Coins, Lock } from "lucide-react";
+import PushUpFigure from "@/components/PushUpFigure";
+import QuestsNext from "@/components/QuestsNext";
 import TopBar from "@/components/TopBar";
 import { toast } from "sonner";
 import { fetchJson, useUser } from "@/lib/swr";
@@ -11,7 +13,7 @@ import { fetchJson, useUser } from "@/lib/swr";
 const PushUpCounter = dynamic(() => import("@/components/PushUpCounter"), {
   ssr: false,
   loading: () => (
-    <div className="aspect-[3/4] sm:aspect-[4/3] w-full max-w-xl mx-auto rounded-2xl bg-secondary animate-pulse" />
+    <div className="aspect-[3/4] sm:aspect-[4/3] w-full max-w-xl mx-auto rounded-2xl bg-secondary animate-pulse lg:aspect-[16/9] lg:max-w-none" />
   ),
 });
 
@@ -59,17 +61,18 @@ export default function PushUpsPage() {
     <>
       <TopBar title="Суниалт" showBack />
 
-      <div className="mx-auto max-w-xl px-4 py-5">
+      <div className="mx-auto max-w-xl px-4 py-5 lg:max-w-none lg:px-8">
         {isLoading ? (
           error ? <p className="py-16 text-center text-muted-foreground">Уншиж чадсангүй. Хуудсаа дахин ачаална уу.</p> : <div className="skeleton-shimmer h-96 rounded-3xl" />
         ) : locked ? (
-          <div className="py-12 text-center">
-            <Lock size={48} strokeWidth={1.7} className="mx-auto text-neon-gold" aria-hidden="true" />
-            <h2 className="mt-4 font-display text-3xl font-black leading-tight">Булчин чинь амарч байна</h2>
+          <div className="py-8 text-center">
+            <PushUpFigure resting className="mx-auto w-64 lg:w-96" />
+            <h2 className="mt-4 inline-flex items-center gap-2.5 font-display text-3xl font-black leading-tight"><Lock size={26} className="flex-shrink-0 text-neon-gold" aria-hidden="true" /> Булчин чинь амарч байна</h2>
             <p className="mt-3 text-[17px] leading-relaxed text-muted-foreground">
               {status!.daysLeft} хоногийн дараа дахин нээгдэнэ: {fmt(status!.nextUnlockAt)}
             </p>
             <p className="mt-6 font-display text-xl font-bold">Нийт <span className="text-volt tnum">{status!.pushupTotalReps}</span> удаа суниалаа</p>
+            <QuestsNext className="mt-10" />
           </div>
         ) : (
           <>
@@ -99,7 +102,7 @@ export default function PushUpsPage() {
 
             <h3 className="mb-2 mt-7 font-bold">Зөв тоолуулах</h3>
             <ul className="list-disc space-y-1.5 pl-5 leading-relaxed text-muted-foreground marker:text-volt">
-              <li>Утсаа хажуу талдаа босоо тавьж, биеэ бүтнээр нь багтаа.</li>
+              <li>Утас эсвэл камераа хажуу талдаа тавьж, биеэ бүтнээр нь багтаа.</li>
               <li>Мөр, тохой, бугуй гурав зэрэг харагдах ёстой.</li>
               <li>Зорилгодоо хүрмэгц coin автоматаар орно. Дараа нь {status!.cooldownDays} хоног амарна.</li>
             </ul>

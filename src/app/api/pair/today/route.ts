@@ -31,6 +31,7 @@ export const POST = pairRoute(async (user, body) => {
   } else {
     await touchToday(pair, side, { Sticker: data.sticker });
     const sticker = stickerById(data.sticker)!;
-    tell(`${sticker.emoji} ${user.displayName}`, sticker.label);
+    // The label may hold a soft hyphen for its narrow button
+    tell(`${sticker.emoji} ${user.displayName}`, sticker.label.replace("\u00AD", ""));
   }
 });

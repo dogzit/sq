@@ -183,7 +183,7 @@ export const STICKERS = [
   { id: "tea", emoji: "🍵", label: "Цай уу" },
   { id: "warm", emoji: "🧣", label: "Дулаан хувцасла" },
   { id: "cookie", emoji: "🍪", label: "Чамд жигнэмэг" },
-  { id: "laugh", emoji: "😂", label: "Инээлгэчихлээ" },
+  { id: "laugh", emoji: "😂", label: "Инээлгэ\u00ADчихлээ" },
   { id: "proud", emoji: "🏆", label: "Чамаар бахархаж байна" },
   { id: "night", emoji: "🌙", label: "Сайхан амраарай" },
 ] as const;

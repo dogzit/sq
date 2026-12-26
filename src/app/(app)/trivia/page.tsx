@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import confetti from "canvas-confetti";
-import { Check, Coins, Flame, ListChecks, Plus, X, Zap } from "lucide-react";
+import { Brain, Check, Coins, Flame, ListChecks, Plus, X, Zap } from "lucide-react";
+import QuestsNext from "@/components/QuestsNext";
 import TopBar from "@/components/TopBar";
 import UserAvatar from "@/components/UserAvatar";
 import { fetchJson, useUser } from "@/lib/swr";
@@ -86,6 +87,18 @@ export default function TriviaPage() {
     }
   }
 
+  // On a computer the keys 1 to 4 answer too. The next question already has the focus, so Enter goes on.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const i = Number(e.key) - 1;
+      if (e.metaKey || e.ctrlKey || e.altKey || !(i >= 0 && i < (current?.options.length ?? 0))) return;
+      if ((e.target as HTMLElement).closest("input, textarea, [contenteditable]")) return;
+      answer(i);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   function next() {
     setPicked(null);
     setResult(null);
@@ -109,16 +122,18 @@ export default function TriviaPage() {
         }
       />
 
-      <div className="mx-auto max-w-md px-4 py-5">
+      <div className="mx-auto max-w-md px-4 py-5 lg:max-w-none lg:px-8">
         {loading ? (
           <div className="skeleton-shimmer h-[26rem] rounded-3xl" />
         ) : questions.length === 0 ? (
-          <div className="py-16 text-center">
+          <div className="py-10 text-center">
+            <Brain size={64} strokeWidth={1.5} className="mx-auto mb-5 text-neon-violet" aria-hidden="true" />
             <h2 className="font-display text-2xl font-extrabold">{left === 0 ? "Өнөөдрийнх дууслаа" : "Бүгдэд нь хариулчихлаа"}</h2>
             <p className="mx-auto mt-2 max-w-xs text-muted-foreground">
               {left === 0 ? "Маргааш шинэ асуултууд ирнэ. Тэр болтол найзуудаа гацаах асуулт бичээд үз." : "Шинэ асуулт алга. Найзуудаа гацаах асуулт өөрөө бичээд үз."}
             </p>
             <Link href="/trivia/create" className="btn-game mt-6">Асуулт бичих</Link>
+            <QuestsNext className="mt-12" />
           </div>
         ) : done ? (
           <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="py-14 text-center">
@@ -134,6 +149,7 @@ export default function TriviaPage() {
             </p>
             <p className="mt-8 text-muted-foreground">Маргааш шинэ асуултууд ирнэ.</p>
             <Link href="/quests" className="btn-game mt-4">Quest хийх</Link>
+            <QuestsNext className="mt-12" />
           </motion.div>
         ) : (
           <>
@@ -158,14 +174,14 @@ export default function TriviaPage() {
                 exit={{ opacity: 0, x: -60 }}
                 transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
               >
-                <h2 className="mt-8 min-h-[7.5rem] font-display text-[1.6rem] font-extrabold leading-tight [overflow-wrap:anywhere]">{current.question}</h2>
+                <h2 className="mt-8 min-h-[7.5rem] font-display text-[1.6rem] font-extrabold leading-tight [overflow-wrap:anywhere] lg:text-4xl lg:leading-tight">{current.question}</h2>
                 <div className="mb-6 mt-3 flex items-center gap-2 text-sm text-muted-foreground">
                   {current.creator && <UserAvatar user={current.creator} size={24} linkToProfile={false} />} {current.creator?.displayName ?? "SIDEQUEST-ийн асуулт"}
                   <span className="ml-auto inline-flex items-center gap-1 font-bold text-volt tnum"><Zap size={15} fill="currentColor" aria-hidden="true" /> {current.xpReward}</span>
                   <span className="inline-flex items-center gap-1 font-bold text-neon-gold tnum"><Coins size={15} aria-hidden="true" /> {current.coinReward}</span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-2.5 lg:gap-4">
                   {current.options.map((opt, i) => {
                     const right = result?.correctIndex === i;
                     const wrong = !!result && picked === i && !right;
@@ -176,9 +192,10 @@ export default function TriviaPage() {
                         disabled={picked !== null}
                         animate={right ? { scale: [1, 1.05, 1] } : wrong ? { x: [0, -9, 9, -6, 6, 0] } : {}}
                         transition={{ duration: 0.4 }}
-                        className={`press flex min-h-28 flex-col justify-between gap-2 rounded-2xl p-3.5 text-left text-lg font-bold leading-snug transition-opacity ${TILE[i % 4]} ${result && !right && !wrong ? "opacity-30" : ""} ${picked !== null && !result && picked !== i ? "opacity-50" : ""}`}
+                        className={`press relative flex min-h-28 flex-col justify-between gap-2 rounded-2xl p-3.5 text-left text-lg font-bold leading-snug transition-opacity lg:min-h-36 lg:rounded-3xl lg:p-5 lg:pr-14 lg:text-xl ${TILE[i % 4]} ${result && !right && !wrong ? "opacity-30" : ""} ${picked !== null && !result && picked !== i ? "opacity-50" : ""}`}
                       >
                         <span className="[overflow-wrap:anywhere]">{opt}</span>
+                        <kbd className="absolute right-4 top-4 hidden h-8 w-8 items-center justify-center rounded-lg bg-black/12 font-display text-base lg:flex" aria-hidden="true">{i + 1}</kbd>
                         {right && <Check size={28} strokeWidth={3.4} aria-label="Зөв" />}
                         {wrong && <X size={28} strokeWidth={3.4} aria-label="Буруу" />}
                       </motion.button>
@@ -190,7 +207,7 @@ export default function TriviaPage() {
 
             <div className="mt-6 h-14" role="status">
               {result && (
-                <motion.button initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} onClick={next} autoFocus className="btn-game w-full !py-4 text-base">
+                <motion.button initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} onClick={next} autoFocus className="btn-game w-full !py-4 text-base lg:w-auto lg:!px-10">
                   {idx + 1 >= questions.length ? "Дүнгээ харах" : result.isCorrect ? "Зөв! Дараагийнх" : "Дараагийнх"}
                 </motion.button>
               )}

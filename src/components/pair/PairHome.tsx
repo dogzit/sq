@@ -46,27 +46,29 @@ export default function PairHome({ pair, refresh }: { pair: PairView; refresh: (
           </button>
         }
       />
-      <CityScene sky={weather?.sky} className="px-4 pb-5 pt-[5.25rem] text-center">
-        <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 16 }}>
-          <PairAvatars left={left} right={right} size={92} link />
-        </motion.div>
-        <p className="mt-3.5 font-semibold [text-shadow:0_1px_8px_rgba(0,0,0,.8)]">{left.displayName} ба {right.displayName}</p>
-        <button onClick={() => setSettings(true)} className="press mx-auto mt-1 block px-4 [text-shadow:0_3px_18px_rgba(0,0,0,.65)]">
-          {pair.days === 0 ? (
-            <span className="font-display text-[2.1rem] font-extrabold leading-tight">Өнөөдөр эхэллээ</span>
-          ) : (
-            <>
-              <span className="block font-display text-[4.6rem] font-black leading-[0.95] tnum"><CountUp value={pair.days} /></span>
-              <span className="mt-1 block font-display text-lg font-bold">{pair.metOn ? "хоног танилцсанаас хойш" : "хоног хамтдаа"}</span>
-            </>
-          )}
-        </button>
-        <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#0B0A12]/75 px-3.5 py-1.5 text-sm font-semibold">
-          <Heart size={15} fill="#FF6BA6" stroke="none" aria-hidden="true" />
-          {pair.milestone ? `Өнөөдөр яг ${pair.milestone}!` : `${pair.next.name} хүртэл ${pair.next.left} өдөр`}
-        </p>
+      <CityScene sky={weather?.sky} tree="phone" wordsLeft className="px-4 pb-5 pt-[5.25rem] text-center lg:mx-8 lg:grid lg:grid-cols-2 lg:items-center lg:gap-4 lg:rounded-[2rem] lg:px-6 lg:py-9">
+        <div>
+          <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 16 }}>
+            <PairAvatars left={left} right={right} size={92} link />
+          </motion.div>
+          <p className="mt-3.5 font-semibold [text-shadow:0_1px_8px_rgba(0,0,0,.8)]">{left.displayName} ба {right.displayName}</p>
+          <button onClick={() => setSettings(true)} className="press mx-auto mt-1 block px-4 [text-shadow:0_3px_18px_rgba(0,0,0,.65)]">
+            {pair.days === 0 ? (
+              <span className="font-display text-[2.1rem] font-extrabold leading-tight">Өнөөдөр эхэллээ</span>
+            ) : (
+              <>
+                <span className="block font-display text-[4.6rem] font-black leading-[0.95] tnum"><CountUp value={pair.days} /></span>
+                <span className="mt-1 block font-display text-lg font-bold">{pair.metOn ? "хоног танилцсанаас хойш" : "хоног хамтдаа"}</span>
+              </>
+            )}
+          </button>
+          <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#0B0A12]/75 px-3.5 py-1.5 text-sm font-semibold">
+            <Heart size={15} fill="#FF6BA6" stroke="none" aria-hidden="true" />
+            {pair.milestone ? `Өнөөдөр яг ${pair.milestone}!` : `${pair.next.name} хүртэл ${pair.next.left} өдөр`}
+          </p>
+        </div>
 
-        <div className="mx-auto mt-5 flex max-w-sm items-end gap-1 text-left">
+        <div className="mx-auto mt-5 flex max-w-sm items-end gap-1 text-left lg:mt-0">
           <button
             onClick={() => {
               buzz([12, 30, 12]);
@@ -81,22 +83,29 @@ export default function PairHome({ pair, refresh }: { pair: PairView; refresh: (
           </button>
           <div className="min-w-0 flex-1 pb-3">
             <p className="rounded-2xl rounded-bl-sm bg-white px-3.5 py-2.5 text-[15px] font-semibold leading-snug text-[#1B1230]">{petWords(pair)}</p>
-            <p className="mt-2.5 text-[13px] font-semibold [text-shadow:0_1px_6px_rgba(0,0,0,.9)]">
-              {petName}{pet.next ? `: ${pet.next - pet.days} өдрийн дараа өснө` : ": бүрэн өссөн"}
-            </p>
-            {pet.next && (
-              <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-[#0B0A12]/70">
-                <motion.div className="h-full rounded-full bg-[#FF6BA6]" initial={{ width: 0 }} animate={{ width: `${Math.max(6, (pet.days / pet.next) * 100)}%` }} transition={{ duration: 0.8, delay: 0.2 }} />
-              </div>
-            )}
+            {/* The lit windows of the city are behind this */}
+            <div className="mt-2 rounded-xl bg-[#0B0A12]/80 px-3 py-2">
+              <p className="text-[13px] font-semibold">
+                {petName}{pet.next ? `: ${pet.next - pet.days} өдрийн дараа өснө` : ": бүрэн өссөн"}
+              </p>
+              {pet.next && (
+                <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-white/15">
+                  <motion.div className="h-full rounded-full bg-[#FF6BA6]" initial={{ width: 0 }} animate={{ width: `${Math.max(6, (pet.days / pet.next) * 100)}%` }} transition={{ duration: 0.8, delay: 0.2 }} />
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </CityScene>
 
-      <div className="mx-auto max-w-xl space-y-10 px-4 pb-10 pt-7">
-        <PairToday pair={pair} refresh={refresh} />
-        <PairDates pair={pair} refresh={refresh} />
-        <PairDistance pair={pair} refresh={refresh} />
+      <div className="@container mx-auto max-w-xl space-y-10 px-4 pb-10 pt-7 lg:max-w-none lg:px-8 lg:pt-9">
+        <div className="space-y-10 @2xl:grid @2xl:grid-cols-2 @2xl:gap-10 @2xl:space-y-0">
+          <div className="min-w-0 space-y-10">
+            <PairToday pair={pair} refresh={refresh} />
+            <PairDistance pair={pair} refresh={refresh} />
+          </div>
+          <div className="min-w-0"><PairDates pair={pair} refresh={refresh} /></div>
+        </div>
 
         {pair.photos.length > 0 && (
           <section>
@@ -104,7 +113,7 @@ export default function PairHome({ pair, refresh }: { pair: PairView; refresh: (
             <p className="mt-0.5 text-sm text-muted-foreground">
               {pair.dates} болзоо. {pair.lastDate === 0 ? "Сүүлийнх нь өнөөдөр" : `Сүүлийнх нь ${pair.lastDate} өдрийн өмнө`}
             </p>
-            <ul className="hide-scrollbar -mx-4 mt-3 flex gap-4 overflow-x-auto px-5 pb-4 pt-2">
+            <ul className="hide-scrollbar -mx-4 mt-3 flex gap-4 overflow-x-auto px-5 pb-4 pt-2 lg:mx-0 lg:flex-wrap lg:gap-6 lg:px-1">
               {pair.photos.map((p, i) => (
                 <li key={p.id} className="w-40 flex-shrink-0 bg-[#FBF8F1] p-2 pb-3 text-[#1B1230] shadow-[0_10px_24px_-10px_rgba(0,0,0,.7)]" style={{ rotate: `${[-2.4, 1.6, -1, 2.2][i % 4]}deg` }}>
                   <div className="aspect-square bg-black"><MediaThumb url={p.url} type={p.type} alt={p.title} px={400} /></div>

@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { Backpack, Check, ChevronsDown, ChevronsUp, Clock, Coins, Gift, X } from "lucide-react";
+import { Check, ChevronsDown, ChevronsUp, Clock, Coins, Gift, X } from "lucide-react";
 import { toast } from "sonner";
 import CityScene from "@/components/boss/CityScene";
 import CountUp from "@/components/CountUp";
+import EarnList, { COIN_WAYS } from "@/components/EarnList";
+import EmptyState from "@/components/EmptyState";
 import ItemArt from "@/components/ItemArt";
 import PairAvatars from "@/components/pair/PairAvatars";
 import Sheet from "@/components/Sheet";
@@ -18,6 +20,7 @@ import { INVITE_FRAME } from "@/lib/invite-rules";
 import { isPairFrame, pairFrameBase, pairFrameHalf } from "@/lib/pair-content";
 import { effectPercent, timeLeft, type ItemType, type Rarity } from "@/lib/shop-catalog";
 import { ApiError, fetchJson, usePair, useShop, useUser } from "@/lib/swr";
+import { useWide } from "@/lib/use-wide";
 
 interface ShopItem {
   id: string;
@@ -91,6 +94,7 @@ export default function ShopPage() {
   const [busy, setBusy] = useState(false);
   const [people, setPeople] = useState<Person[] | null>(null);
   const [choosing, setChoosing] = useState(false);
+  const wide = useWide();
 
   const coins = user?.coins ?? 0;
   const mine = (item: ShopItem) => purchased.filter((p) => p.shopItemId === item.id && !p.used);
@@ -216,7 +220,7 @@ export default function ShopPage() {
     );
   };
 
-  const grid = (list: ShopItem[]) => <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">{list.map(card)}</ul>;
+  const grid = (list: ShopItem[]) => <ul className="grid grid-cols-3 gap-2.5 @md:grid-cols-4 @2xl:grid-cols-5">{list.map(card)}</ul>;
 
   return (
     <div className="relative">
@@ -232,165 +236,174 @@ export default function ShopPage() {
         }
       />
 
-      {/* Fitting room: whatever is picked below is worn here first */}
-      <CityScene className="flex h-72 flex-col items-center justify-end pb-6 text-center">
-        {/* What works on me right now, seen from every shelf */}
-        <ul className="absolute left-4 top-[calc(4.25rem+env(safe-area-inset-top))] space-y-1.5">
-          {effects.map((e) => {
-            const Arrow = e.multiplier >= 1 ? ChevronsUp : ChevronsDown;
-            return timeLeft(e.expiresAt) && (
-              <li key={e.id} className="flex items-center gap-1 rounded-lg bg-black/50 py-1 pl-1.5 pr-2 text-[13px] font-bold tnum">
-                <Arrow size={16} strokeWidth={3} aria-hidden="true" className={e.multiplier >= 1 ? "text-[#C8FF3D]" : "text-[#FF7AB2]"} /> XP {effectPercent(e.multiplier)}
-              </li>
-            );
-          })}
-        </ul>
-        <motion.div key={frame ?? "none"} initial={{ scale: 0.82, rotate: -6 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 380, damping: 15 }}>
-          {isPairFrame(picked?.value) ? duo(picked!.value, 104) : <UserAvatar user={me} size={116} linkToProfile={false} frameValue={frame} />}
-        </motion.div>
-        <div className="mt-3 font-display text-xl font-extrabold leading-tight [text-shadow:0_2px_10px_rgba(0,0,0,.6)]">{me.displayName}</div>
-        <div className="mt-1.5 h-8">
-          <AnimatePresence mode="wait">
-            {title && (
-              <motion.span key={title} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="inline-block">
-                <TitleTag title={title} size="lg" />
-              </motion.span>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8 lg:px-8 xl:grid-cols-[minmax(0,1fr)_23rem] xl:gap-x-10">
+        {/* Fitting room: whatever is picked on the shelves is worn here first. On a wide screen it stays beside them. */}
+        <div className="lg:sticky lg:top-[5.25rem] lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <CityScene className="flex h-72 flex-col items-center justify-end pb-6 text-center lg:h-[19rem] lg:rounded-[2rem]">
+            {/* What works on me right now, seen from every shelf */}
+            <ul className="absolute left-4 top-[calc(4.25rem+env(safe-area-inset-top))] space-y-1.5 lg:top-10">
+              {effects.map((e) => {
+                const Arrow = e.multiplier >= 1 ? ChevronsUp : ChevronsDown;
+                return timeLeft(e.expiresAt) && (
+                  <li key={e.id} className="flex items-center gap-1 rounded-lg bg-black/50 py-1 pl-1.5 pr-2 text-[13px] font-bold tnum">
+                    <Arrow size={16} strokeWidth={3} aria-hidden="true" className={e.multiplier >= 1 ? "text-[#C8FF3D]" : "text-[#FF7AB2]"} /> XP {effectPercent(e.multiplier)}
+                  </li>
+                );
+              })}
+            </ul>
+            <motion.div key={frame ?? "none"} initial={{ scale: 0.82, rotate: -6 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 380, damping: 15 }}>
+              {isPairFrame(picked?.value) ? duo(picked!.value, 104) : <UserAvatar user={me} size={116} linkToProfile={false} frameValue={frame} />}
+            </motion.div>
+            <div className="mt-3 rounded-xl bg-[#0B0A12]/70 px-3 py-1 font-display text-xl font-extrabold leading-tight">{me.displayName}</div>
+            <div className="mt-1.5 h-8">
+              <AnimatePresence mode="wait">
+                {title && (
+                  <motion.span key={title} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="inline-block">
+                    <TitleTag title={title} size="lg" />
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </div>
+          </CityScene>
+
+          <AnimatePresence>
+            {picked && (
+              <motion.div
+                key="counter"
+                initial={wide ? { y: 14, opacity: 0 } : { y: 220 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={wide ? { opacity: 0, transition: { duration: 0 } } : { y: 220 }}
+                transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                className="fixed inset-x-0 bottom-[calc(3.55rem+env(safe-area-inset-bottom))] z-[60] rounded-t-[1.5rem] border-t border-border bg-card px-4 pb-4 pt-3.5 lg:static lg:z-auto lg:mt-4 lg:rounded-[1.5rem] lg:border"
+              >
+                <div className="mx-auto max-w-xl">
+                  <div className="flex items-center gap-3.5">
+                    <motion.span key={picked.id} initial={{ scale: 0.6, rotate: -12 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 420, damping: 14 }} className="flex h-16 w-16 flex-shrink-0 items-center justify-center">
+                      {isPairFrame(picked.value) ? duo(picked.value, 32) : picked.itemType === "AVATAR_FRAME" ? <UserAvatar user={me} size={48} linkToProfile={false} frameValue={picked.value} /> : <ItemArt item={picked} size={58} />}
+                    </motion.span>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold leading-tight">
+                        {picked.name} <span className={`text-[13px] font-semibold ${(RARITY[picked.rarity] ?? RARITY.COMMON).text}`}>{(RARITY[picked.rarity] ?? RARITY.COMMON).mn}</span>
+                      </div>
+                      <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
+                        {isEffect(picked) && `${effectPercent(picked.value)} XP, ${picked.durationHours} цаг. `}{picked.description}.
+                      </p>
+                    </div>
+                    <button onClick={() => setPicked(null)} aria-label="Хаах" className="press -mr-2 flex h-11 w-11 flex-shrink-0 items-center justify-center self-start text-muted-foreground"><X size={20} aria-hidden="true" /></button>
+                  </div>
+
+                  <div className="mt-3 flex gap-2.5">
+                    {needsPair(picked) && <Link href="/pair" className="btn-game btn-pink flex-1 text-center">Эхлээд хостой болоорой</Link>}
+                    {!needsPair(picked) && mine(picked).length > 0 &&
+                      (isCosmetic(picked) ? (
+                        <button onClick={() => wear(picked, !worn(picked))} disabled={busy} className={`flex-1 ${worn(picked) ? "btn-game-outline" : "btn-game"}`}>{worn(picked) ? "Тайлах" : "Зүүх"}</button>
+                      ) : picked.itemType === "XP_BOOST" ? (
+                        <button onClick={() => user && use(picked, user.id, `${picked.durationHours} цаг ${effectPercent(picked.value)} XP`)} disabled={busy} className="btn-game flex-1">Асаах</button>
+                      ) : picked.itemType === "QUEST_REROLL" ? (
+                        <p className="flex flex-1 items-center text-sm leading-snug">Багийн quest нээгээд «Өөр quest-ээр солих» дар.</p>
+                      ) : (
+                        <button onClick={choosePerson} disabled={busy} className="btn-game flex-1">Хэнд?</button>
+                      ))}
+                    {toWin(picked) && <Link href={byFriend(picked) ? "/lobbies" : "/event"} className="btn-game btn-gold flex-1 text-center">{byFriend(picked) ? "Багтаа найзаа урих" : "Quest хийж авна"}</Link>}
+                    {!toWin(picked) && !needsPair(picked) && !(isCosmetic(picked) && mine(picked).length > 0) && (
+                      <button onClick={() => buy(picked)} disabled={coins < picked.price || busy} className="btn-game btn-gold inline-flex flex-1 items-center justify-center gap-2">
+                        <Coins size={18} aria-hidden="true" />
+                        {coins < picked.price ? `${(picked.price - coins).toLocaleString("en-US")} дутуу` : `${mine(picked).length > 0 ? "Дахиад" : "Авах"} ${picked.price.toLocaleString("en-US")}`}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
             )}
           </AnimatePresence>
+          {wide && !picked && (
+            <nav aria-labelledby="earn" className="mt-4 rounded-[1.5rem] border border-border bg-card px-2 pb-2 pt-4">
+              <h2 id="earn" className="px-2.5 pb-1 font-display text-lg font-bold">Coin хаанаас ирэх вэ?</h2>
+              <EarnList ways={COIN_WAYS} tone="text-neon-gold" />
+            </nav>
+          )}
         </div>
-      </CityScene>
 
-      <div className="sticky top-0 z-30 bg-background px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
-        <div role="tablist" aria-label="Дэлгүүрийн хэсэг" className="mx-auto grid max-w-xl grid-cols-4 gap-1 rounded-2xl bg-secondary p-1">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => {
-                setTab(t.id);
-                setPicked(null);
-              }}
-              className={`relative isolate min-h-11 rounded-xl text-sm font-bold transition-colors ${tab === t.id ? "text-ink" : "text-muted-foreground"}`}
-            >
-              {tab === t.id && <motion.span layoutId="shop-tab" className="absolute inset-0 -z-10 rounded-xl bg-volt" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
-              {t.label}
-              {t.id === "bag" && bag.length > 0 && <span className="ml-1 font-medium tnum">{bag.length}</span>}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className={`mx-auto max-w-xl px-4 pt-2 ${picked ? "pb-44" : "pb-6"}`}>
-        {(tab === "power" || tab === "bag") && effects.map((e) => {
-          const left = timeLeft(e.expiresAt);
-          if (!left) return null;
-          const up = e.multiplier >= 1;
-          const Arrow = up ? ChevronsUp : ChevronsDown;
-          return (
-            <p key={e.id} className="mb-3 flex items-center gap-3 rounded-2xl bg-secondary px-4 py-3">
-              <Arrow size={26} strokeWidth={2.6} aria-hidden="true" className={`flex-shrink-0 ${up ? "text-volt" : "text-neon-pink"}`} />
-              <span className="min-w-0 flex-1">
-                <span className="block font-bold leading-tight">XP {effectPercent(e.multiplier)}</span>
-                {e.from && <span className="block truncate text-[13px] text-muted-foreground">{e.from} {up ? "бэлэглэсэн" : "шоглосон"}</span>}
-              </span>
-              <span className="inline-flex flex-shrink-0 items-center gap-1 text-[13px] text-muted-foreground tnum"><Clock size={14} aria-hidden="true" /> {left}</span>
-            </p>
-          );
-        })}
-
-        {isLoading ? (
-          <div className="grid grid-cols-3 gap-2.5">{Array.from({ length: 9 }, (_, i) => <div key={i} className="skeleton-shimmer h-36 rounded-2xl" />)}</div>
-        ) : isError ? (
-          <div className="py-12 text-center">
-            <p className="text-muted-foreground">Дэлгүүрийг уншиж чадсангүй.</p>
-            <button onClick={() => mutate()} className="btn-game mt-4">Дахин оролдох</button>
-          </div>
-        ) : tab === "frames" ? (
-          <div className="space-y-8">
-            {grid(byPrice.filter((i) => i.itemType === "AVATAR_FRAME" && !isPairFrame(i.value)))}
-            <section>
-              <h2 className="font-display text-xl font-bold leading-tight">Хоёр хүнд</h2>
-              <p className="mb-3 mt-0.5 text-sm text-muted-foreground">Нэг нь авахад хоёуланд нь орно</p>
-              {grid(byPrice.filter((i) => i.itemType === "AVATAR_FRAME" && isPairFrame(i.value)))}
-            </section>
-          </div>
-        ) : tab === "titles" ? (
-          <ul className="space-y-2.5">{byPrice.filter((i) => i.itemType === "TITLE").map(card)}</ul>
-        ) : tab === "power" ? (
-          <div className="space-y-8">
-            {POWER.map((shelf) => (
-              <section key={shelf.type}>
-                <h2 className="font-display text-xl font-bold leading-tight">{shelf.title}</h2>
-                <p className="mb-3 mt-0.5 text-sm text-muted-foreground">{shelf.hint}</p>
-                {grid(byPrice.filter((i) => i.itemType === shelf.type))}
-              </section>
+        <div className="sticky top-0 z-30 bg-background px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] lg:top-[4.5rem] lg:px-0">
+          <div role="tablist" aria-label="Дэлгүүрийн хэсэг" className="mx-auto grid max-w-xl grid-cols-4 gap-1 rounded-2xl bg-secondary p-1 lg:max-w-none">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => {
+                  setTab(t.id);
+                  setPicked(null);
+                }}
+                className={`relative isolate min-h-11 rounded-xl text-sm font-bold transition-colors ${tab === t.id ? "text-ink" : "text-muted-foreground"}`}
+              >
+                {tab === t.id && <motion.span layoutId="shop-tab" className="absolute inset-0 -z-10 rounded-xl bg-volt" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+                {t.label}
+                {t.id === "bag" && bag.length > 0 && <span className="ml-1 font-medium tnum">{bag.length}</span>}
+              </button>
             ))}
           </div>
-        ) : bag.length === 0 ? (
-          <div className="py-12 text-center">
-            <Backpack size={44} strokeWidth={1.6} className="mx-auto text-muted-foreground" aria-hidden="true" />
-            <p className="mx-auto mt-3 max-w-xs text-muted-foreground">Цүнх хоосон байна. Quest хийж coin цуглуулаад дэлгүүрээс сонго.</p>
-          </div>
-        ) : (
-          <div className="space-y-8">
-            {bag.some((i) => !isCosmetic(i)) && grid(bag.filter((i) => !isCosmetic(i)))}
-            {bag.some((i) => i.itemType === "AVATAR_FRAME") && grid(bag.filter((i) => i.itemType === "AVATAR_FRAME"))}
-            {bag.some((i) => i.itemType === "TITLE") && <ul className="space-y-2.5">{bag.filter((i) => i.itemType === "TITLE").map(card)}</ul>}
-          </div>
-        )}
-      </div>
+        </div>
 
-      <AnimatePresence>
-        {picked && (
-          <motion.div
-            key="counter"
-            initial={{ y: 220 }}
-            animate={{ y: 0 }}
-            exit={{ y: 220 }}
-            transition={{ type: "spring", stiffness: 420, damping: 36 }}
-            className="fixed inset-x-0 bottom-[calc(3.55rem+env(safe-area-inset-bottom))] z-[60] rounded-t-[1.5rem] border-t border-border bg-card px-4 pb-4 pt-3.5"
-          >
-            <div className="mx-auto max-w-xl">
-              <div className="flex items-center gap-3.5">
-                <motion.span key={picked.id} initial={{ scale: 0.6, rotate: -12 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 420, damping: 14 }} className="flex h-16 w-16 flex-shrink-0 items-center justify-center">
-                  {isPairFrame(picked.value) ? duo(picked.value, 32) : picked.itemType === "AVATAR_FRAME" ? <UserAvatar user={me} size={48} linkToProfile={false} frameValue={picked.value} /> : <ItemArt item={picked} size={58} />}
-                </motion.span>
-                <div className="min-w-0 flex-1">
-                  <div className="font-bold leading-tight">
-                    {picked.name} <span className={`text-[13px] font-semibold ${(RARITY[picked.rarity] ?? RARITY.COMMON).text}`}>{(RARITY[picked.rarity] ?? RARITY.COMMON).mn}</span>
-                  </div>
-                  <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
-                    {isEffect(picked) && `${effectPercent(picked.value)} XP, ${picked.durationHours} цаг. `}{picked.description}.
-                  </p>
-                </div>
-                <button onClick={() => setPicked(null)} aria-label="Хаах" className="press -mr-2 flex h-11 w-11 flex-shrink-0 items-center justify-center self-start text-muted-foreground"><X size={20} aria-hidden="true" /></button>
-              </div>
+        <div className={`@container mx-auto w-full max-w-xl px-4 pt-2 lg:max-w-none lg:px-0 lg:pb-6 ${picked ? "pb-44" : "pb-6"}`}>
+          {(tab === "power" || tab === "bag") && effects.map((e) => {
+            const left = timeLeft(e.expiresAt);
+            if (!left) return null;
+            const up = e.multiplier >= 1;
+            const Arrow = up ? ChevronsUp : ChevronsDown;
+            return (
+              <p key={e.id} className="mb-3 flex items-center gap-3 rounded-2xl bg-secondary px-4 py-3">
+                <Arrow size={26} strokeWidth={2.6} aria-hidden="true" className={`flex-shrink-0 ${up ? "text-volt" : "text-neon-pink"}`} />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-bold leading-tight">XP {effectPercent(e.multiplier)}</span>
+                  {e.from && <span className="block truncate text-[13px] text-muted-foreground">{e.from} {up ? "бэлэглэсэн" : "шоглосон"}</span>}
+                </span>
+                <span className="inline-flex flex-shrink-0 items-center gap-1 text-[13px] text-muted-foreground tnum"><Clock size={14} aria-hidden="true" /> {left}</span>
+              </p>
+            );
+          })}
 
-              <div className="mt-3 flex gap-2.5">
-                {needsPair(picked) && <Link href="/pair" className="btn-game btn-pink flex-1 text-center">Эхлээд хостой болоорой</Link>}
-                {!needsPair(picked) && mine(picked).length > 0 &&
-                  (isCosmetic(picked) ? (
-                    <button onClick={() => wear(picked, !worn(picked))} disabled={busy} className={`flex-1 ${worn(picked) ? "btn-game-outline" : "btn-game"}`}>{worn(picked) ? "Тайлах" : "Зүүх"}</button>
-                  ) : picked.itemType === "XP_BOOST" ? (
-                    <button onClick={() => user && use(picked, user.id, `${picked.durationHours} цаг ${effectPercent(picked.value)} XP`)} disabled={busy} className="btn-game flex-1">Асаах</button>
-                  ) : picked.itemType === "QUEST_REROLL" ? (
-                    <p className="flex flex-1 items-center text-sm leading-snug">Багийн quest нээгээд «Өөр quest-ээр солих» дар.</p>
-                  ) : (
-                    <button onClick={choosePerson} disabled={busy} className="btn-game flex-1">Хэнд?</button>
-                  ))}
-                {toWin(picked) && <Link href={byFriend(picked) ? "/lobbies" : "/event"} className="btn-game btn-gold flex-1 text-center">{byFriend(picked) ? "Багтаа найзаа урих" : "Quest хийж авна"}</Link>}
-                {!toWin(picked) && !needsPair(picked) && !(isCosmetic(picked) && mine(picked).length > 0) && (
-                  <button onClick={() => buy(picked)} disabled={coins < picked.price || busy} className="btn-game btn-gold inline-flex flex-1 items-center justify-center gap-2">
-                    <Coins size={18} aria-hidden="true" />
-                    {coins < picked.price ? `${(picked.price - coins).toLocaleString("en-US")} дутуу` : `${mine(picked).length > 0 ? "Дахиад" : "Авах"} ${picked.price.toLocaleString("en-US")}`}
-                  </button>
-                )}
-              </div>
+          {isLoading ? (
+            <div className="grid grid-cols-3 gap-2.5 @md:grid-cols-4 @2xl:grid-cols-5">{Array.from({ length: 12 }, (_, i) => <div key={i} className="skeleton-shimmer h-36 rounded-2xl" />)}</div>
+          ) : isError ? (
+            <div className="py-12 text-center">
+              <p className="text-muted-foreground">Дэлгүүрийг уншиж чадсангүй.</p>
+              <button onClick={() => mutate()} className="btn-game mt-4">Дахин оролдох</button>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          ) : tab === "frames" ? (
+            <div className="space-y-8">
+              {grid(byPrice.filter((i) => i.itemType === "AVATAR_FRAME" && !isPairFrame(i.value)))}
+              <section>
+                <h2 className="font-display text-xl font-bold leading-tight">Хоёр хүнд</h2>
+                <p className="mb-3 mt-0.5 text-sm text-muted-foreground">Нэг нь авахад хоёуланд нь орно</p>
+                {grid(byPrice.filter((i) => i.itemType === "AVATAR_FRAME" && isPairFrame(i.value)))}
+              </section>
+            </div>
+          ) : tab === "titles" ? (
+            <ul className="grid gap-2.5 @2xl:grid-cols-2">{byPrice.filter((i) => i.itemType === "TITLE").map(card)}</ul>
+          ) : tab === "power" ? (
+            <div className="grid gap-x-8 gap-y-8 @2xl:grid-cols-2">
+              {POWER.map((shelf) => (
+                <section key={shelf.type} className="@container min-w-0">
+                  <h2 className="font-display text-xl font-bold leading-tight">{shelf.title}</h2>
+                  <p className="mb-3 mt-0.5 text-sm text-muted-foreground">{shelf.hint}</p>
+                  {grid(byPrice.filter((i) => i.itemType === shelf.type))}
+                </section>
+              ))}
+            </div>
+          ) : bag.length === 0 ? (
+            <EmptyState title="Цүнх чинь хоосон байна" text="Quest хийж coin цуглуулаад дэлгүүрээс сонго. Авсан юм бүр энд хадгалагдана.">
+              <Link href="/quests" className="btn-game">Quest сонгох</Link>
+            </EmptyState>
+          ) : (
+            <div className="space-y-8">
+              {bag.some((i) => !isCosmetic(i)) && grid(bag.filter((i) => !isCosmetic(i)))}
+              {bag.some((i) => i.itemType === "AVATAR_FRAME") && grid(bag.filter((i) => i.itemType === "AVATAR_FRAME"))}
+              {bag.some((i) => i.itemType === "TITLE") && <ul className="grid gap-2.5 @2xl:grid-cols-2">{bag.filter((i) => i.itemType === "TITLE").map(card)}</ul>}
+            </div>
+          )}
+        </div>
+      </div>
 
       <Sheet open={choosing} onClose={() => setChoosing(false)} title={picked?.itemType === "DEBUFF" ? "Хэнийг шоглох вэ?" : "Хэнд өгөх вэ?"}>
         {!people ? (

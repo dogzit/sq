@@ -17,7 +17,7 @@ import { sendPair } from "./send";
 import { findMe, type Spot } from "./where";
 
 /** `near`: both live where the places are */
-function IdeaFace({ idea, here, near }: { idea: DateIdea; here: Spot | null; near: boolean }) {
+export function IdeaFace({ idea, here, near }: { idea: DateIdea; here: Spot | null; near: boolean }) {
   const { emoji, rest } = splitLeadingEmoji(idea.title);
   const place = near ? placeOf(idea, here) : null;
   return (
