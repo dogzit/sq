@@ -7,6 +7,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PrismaClient, type User } from "@/generated/prisma/client";
+import { FEATURES, SOON_ANSWER } from "@/lib/features";
 import { LEGAL_VERSION } from "@/lib/legal";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -74,7 +75,9 @@ vi.mock("@/lib/weather", () => ({ getWeather: async () => null }));
 const party = vi.hoisted(() => ({ event: null as import("@/lib/events").GameEvent | null }));
 vi.mock("@/lib/events", async (original) => {
   const real = await original<typeof import("@/lib/events")>();
-  return { ...real, liveEvent: () => party.event, shownEvent: () => party.event };
+  // The week of an event has a boss of its own, so the real weeks are moved far away
+  const EVENTS = real.EVENTS.map((e) => ({ ...e, first: "2001-01-01", last: "2001-01-07" }));
+  return { ...real, EVENTS, liveEvent: () => party.event, shownEvent: () => party.event };
 });
 
 type Handler = (req: Request, ctx: { params: Promise<never> }) => Promise<Response>;
@@ -1139,6 +1142,11 @@ describe.skipIf(!url)("routes against Postgres", () => {
   });
 
   describe("a school class", () => {
+    // The site may keep this door closed. What is behind it must work all the same.
+    const door = FEATURES.classes;
+    beforeAll(() => void (FEATURES.classes = "open"));
+    afterAll(() => void (FEATURES.classes = door));
+
     const student = async (age = 16) => {
       const u = await makeUser({ birthDate: new Date(birthday(age)) });
       await db.guardianConsent.create({ data: { userId: u.id, email: `p-${u.username}@test.local`, tokenHash: `h-${u.id}`, status: "GRANTED" } });
@@ -1169,6 +1177,21 @@ describe.skipIf(!url)("routes against Postgres", () => {
       const { POST } = await import("@/app/api/submissions/[submissionId]/vote/route");
       return (await call(user, POST, { body: { verdict }, params: { submissionId } })).status;
     };
+
+    it("cannot be opened while the door is closed, except by an admin who tries it out", async () => {
+      const { POST: create } = await lobbies();
+      const body = { name: "10А", classroom: { school, note } };
+      FEATURES.classes = "soon";
+      try {
+        const { status, data } = await call(await makeUser(), create, { body });
+        expect(status).toBe(403);
+        expect(data.error).toBe(SOON_ANSWER);
+        expect((await call(await makeUser(), create, { body: { name: "Найзууд" } })).status).toBeLessThan(300);
+        expect((await call(await makeUser({ isAdmin: true }), create, { body })).status).toBeLessThan(300);
+      } finally {
+        FEATURES.classes = "open";
+      }
+    });
 
     it("is opened by a grown-up, and grows when an admin has checked it", async () => {
       const { POST: create, GET: list } = await lobbies();

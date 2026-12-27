@@ -9,10 +9,12 @@ import CityScene from "@/components/boss/CityScene";
 import HpBar from "@/components/boss/HpBar";
 import FourBosses from "@/components/contest/FourBosses";
 import PrizeTile from "@/components/PrizeTile";
+import Soon from "@/components/Soon";
 import TopBar from "@/components/TopBar";
 import type { ContestView } from "@/lib/contest";
 import { contestDays, healthOfFour, HIT, HITS_FOR_PRIZE, PRIZES, showScore, SMALL_CLASS } from "@/lib/contest-rules";
 import { eventWhen } from "@/lib/events";
+import { FEATURES } from "@/lib/features";
 import { buzz } from "@/lib/haptics";
 import { mongoliaDateKey } from "@/lib/mongolia-time";
 import { useContest } from "@/lib/swr";
@@ -186,6 +188,18 @@ const Pair = ({ children }: { children: React.ReactNode }) => <div className="sp
 
 /** Between two contests: what it is, what there is to win, and how a class gets in */
 function NoContest() {
+  if (FEATURES.classes === "soon") {
+    return (
+      <>
+        <TopBar showBack title="Тэмцээн" />
+        <div className="mx-auto max-w-2xl px-4 py-4 lg:max-w-none lg:px-8">
+          <Soon feature="classes" title="Анги ангиараа дөрвөн босстой" text="Хэдэн анги нийлж дөрвөн боссыг унагадаг тэмцээн. Хөгжүүлж байна, анги нээгдэхэд эхэлнэ.">
+            <Link href="/lobbies" className="btn-game">Одоо багаараа тулалдах</Link>
+          </Soon>
+        </div>
+      </>
+    );
+  }
   return (
     <div className="relative">
       <TopBar overlay showBack title="Тэмцээн" />

@@ -1,9 +1,11 @@
 import { randomInt } from "node:crypto";
+import { alarm } from "@/lib/alarm";
 import { prisma } from "@/lib/db";
 import { sendOtpEmail } from "@/lib/email";
 import { keepAlive } from "@/lib/keep-alive";
+import { CODE_MINUTES } from "@/lib/otp-rules";
 
-export const OTP_TTL_MS = 5 * 60 * 1000;
+export const OTP_TTL_MS = CODE_MINUTES * 60 * 1000;
 /** Wrong entries allowed per code. */
 export const OTP_MAX_ATTEMPTS = 5;
 /** Codes one account can request per hour, whatever IP the requests come from. */
@@ -45,7 +47,8 @@ export async function issueUserOtp(user: { id: string; email: string }): Promise
       data: { code, userId: user.id, expiresAt: new Date(Date.now() + OTP_TTL_MS) },
     }),
   ]);
-  keepAlive(sendOtpEmail(user.email, code));
+  // Whether this address has an account is nobody's business, so a failure is told to the admins only
+  keepAlive(sendOtpEmail(user.email, code).catch((e) => alarm("code by mail", e)));
   return true;
 }
 

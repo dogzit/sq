@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { alarm } from "@/lib/alarm";
 import { prisma } from "@/lib/db";
 import { startSession } from "@/lib/auth";
 import { OTP_MAX_ATTEMPTS, consumeUserOtp, findUserByEmail, normalizeEmail } from "@/lib/otp";
@@ -91,7 +92,7 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
-    console.error("OTP verify error:", error);
+    alarm("POST /api/auth/otp/verify", error);
     return NextResponse.json({ error: "Баталгаажуулалт амжилтгүй боллоо" }, { status: 500 });
   }
 }

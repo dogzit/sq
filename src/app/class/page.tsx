@@ -7,10 +7,12 @@ import CityScene from "@/components/boss/CityScene";
 import FourBosses from "@/components/contest/FourBosses";
 import PillarIcon from "@/components/PillarIcon";
 import QrCode from "@/components/QrCode";
-import { appBaseUrl } from "@/lib/app-url";
+import { StateTag } from "@/components/Soon";
+import { addressForPeople } from "@/lib/app-url";
 import { getSessionUser } from "@/lib/auth";
 import { CLASS_QUESTS } from "@/lib/class-quests";
 import { CLASS_SIZE, TEAM_SIZE } from "@/lib/classroom-rules";
+import { isClosed } from "@/lib/features";
 import { CONTACT_EMAIL } from "@/lib/legal";
 import { PILLAR_INFO } from "@/lib/pillars";
 import { StartClass, TellTeacher } from "./ClassButtons";
@@ -63,8 +65,20 @@ function Poster({ url }: { url: string }) {
   );
 }
 
+/** While classes are closed: no button that leads to a locked door, but a way for a teacher to be among the first */
+const NotYet = () => (
+  <div className="max-w-[34rem]">
+    <StateTag feature="classes" className="!px-3 !py-1.5 !text-sm" />
+    <p className="mt-3 text-[17px] font-semibold leading-relaxed [text-shadow:0_1px_10px_rgba(0,0,0,.6)]">
+      Анги үүсгэх хэсгийг хөгжүүлж байна. Эхлээд хэдэн ангитай туршина.{" "}
+      {CONTACT_EMAIL ? <>Ангиа туршилтад оруулах бол <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-4">бидэнд бичээрэй</a>.</> : "Ангиа туршилтад оруулах бол бидэнд хэлээрэй."}
+    </p>
+  </div>
+);
+
 export default async function ClassPage() {
   const user = await getSessionUser();
+  const closed = isClosed("classes", user);
   return (
     <main className="dark overflow-x-clip bg-[#0B0A12] text-[#F1EFF9]">
       <CityScene sky="season" moon={false}>
@@ -82,9 +96,9 @@ export default async function ClassPage() {
               <p className="mt-4 max-w-[34rem] text-[17px] font-medium leading-relaxed text-white/90 [text-shadow:0_1px_10px_rgba(0,0,0,.6)]">
                 SideQuest өдөр бүр ангид тань утасгүй хийх богино даалгавар өгнө. Сурагчид хийснээ бие биедээ баталж, долоо хоногийн боссыг ангиараа ялна. Үнэгүй.
               </p>
-              <div className="mt-6"><StartClass signedIn={!!user} /></div>
+              <div className="mt-6">{closed ? <NotYet /> : <StartClass signedIn={!!user} />}</div>
             </div>
-            <Poster url={`${appBaseUrl() ?? ""}/class`} />
+            <Poster url={`${addressForPeople() ?? ""}/class`} />
           </div>
         </div>
       </CityScene>
@@ -157,7 +171,7 @@ export default async function ClassPage() {
 
       <CityScene sky="clear" moon={false} className="px-5 pb-4 pt-24 text-center">
         <h2 className="mx-auto max-w-2xl font-display text-[clamp(1.9rem,7vw,3.2rem)] font-black leading-[1.05] [text-wrap:balance]">Босс танай ангийг хүлээж байна</h2>
-        <div className="mt-8"><StartClass signedIn={!!user} /></div>
+        <div className="mt-8 flex justify-center">{closed ? <NotYet /> : <StartClass signedIn={!!user} />}</div>
         <div className="mt-10">
           <p className="mb-3 font-semibold">Сурагч уу?</p>
           <TellTeacher />

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { alarm } from "@/lib/alarm";
 import { prisma } from "@/lib/db";
 import { startSession, verifyPassword } from "@/lib/auth";
 import { findUserByEmail, issueUserOtp, normalizeEmail } from "@/lib/otp";
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
-    console.error("Login error:", error);
+    alarm("POST /api/auth/login", error);
     return NextResponse.json({ error: "Серверийн алдаа" }, { status: 500 });
   }
 }

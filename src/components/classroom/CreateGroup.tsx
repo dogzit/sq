@@ -4,10 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { House, School, Send, Users } from "lucide-react";
+import { House, Lock, School, Send, Users } from "lucide-react";
 import { toast } from "sonner";
 import ClassFields, { field, type ClassForm } from "@/components/classroom/ClassFields";
+import Soon from "@/components/Soon";
 import { shareClassPage } from "@/components/classroom/share";
+import { isClosed } from "@/lib/features";
 import { isMinor } from "@/lib/legal";
 import { FAMILY_NAME, TEAM_SIZE } from "@/lib/classroom-rules";
 import { ApiError, fetchJson, useLobbies, useUser } from "@/lib/swr";
@@ -36,6 +38,7 @@ export default function CreateGroup({ first, focus = true, className = "mt-4" }:
   const [classroom, setClassroom] = useState<ClassForm>({ school: "", note: "" });
   const [busy, setBusy] = useState(false);
   const inClass = kind === "class";
+  const noClasses = isClosed("classes", user);
   const name = names[kind];
 
   async function create(e: React.FormEvent) {
@@ -62,12 +65,17 @@ export default function CreateGroup({ first, focus = true, className = "mt-4" }:
         {KINDS.map(({ key, label, icon: Icon }) => (
           <button key={key} role="radio" aria-checked={kind === key} onClick={() => setKind(key)} className={`relative isolate inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl text-[15px] font-bold transition-colors ${kind === key ? "text-ink" : "text-muted-foreground"}`}>
             {kind === key && <motion.span layoutId="group-kind" className="absolute inset-0 -z-10 rounded-xl bg-volt" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
-            <Icon size={19} className="hidden @xs:block" aria-hidden="true" /> {label}
+            {key === "class" && noClasses ? <Lock size={17} className="hidden @xs:block" aria-hidden="true" /> : <Icon size={19} className="hidden @xs:block" aria-hidden="true" />} {label}
           </button>
         ))}
       </div>
 
-      {inClass && user && isMinor(user.birthDate && new Date(user.birthDate)) ? (
+      {inClass && noClasses ? (
+        <Soon bare feature="classes" title="Ангиараа тоглодог болно" text="Багш нэг кодоор ангиа оруулна, ангиараа босстой тулалдана. Хөгжүүлж байна. Эхлээд хэдэн ангитай туршаад, дараа нь бүгдэд нээнэ.">
+          <Link href="/class" className="btn-game-outline">Ямар байх вэ?</Link>
+          <button onClick={() => setKind("friends")} className="btn-game">Найзуудаараа эхлэх</button>
+        </Soon>
+      ) : inClass && user && isMinor(user.birthDate && new Date(user.birthDate)) ? (
         <div className="mt-5">
           <h3 className="font-display text-xl font-extrabold leading-tight">Ангийг багш нь үүсгэдэг</h3>
           <p className="mt-2 text-[15px] leading-snug text-muted-foreground">Энэ хуудсыг ангийн багшдаа явуул. Багш чинь анги үүсгээд, бүгдийг чинь нэг кодоор оруулна.</p>

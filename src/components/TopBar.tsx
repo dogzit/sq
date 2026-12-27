@@ -5,7 +5,9 @@ import Link from "next/link";
 import { Bell } from "lucide-react";
 import BackButton from "@/components/BackButton";
 import HolidayString from "@/components/holiday/HolidayString";
+import { StateTag } from "@/components/Soon";
 import ThemeToggle from "@/components/ThemeToggle";
+import type { Feature } from "@/lib/features";
 import { inSideMenu } from "@/lib/places";
 import { useNotifications } from "@/lib/swr";
 
@@ -17,10 +19,12 @@ interface TopBarProps {
   rightAction?: React.ReactNode;
   /** Lies over the page's own scene instead of above it. */
   overlay?: boolean;
+  /** A page that is not finished says so beside its name */
+  feature?: Feature;
 }
 
 /** The name of the page. On a computer the bell and the theme live in the side menu, and no page lies under the bar. */
-export default function TopBar({ title, wideTitle, showBack, rightAction, overlay }: TopBarProps) {
+export default function TopBar({ title, wideTitle, showBack, rightAction, overlay, feature }: TopBarProps) {
   const pathname = usePathname();
   const inMenu = inSideMenu(pathname);
   const { unreadCount } = useNotifications();
@@ -40,6 +44,8 @@ export default function TopBar({ title, wideTitle, showBack, rightAction, overla
         <h1 className="truncate font-display text-[1.05rem] font-bold lg:text-2xl lg:font-extrabold">
           {wideTitle ? <><span className="lg:hidden">{title}</span><span className="hidden lg:inline">{wideTitle}</span></> : title}
         </h1>
+        {/* Beside a button the name would have no room left on a phone, so such a page shows the tag below */}
+        {feature && <StateTag feature={feature} className={`ml-1.5 ${rightAction ? "max-lg:hidden" : ""}`} />}
       </div>
       <div className="flex flex-shrink-0 items-center gap-1">
         {rightAction}

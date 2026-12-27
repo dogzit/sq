@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { toast } from "sonner";
 import { ChevronDown, CloudFog, LocateFixed, Plus, PowerOff, Radio, UsersRound, Zap } from "lucide-react";
+import { StateTag } from "@/components/Soon";
 import TopBar from "@/components/TopBar";
 import UserAvatar from "@/components/UserAvatar";
 import { FadeIn } from "@/components/AnimatedList";
@@ -315,6 +316,7 @@ export default function MapPage() {
       <TopBar
         showBack
         title="Хаана"
+        feature="map"
         rightAction={
           // Without a team nobody could see me anyway
           team && <button
@@ -332,7 +334,7 @@ export default function MapPage() {
         <div className={`flex-shrink-0 px-4 pt-3 pb-2 lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:p-0 ${team ? "" : "max-lg:hidden"}`}>
           {team && (
             <div className="flex items-center gap-2">
-              <div className="relative flex-1">
+              <div className="relative min-w-0 flex-1">
                 <select
                   value={selectedLobby}
                   onChange={(e) => setSelectedLobby(e.target.value)}
@@ -348,6 +350,7 @@ export default function MapPage() {
               <div className="flex h-11 items-center gap-2 whitespace-nowrap rounded-xl bg-secondary px-3.5 text-sm font-semibold">
                 <span className={`h-2.5 w-2.5 rounded-full ${onlineCount ? "bg-neon-green" : "bg-muted-foreground"}`} /> {onlineCount} гадаа
               </div>
+              <StateTag feature="map" className="h-11 rounded-xl px-3 lg:hidden" />
             </div>
           )}
 

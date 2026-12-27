@@ -4,7 +4,7 @@ import Toasts from "@/components/Toasts";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { HOLIDAY_SCRIPT } from "@/lib/holidays";
 import "./globals.css";
-import { appBaseUrl } from "@/lib/app-url";
+import { addressForPeople } from "@/lib/app-url";
 
 // Ө and Ү live in the cyrillic-ext subset. Without it Mongolian text falls back to another font.
 // Many display fonts lack these two letters even in that subset: check them before changing Tektur.
@@ -25,7 +25,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 // The picture of a shared link needs a whole address
-const site = appBaseUrl();
+const site = addressForPeople();
 
 export const metadata: Metadata = {
   metadataBase: site ? new URL(site) : null,

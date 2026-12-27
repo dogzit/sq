@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { alarm } from "@/lib/alarm";
 import { hashPassword } from "@/lib/auth";
 import { sendOtpEmail } from "@/lib/email";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { inviterOf } from "@/lib/invites";
 import { LEGAL_VERSION, isMinor } from "@/lib/legal";
+import { mailProblem } from "@/lib/mail-problem";
 import { OTP_TTL_MS, generateOtp, normalizeEmail } from "@/lib/otp";
 import { rateLimit, rateLimitByIp } from "@/lib/rate-limit";
 import { guardianProblem, registerSchema } from "@/lib/validations";
@@ -80,8 +82,7 @@ export async function POST(request: Request) {
     try {
       await sendOtpEmail(email, code);
     } catch (e) {
-      console.error("[register] code email failed:", e instanceof Error ? e.message : e);
-      return NextResponse.json({ error: "Код явуулж чадсангүй. Хэдэн минутын дараа дахин оролдоно уу." }, { status: 503 });
+      return mailProblem("POST /api/auth/register", e);
     }
 
     return NextResponse.json({ needsVerification: true, email });
@@ -90,7 +91,7 @@ export async function POST(request: Request) {
     if (isUniqueViolation(error)) {
       return NextResponse.json({ error: "Хэрэглэгчийн нэр бүртгэлтэй байна" }, { status: 409 });
     }
-    console.error("Register error:", error);
+    alarm("POST /api/auth/register", error);
     return NextResponse.json({ error: "Серверийн алдаа" }, { status: 500 });
   }
 }

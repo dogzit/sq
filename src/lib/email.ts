@@ -1,7 +1,8 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import nodemailer, { type Transporter } from "nodemailer";
-import { appBaseUrl } from "@/lib/app-url";
+import { addressForPeople } from "@/lib/app-url";
 import { CONTACT_EMAIL } from "@/lib/legal";
+import { CODE_MINUTES } from "@/lib/otp-rules";
 import { onWorkers } from "@/lib/workers";
 
 let _transporter: Transporter | null = null;
@@ -52,11 +53,11 @@ export async function sendOtpEmail(to: string, code: string) {
   return send({
     to,
     subject: `${code} бол чиний SIDEQUEST код`,
-    text: `Чиний код: ${code}\nКод 5 минут хүчинтэй. Чи хүсээгүй бол энэ захидлыг тоохгүй байж болно.`,
+    text: `Чиний код: ${code}\nКод ${CODE_MINUTES} минут хүчинтэй. Чи хүсээгүй бол энэ захидлыг тоохгүй байж болно.`,
     html: layout(`
       <h1 style="margin:0 0 16px;font-size:22px;line-height:1.25;">Чиний код</h1>
       <div style="font-size:38px;font-weight:900;letter-spacing:10px;background:#C8FF3D;color:#14170A;border-radius:14px;padding:18px 8px 18px 18px;text-align:center;">${escape(code)}</div>
-      <p style="margin:18px 0 0;color:#B9B4CC;font-size:15px;line-height:1.55;">5 минут хүчинтэй. Хэнд ч бүү хэл. Чи хүсээгүй бол энэ захидлыг тоохгүй байж болно.</p>`),
+      <p style="margin:18px 0 0;color:#B9B4CC;font-size:15px;line-height:1.55;">${CODE_MINUTES} минут хүчинтэй. Хэнд ч бүү хэл. Чи хүсээгүй бол энэ захидлыг тоохгүй байж болно.</p>`),
   });
 }
 
@@ -66,7 +67,7 @@ export async function sendNotificationEmail(params: {
   body: string;
   url?: string;
 }) {
-  const base = appBaseUrl();
+  const base = addressForPeople();
   const url = params.url && base ? `${base}${params.url}` : null;
   return send({
     to: params.to,
@@ -110,7 +111,7 @@ export async function sendEmergencyQuestEmail(
   lobbyName: string,
   expiresInMinutes: number
 ) {
-  const base = appBaseUrl();
+  const base = addressForPeople();
   const promises = to.map((email) =>
     send({
       to: email,

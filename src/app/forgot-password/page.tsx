@@ -97,11 +97,16 @@ export default function ForgotPasswordPage() {
     if (cooldown > 0) return;
     setCooldown(60);
     try {
-      await fetch("/api/auth/forgot-password", {
+      const res = await fetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
       });
+      if (!res.ok) {
+        setCooldown(0);
+        toast.error((await res.json().catch(() => null))?.error ?? "Илгээж чадсангүй");
+        return;
+      }
       toast.success("Код дахин илгээлээ");
     } catch {
       toast.error("Илгээж чадсангүй");

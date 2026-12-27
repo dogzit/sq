@@ -59,7 +59,7 @@ export default function PushUpsPage() {
 
   return (
     <>
-      <TopBar title="Суниалт" showBack />
+      <TopBar title="Суниалт" showBack feature="pushups" />
 
       <div className="mx-auto max-w-xl px-4 py-5 lg:max-w-none lg:px-8">
         {isLoading ? (

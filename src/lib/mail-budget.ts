@@ -2,8 +2,8 @@ import { prisma } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
 
 const DAY = 24 * 60 * 60 * 1000;
-/** Gmail stops at 500 a day. Sign-up codes and letters to parents need the rest of it. */
-const NOTICES_PER_DAY = 200;
+/** Gmail stops at 500 a day. Sign-up codes and letters to parents need the rest of it: whoever gets none of those cannot come in at all. */
+const NOTICES_PER_DAY = 60;
 const NOTICES_PER_PERSON = 3;
 
 /**

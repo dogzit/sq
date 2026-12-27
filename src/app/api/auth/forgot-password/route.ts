@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { alarm } from "@/lib/alarm";
 import { findUserByEmail, issueUserOtp } from "@/lib/otp";
 import { rateLimitByIp } from "@/lib/rate-limit";
 
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ sent: true });
   } catch (error) {
-    console.error("Forgot password error:", error);
+    alarm("POST /api/auth/forgot-password", error);
     return NextResponse.json({ error: "Сэргээх код илгээж чадсангүй" }, { status: 500 });
   }
 }

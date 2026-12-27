@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { checkAchievements } from "@/lib/achievements";
+import { SOON_ANSWER, isClosed } from "@/lib/features";
 import { keepAlive } from "@/lib/keep-alive";
 import { isMinor } from "@/lib/legal";
 import { freshCode } from "@/lib/lobbies";
@@ -49,6 +50,7 @@ export async function POST(request: Request) {
   const parsed = lobbyCreateSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
   const { name, classroom, family } = parsed.data;
+  if (classroom && isClosed("classes", user)) return NextResponse.json({ error: SOON_ANSWER }, { status: 403 });
   if (classroom && isMinor(user.birthDate)) {
     return NextResponse.json({ error: "Ангийг багш нь үүсгэнэ. Багшдаа хэлээрэй" }, { status: 403 });
   }

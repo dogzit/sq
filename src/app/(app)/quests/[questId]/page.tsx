@@ -19,6 +19,7 @@ import { CLASS_INFO } from "@/lib/character-class";
 import { toast } from "sonner";
 import { fitWidth } from "@/lib/media-url";
 import { verifyTakenToday } from "@/lib/photo-date";
+import { isOffline, reportError } from "@/lib/report-error";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 import MediaThumb from "@/components/MediaThumb";
 import QuestsNext from "@/components/QuestsNext";
@@ -33,6 +34,9 @@ const MAX_PHOTOS = 10; // including the primary one
 const MB = 1024 * 1024;
 /** Cloudinary makes videos smaller while they arrive, and it does that up to 40 MB */
 const MAX_VIDEO_MB = 40;
+/** Cloudinary takes no bigger photo. Before it leaves the phone it is drawn smaller, so a bigger one may be picked. */
+const MAX_PHOTO_MB = 10;
+const MAX_PICKED_PHOTO_MB = 60;
 
 /** One column on a phone. On a computer the quest stays at the left, and what people did with it is at the right. */
 const PAGE = "mx-auto max-w-2xl px-4 py-4 lg:grid lg:max-w-none lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8 lg:px-8 xl:grid-cols-[26rem_minmax(0,1fr)] xl:gap-12";
@@ -163,8 +167,9 @@ export default function QuestDetailPage() {
     const isImage = file.type.startsWith("image/");
     const isVideo = file.type.startsWith("video/");
     if (!isImage && !isVideo) { toast.error("Зураг эсвэл видео сонгоно уу"); return null; }
-    if (file.size > (isVideo ? MAX_VIDEO_MB : 10) * MB) {
-      toast.error(isVideo ? `Видео ${MAX_VIDEO_MB}MB-аас том байна. Богинохныг нь аваад үзээрэй` : "Зураг 10MB-аас бага байх ёстой");
+    // The camera of a new phone makes photos of 15 MB and more. They are drawn smaller before they leave, so only the size after that counts.
+    if (file.size > (isVideo ? MAX_VIDEO_MB : MAX_PICKED_PHOTO_MB) * MB) {
+      toast.error(isVideo ? `Видео ${MAX_VIDEO_MB}MB-аас том байна. Богинохныг нь аваад үзээрэй` : `Зураг ${MAX_PICKED_PHOTO_MB}MB-аас том байна. Өөрийг нь сонгоорой`);
       return null;
     }
     return { type: isVideo ? "VIDEO" : "IMAGE" };
@@ -244,6 +249,9 @@ export default function QuestDetailPage() {
   async function uploadToCloudinary(file: File): Promise<{ url: string; type: "IMAGE" | "VIDEO" }> {
     const isVideo = file.type.startsWith("video/");
     const resourceType: "image" | "video" = isVideo ? "video" : "image";
+    const small = await shrinkPhoto(file);
+    // Only a photo that this browser cannot read stays big
+    if (!isVideo && small.size > MAX_PHOTO_MB * MB) throw new Error(`Энэ зургийг багасгаж чадсангүй. ${MAX_PHOTO_MB}MB-аас бага зураг сонгоорой`);
 
     const signRes = await fetch("/api/cloudinary/sign", {
       method: "POST",
@@ -251,10 +259,10 @@ export default function QuestDetailPage() {
       body: JSON.stringify({ resourceType }),
     });
     const signData = await signRes.json();
-    if (!signRes.ok) throw new Error(signData.error || "Cloudinary signature авч чадсангүй");
+    if (!signRes.ok) throw new Error(signData.error || "Зураг илгээгдсэнгүй. Дахин оролдоно уу");
 
     const cloudForm = new FormData();
-    cloudForm.append("file", await shrinkPhoto(file));
+    cloudForm.append("file", small);
     cloudForm.append("api_key", signData.apiKey);
     cloudForm.append("timestamp", String(signData.timestamp));
     cloudForm.append("signature", signData.signature);
@@ -267,7 +275,8 @@ export default function QuestDetailPage() {
     );
     const uploadData = await uploadRes.json();
     if (!uploadRes.ok || !uploadData.secure_url) {
-      throw new Error(uploadData.error?.message || "Cloudinary upload амжилтгүй");
+      reportError("/quests upload", uploadData.error?.message ?? uploadRes.status);
+      throw new Error("Зураг илгээгдсэнгүй. Дахин оролдоно уу");
     }
     return { url: uploadData.secure_url, type: isVideo ? "VIDEO" : "IMAGE" };
   }
@@ -312,7 +321,7 @@ export default function QuestDetailPage() {
       }
       loadSubmissions();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Файл илгээхэд алдаа гарлаа");
+      toast.error(isOffline(e) ? "Интернэт тасарлаа. Зураг чинь энд хэвээр байна, дахин илгээгээрэй" : e instanceof Error ? e.message : "Файл илгээхэд алдаа гарлаа");
     } finally {
       setUploading(false);
     }
@@ -715,7 +724,7 @@ export default function QuestDetailPage() {
                     </button>
                     <p className="mt-3 hidden text-[15px] font-semibold lg:block">Зургаа энд чирж тавьж ч болно</p>
                     <p className="mt-3 text-[13px] leading-snug text-muted-foreground">
-                      Зөвхөн өнөөдөр авсан зураг эсвэл видео. Зураг 10MB, видео {MAX_VIDEO_MB}MB хүртэл.
+                      Зөвхөн өнөөдөр авсан зураг эсвэл видео. Видео {MAX_VIDEO_MB}MB хүртэл.
                     </p>
                     {quest.lobbyId && !quest.eventId && !mySubmission && (!quest.inClass || quest.iTeach) && (
                       <button onClick={() => setDice(true)} className="press mt-1 inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-semibold text-muted-foreground disabled:opacity-50">

@@ -4,14 +4,16 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { Crown, Flame, School, UserPlus } from "lucide-react";
+import { Crown, Flame, Lock, School, UserPlus } from "lucide-react";
 import ClassRanking from "@/components/classroom/ClassRanking";
+import Soon from "@/components/Soon";
 import TitleTag from "@/components/TitleTag";
 import TopBar from "@/components/TopBar";
 import CountUp from "@/components/CountUp";
 import EarnList, { teamWays, XP_WAYS } from "@/components/EarnList";
 import { SkeletonList } from "@/components/Skeleton";
 import UserAvatar from "@/components/UserAvatar";
+import { isClosed } from "@/lib/features";
 import { useLeaderboard, useLobbies, useUser } from "@/lib/swr";
 
 type Entry = {
@@ -87,6 +89,7 @@ function Leaderboard() {
   const { lobbies } = useLobbies();
   const { leaderboard, isLoading, isError } = useLeaderboard(lobbyId === CLASSES ? undefined : lobbyId || undefined);
   const list = leaderboard as Entry[];
+  const noClasses = isClosed("classes", user);
 
   const mine = list.findIndex((e) => e.id === user?.id);
   // The nearest person with more XP than me
@@ -104,12 +107,16 @@ function Leaderboard() {
             aria-pressed={lobbyId === l.id}
             className={`press inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-sm font-semibold ${lobbyId === l.id ? "bg-volt text-ink" : "bg-secondary text-secondary-foreground"}`}
           >
-            {l.id === CLASSES && <School size={17} aria-hidden="true" />} {l.name}
+            {l.id === CLASSES && (noClasses ? <Lock size={16} aria-hidden="true" /> : <School size={17} aria-hidden="true" />)} {l.name}
           </button>
         ))}
       </div>
 
-      {lobbyId === CLASSES ? (
+      {lobbyId === CLASSES && noClasses ? (
+        <Soon feature="classes" title="Ангиудын чансаа" text="Хамгийн олон хүн нь quest хийсэн анги тэргүүлнэ. Хөгжүүлж байна, анги нээгдэхэд энд гарна.">
+          <Link href="/class" className="btn-game-outline">Ямар байх вэ?</Link>
+        </Soon>
+      ) : lobbyId === CLASSES ? (
         <ClassRanking />
       ) : isLoading ? (
         <div className="mt-6"><SkeletonList count={5} /></div>

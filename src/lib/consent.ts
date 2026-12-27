@@ -1,13 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "@/lib/db";
-import { appBaseUrl } from "@/lib/app-url";
+import { alarm } from "@/lib/alarm";
+import { addressForPeople } from "@/lib/app-url";
 import { sendGuardianEmail } from "@/lib/email";
+import { MAIL_FAILED, MAIL_FULL, isMailFull } from "@/lib/mail-problem";
 import { rateLimit } from "@/lib/rate-limit";
 
 const DAY = 24 * 60 * 60 * 1000;
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export type AskResult = "sent" | "too-many" | "answered" | "mail-failed";
+export type AskResult = "sent" | "too-many" | "answered" | "mail-failed" | "mail-full";
 
 /** Email the parent a private link. Asking again replaces the link, and an answer closes the question. */
 export async function askGuardian(user: { id: string; displayName: string; username: string }, email: string): Promise<AskResult> {
@@ -27,18 +29,19 @@ export async function askGuardian(user: { id: string; displayName: string; usern
   });
   try {
     // The token sits behind the #, so browsers never send it to a server log
-    await sendGuardianEmail({ to: email, childName: user.displayName, username: user.username, link: `${appBaseUrl() ?? ""}/consent#${token}` });
+    await sendGuardianEmail({ to: email, childName: user.displayName, username: user.username, link: `${addressForPeople() ?? ""}/consent#${token}` });
     return "sent";
   } catch (e) {
-    console.error("[consent] mail failed:", e instanceof Error ? e.message : e);
-    return "mail-failed";
+    alarm("letter to a parent", e);
+    return isMailFull(e) ? "mail-full" : "mail-failed";
   }
 }
 
 export const ASK_ERRORS: Record<Exclude<AskResult, "sent">, { error: string; status: number }> = {
   "too-many": { error: "Өнөөдөр олон удаа явуулсан байна. Маргааш дахин оролдоорой.", status: 429 },
   answered: { error: "Эцэг эх чинь аль хэдийн хариулсан байна.", status: 409 },
-  "mail-failed": { error: "Захидал явуулж чадсангүй. Түр хүлээгээд дахин оролдоорой.", status: 503 },
+  "mail-failed": { error: MAIL_FAILED, status: 503 },
+  "mail-full": { error: MAIL_FULL, status: 503 },
 };
 
 export function findConsent(token: unknown) {

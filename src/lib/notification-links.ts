@@ -91,6 +91,8 @@ export function notificationHref(
       return "/admin/quest-templates";
     case "report_new":
       return "/admin/reports";
+    case "app_error":
+      return "/admin";
     case "class_request":
       return "/admin/lobbies";
     case "guardian_granted":

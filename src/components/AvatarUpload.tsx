@@ -2,7 +2,14 @@
 
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { isOffline } from "@/lib/report-error";
+import { shrinkPhoto } from "@/lib/shrink-photo";
 import AvatarFrame, { hasFrame } from "./AvatarFrame";
+
+/** A round picture is never shown bigger than this */
+const SIDE = 800;
+/** The server takes no body above 4.5 MB */
+const MAX_MB = 4;
 
 interface Props {
   avatarUrl?: string | null;
@@ -24,25 +31,22 @@ export default function AvatarUpload({ avatarUrl, displayName = "?", size = 80, 
       toast.error("Зөвхөн зураг сонгоно уу");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Зураг 5MB-аас бага байх ёстой");
-      return;
-    }
-
     setPreview(URL.createObjectURL(file));
     setUploading(true);
 
     try {
+      const small = await shrinkPhoto(file, SIDE);
+      if (small.size > MAX_MB * 1024 * 1024) throw new Error(`Зураг ${MAX_MB}MB-аас бага байх ёстой`);
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", small, "photo");
       const res = await fetch("/api/user/upload-pfp", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Алдаа гарлаа");
       toast.success("Профайл зураг шинэчлэгдлээ!");
       onUpload?.(data.avatarUrl);
       setPreview(null);
-    } catch (e: any) {
-      toast.error(e.message ?? "Хуулж чадсангүй");
+    } catch (e) {
+      toast.error(isOffline(e) ? "Интернэт алга байна. Дахин оролдоно уу" : e instanceof SyntaxError || !(e instanceof Error) ? "Хуулж чадсангүй" : e.message);
       setPreview(null);
     } finally {
       setUploading(false);

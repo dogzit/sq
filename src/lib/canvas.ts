@@ -1,7 +1,8 @@
 // What every drawn picture needs: story cards, posters and certificates. Everything happens in the browser.
+import { addressForPeople } from "@/lib/app-url";
 
 /** Where people find the app, as it is printed on pictures */
-export const SITE = (process.env.NEXT_PUBLIC_APP_URL || "https://zugazuni.vercel.app").replace(/^https?:\/\/|\/+$/g, "");
+export const SITE = (addressForPeople() ?? "https://quest.salyut.space").replace(/^https?:\/\/|\/+$/g, "");
 
 /** A drawing on the page as a picture for the canvas. Styles of the page do not come along, only attributes do. */
 export async function pictureOf(svg: SVGSVGElement, [x, y, w, h]: readonly number[], width: number, without?: string): Promise<HTMLImageElement> {

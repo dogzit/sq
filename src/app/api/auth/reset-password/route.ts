@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { alarm } from "@/lib/alarm";
 import { prisma } from "@/lib/db";
 import { hashPassword, startSession } from "@/lib/auth";
 import { consumeUserOtp, findUserByEmail } from "@/lib/otp";
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Reset password error:", error);
+    alarm("POST /api/auth/reset-password", error);
     return NextResponse.json({ error: "Нууц үг солих амжилтгүй боллоо" }, { status: 500 });
   }
 }

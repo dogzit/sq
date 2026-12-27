@@ -10,6 +10,7 @@ import CityOfLights from "@/components/city/CityOfLights";
 import HpBar from "@/components/boss/HpBar";
 import PillarIcon from "@/components/PillarIcon";
 import { QuestFace } from "@/components/QuestDeck";
+import { StateTag } from "@/components/Soon";
 import { buzz } from "@/lib/haptics";
 import { COPY, type Lang } from "@/lib/landing-copy";
 import { PILLARS, PILLAR_INFO } from "@/lib/pillars";
@@ -295,6 +296,7 @@ export default function Landing({ lang, stats }: { lang: Lang; stats: { quests: 
         </Link>
         <p className="mt-6">
           <Link href="/class" className="inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4"><School size={20} aria-hidden="true" /> {t.teacher}</Link>
+          <StateTag feature="classes" soon={lang === "en" ? "Coming soon" : undefined} className="ml-2 align-middle" />
         </p>
         <footer className="mt-72 -mx-5 bg-[#0B0A16] flex flex-wrap items-center justify-center gap-x-5 text-[13px] font-medium text-white/85">
           <Link href="/help" className="flex h-11 items-center">{t.help}</Link>

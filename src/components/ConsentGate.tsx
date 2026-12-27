@@ -5,6 +5,7 @@ import { mutate } from "swr";
 import { toast } from "sonner";
 import AuthScreen, { Field } from "@/components/auth/AuthScreen";
 import ConsentFields, { EMPTY_CONSENT, type ConsentForm } from "@/components/auth/ConsentFields";
+import WhileYouWait from "@/components/auth/WhileYouWait";
 import DeleteAccount from "@/components/DeleteAccount";
 import { CONTACT_EMAIL, type Need } from "@/lib/legal";
 import { ApiError, fetchJson, useUser } from "@/lib/swr";
@@ -115,6 +116,7 @@ function Waiting({ status, email }: { status: "PENDING" | "REFUSED" | null; emai
         <Field label="Хаяг буруу бол засаарай" type="email" value={address} onChange={(e) => setAddress(e.target.value)} required autoComplete="off" />
         <button type="submit" disabled={busy} className="btn-game w-full !py-4 text-base">{busy ? "Явуулж байна..." : "Захидал дахин явуулах"}</button>
       </form>
+      <WhileYouWait />
       <DeleteAccount />
     </AuthScreen>
   );

@@ -71,11 +71,15 @@ export default function VerifyPage() {
     setResending(true);
 
     try {
-      await fetch("/api/auth/otp/send", {
+      const res = await fetch("/api/auth/otp/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
       });
+      if (!res.ok) {
+        toast.error((await res.json().catch(() => null))?.error ?? "Илгээж чадсангүй");
+        return;
+      }
       toast.success("Шинэ код илгээлээ!");
       setCountdown(60);
       setCode("");

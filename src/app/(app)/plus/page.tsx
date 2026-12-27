@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Check, ChevronRight, Sparkles } from "lucide-react";
+import { Check, ChevronRight, Lock, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import TopBar from "@/components/TopBar";
 import Boss from "@/components/boss/Boss";
@@ -13,6 +13,7 @@ import { SkeletonList } from "@/components/Skeleton";
 import { currentAccent, setAccent } from "@/lib/accent";
 import { BOSSES, bossOfWeek } from "@/lib/bosses";
 import { useWeekKey } from "@/lib/clock";
+import { SOON } from "@/lib/features";
 import { buzz } from "@/lib/haptics";
 import { mongoliaDateKey } from "@/lib/mongolia-time";
 import { ACCENTS, BOSS_LOOKS, PLANS, QUEST_THEMES, type Accent, type Product } from "@/lib/plans";
@@ -99,7 +100,7 @@ export default function PlusPage() {
               <section>
                 <div className="flex items-end justify-between gap-4">
                   <h2 className={H2}>Plus, чамд</h2>
-                  <Price product="PLUS_30" />
+                  <Price product="PLUS_30" on={info.paymentsOn || canPay} />
                 </div>
                 <Link href="/quests/for-me" className="press mt-5 flex items-center gap-4 rounded-3xl bg-secondary p-5">
                   <Sparkles size={34} className="flex-shrink-0 text-volt" aria-hidden="true" />
@@ -127,7 +128,7 @@ export default function PlusPage() {
               <section>
                 <div className="flex items-end justify-between gap-4">
                   <h2 className={H2}>Багийн пасс</h2>
-                  <Price product="PARTY_PASS_30" />
+                  <Price product="PARTY_PASS_30" on={info.paymentsOn || canPay} />
                 </div>
                 <p className="mt-2 text-muted-foreground">Нэг хүн авбал бүх багт үйлчилнэ. Ахлагч нь сонгоно.</p>
                 {!lobby ? (
@@ -163,7 +164,9 @@ export default function PlusPage() {
   );
 }
 
-function Price({ product }: { product: Product }) {
+/** Until something can be bought a price would only raise questions */
+function Price({ product, on }: { product: Product; on: boolean }) {
+  if (!on) return <p className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-[#FFC83D] px-2.5 py-1.5 text-[13px] font-bold leading-none text-[#241800]"><Lock size={14} strokeWidth={2.6} aria-hidden="true" /> Төлбөр: {SOON.toLowerCase()}</p>;
   return <p className="flex-shrink-0 text-right font-display text-lg font-bold leading-tight tnum">{PLANS[product].price.toLocaleString("en-US")}₮<span className="block font-sans text-sm font-medium text-muted-foreground">{PLANS[product].days} хоног</span></p>;
 }
 

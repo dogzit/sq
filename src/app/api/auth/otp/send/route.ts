@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { sendOtpEmail } from "@/lib/email";
-import { keepAlive } from "@/lib/keep-alive";
+import { alarm } from "@/lib/alarm";
+import { mailProblem } from "@/lib/mail-problem";
 import { OTP_TTL_MS, findUserByEmail, generateOtp, issueUserOtp, normalizeEmail } from "@/lib/otp";
 import { rateLimit, rateLimitByIp } from "@/lib/rate-limit";
 
@@ -28,7 +29,12 @@ export async function POST(request: Request) {
         where: { email },
         data: { otpCode: code, attempts: 0, expiresAt: new Date(Date.now() + OTP_TTL_MS) },
       });
-      keepAlive(sendOtpEmail(email, code));
+      // Wait for the mail server, as the sign-up itself does: without the code nobody can go on
+      try {
+        await sendOtpEmail(email, code);
+      } catch (e) {
+        return mailProblem("POST /api/auth/otp/send", e);
+      }
       return NextResponse.json({ sent: true });
     }
 
@@ -39,7 +45,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ sent: true });
   } catch (error) {
-    console.error("OTP send error:", error);
+    alarm("POST /api/auth/otp/send", error);
     return NextResponse.json({ error: "Баталгаажуулах код илгээж чадсангүй" }, { status: 500 });
   }
 }
