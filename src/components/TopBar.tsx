@@ -31,6 +31,8 @@ export default function TopBar({ title, wideTitle, showBack, rightAction, overla
 
   return (
     <>
+    {/* The tab of the browser. React puts it into the head of the page. */}
+    <title>{!title || title === "SideQuest" ? "SIDEQUEST" : `${title} | SIDEQUEST`}</title>
     <header
       data-floor
       className={`z-40 flex h-[3.75rem] items-center justify-between px-4 lg:sticky lg:top-[env(safe-area-inset-top)] lg:h-[4.5rem] lg:border-0 lg:bg-background/90 lg:px-8 lg:text-foreground lg:backdrop-blur-xl ${

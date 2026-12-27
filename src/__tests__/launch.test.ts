@@ -1,6 +1,8 @@
 // @vitest-environment node
+import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { shortReason } from "@/lib/alarm";
+import { APP_ROOMS, isAppRoom } from "@/lib/app-rooms";
 import { addressForPeople, appBaseUrl } from "@/lib/app-url";
 import { FEATURES, isClosed } from "@/lib/features";
 import { isMailFull } from "@/lib/mail-problem";
@@ -56,5 +58,22 @@ describe("telling what went wrong", () => {
       expect(isOffline(new TypeError(text))).toBe(true);
     }
     expect(isOffline(new TypeError("x is not a function"))).toBe(false);
+  });
+});
+
+describe("the list of rooms behind the sign-in", () => {
+  const folders = (path: string) => readdirSync(path, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+
+  it("holds every page folder that visitors may not open", () => {
+    const open = [...readFileSync("src/proxy.ts", "utf8").matchAll(/^ {2}"\/([a-z-]+)\/?",$/gm)].map((match) => match[1]);
+    const top = folders("src/app").filter((name) => name !== "api" && !name.startsWith("(") && !open.includes(name));
+    expect(open).toContain("help");
+    expect([...APP_ROOMS].sort()).toEqual([...new Set([...folders("src/app/(app)"), ...top])].sort());
+  });
+
+  it("looks at the first part of the address only", () => {
+    expect(isAppRoom("/lobbies/abc/board")).toBe(true);
+    expect(isAppRoom("/certificate")).toBe(true);
+    for (const path of ["/", "/no-such-page", "/dashboards", "//dashboard"]) expect(isAppRoom(path)).toBe(false);
   });
 });

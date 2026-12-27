@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { isAppRoom } from "@/lib/app-rooms";
 import { getJwtSecret } from "@/lib/jwt-secret";
 import { SESSION_COOKIE, renewedToken, verifyToken } from "@/lib/session-token";
 
@@ -76,6 +77,9 @@ export default async function proxy(request: NextRequest) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    // An address with a typing mistake: "nothing here" helps, a sign-in does not.
+    // It is answered from an address that surely has no page, so no odd spelling can open a real one.
+    if (!isAppRoom(pathname)) return NextResponse.rewrite(new URL("/nothing-here", request.url));
     return NextResponse.redirect(new URL("/login", request.url));
   }
 

@@ -18,7 +18,7 @@ import { PILLAR_INFO } from "@/lib/pillars";
 import { StartClass, TellTeacher } from "./ClassButtons";
 
 export const metadata: Metadata = {
-  title: "Ангиараа · SIDEQUEST",
+  title: "Ангиараа",
   description: "Өдөр бүр ангиараа утасгүй хийх богино даалгавар. Багш нэг кодоор ангиа оруулна. Чатгүй, байршилгүй, үнэгүй.",
 };
 

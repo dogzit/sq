@@ -289,13 +289,13 @@ export default function Landing({ lang, stats }: { lang: Lang; stats: { quests: 
         </ul>
       </section>
 
-      <CityScene sky="clear" className="px-5 pb-4 pt-24 text-center">
+      <CityScene sky="clear" moon={false} className="px-5 pb-4 pt-24 text-center">
         <h2 className="mx-auto max-w-2xl font-display text-[clamp(1.9rem,7vw,3.4rem)] font-black leading-[1.05] [text-wrap:balance]">{t.endTitle}</h2>
         <Link href="/register" className="btn-game mt-8 inline-flex items-center gap-2 !px-7 !py-4 text-base">
           {t.start} <ArrowRight size={20} strokeWidth={2.6} aria-hidden="true" />
         </Link>
         <p className="mt-6">
-          <Link href="/class" className="inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4"><School size={20} aria-hidden="true" /> {t.teacher}</Link>
+          <Link href="/class" className="inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4"><School size={20} className="flex-shrink-0" aria-hidden="true" /> {t.teacher}</Link>
           <StateTag feature="classes" soon={lang === "en" ? "Coming soon" : undefined} className="ml-2 align-middle" />
         </p>
         <footer className="mt-72 -mx-5 bg-[#0B0A16] flex flex-wrap items-center justify-center gap-x-5 text-[13px] font-medium text-white/85">

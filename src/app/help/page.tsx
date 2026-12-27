@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Guide from "./Guide";
 
 export const metadata: Metadata = {
-  title: "Тусламж · SIDEQUEST",
+  title: "Тусламж",
   description: "Quest, босс, баг, streak, газрын зураг, нууцлал: бүх асуултын богино хариулт.",
 };
 

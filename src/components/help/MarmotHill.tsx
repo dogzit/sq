@@ -95,7 +95,7 @@ export default function MarmotHill({ bar, title, small }: { bar: React.ReactNode
         </div>
       </CityScene>
       {!small && (
-        <button onClick={() => next()} className="press relative z-10 mx-4 -mt-8 block min-h-[5.25rem] w-[calc(100%-2rem)] rounded-2xl border border-border bg-card px-4 pb-3 pt-[1.15rem] text-left shadow-[0_12px_32px_-18px_rgba(0,0,0,.9)] transition-colors hover:border-volt lg:absolute lg:bottom-8 lg:left-[4.5rem] lg:m-0 lg:w-[27rem]">
+        <button onClick={() => next()} className="press relative z-10 mx-4 -mt-8 mb-2.5 block min-h-[5.25rem] w-[calc(100%-2rem)] rounded-2xl border border-border bg-card px-4 pb-3 pt-[1.15rem] text-left shadow-[0_8px_18px_-12px_rgba(0,0,0,.55)] transition-colors hover:border-volt lg:absolute lg:bottom-8 lg:left-[4.5rem] lg:m-0 lg:w-[27rem]">
           <span className="absolute -top-3 left-3.5 rounded-lg bg-volt px-2.5 py-1 font-display text-[13px] font-extrabold leading-none text-ink">Мэргэн</span>
           <span className="block pr-6 text-[15px] font-medium leading-snug" aria-live="polite"><Said>{words}</Said></span>
           <ChevronDown size={20} strokeWidth={2.6} className="frame-bob absolute bottom-2.5 right-3 text-volt" aria-hidden="true" />
