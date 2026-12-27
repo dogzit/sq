@@ -58,7 +58,15 @@ DATABASE_URL=$TEST_DATABASE_URL npx prisma migrate deploy
 npm test
 ```
 
-GitHub runs the linter, the type check, the tests and the build for every push (`.github/workflows/ci.yml`). The branch `main` is protected: push to another branch first, wait for the green check, then push the same commit to `main`. Vercel builds the live site from `main`.
+GitHub runs the linter, the type check, the tests and the build for every push (`.github/workflows/ci.yml`). The branch `main` is protected: push to another branch first, wait for the green check, then push the same commit to `main`. Vercel builds zugazuni.vercel.app from `main`.
+
+## Cloudflare
+
+https://quest.salyut.space is the same app as the Worker `sidequest`, on the same database. `npm run cf:deploy` builds and publishes it; a push to `main` does not. Its settings are in `wrangler.jsonc`, its secrets are set with `npx wrangler secret put`. The build reads the same variables as `next build`, so set the `NEXT_PUBLIC_` ones first.
+
+- The daily jobs run only there (`triggers` in `wrangler.jsonc`). Do not add `crons` to `vercel.json` as well: every reminder would go out twice.
+- Mail goes through Cloudflare Email Service from `hello@quest.salyut.space`. Vercel still sends through Gmail.
+- Every request has its own Prisma client there, see `src/lib/db.ts`.
 
 ## Database changes
 
@@ -82,7 +90,8 @@ Add a migration under `prisma/migrations` and run `npx prisma migrate deploy`. D
 | `src/lib/city.ts`, `invites.ts`, `certificate.ts` and their `-rules.ts` | the city, the bracelet for bringing a friend, the certificate |
 | `src/lib/story.ts`, `canvas.ts` | pictures to share. `SITE` in `canvas.ts` is the address printed on them |
 | `src/lib/google.ts`, `signup.ts` | sign-in with Google, hidden until its keys are set, and how an account is made |
-| `src/lib/reminders.ts`, `src/app/api/cron`, `vercel.json` | the daily jobs |
+| `src/lib/reminders.ts`, `src/app/api/cron`, `cloudflare/worker.mjs` | the daily jobs |
+| `src/lib/salyut.ts`, `src/app/salyut` | people who come over from Salyut |
 | `src/lib/plus.ts`, `qpay.ts`, `plans.ts` | paid extras |
 | `src/lib/impact.ts`, `impact-export.ts` | public totals and the weekly CSV for admins |
 | `src/lib/legal.ts`, `legal-text.ts`, `consent.ts` | age rules, the terms and privacy texts, consent of a parent |

@@ -1,28 +1,16 @@
 {
-  "crons": [
-    {
-      "path": "/api/cron/safe-mode-daily",
-      "schedule": "0 0 * * *"
-    },
-    {
-      "path": "/api/cron/ai-daily-quests",
-      "schedule": "0 23 * * *"
-    },
-    {
-      "path": "/api/cron/reminders/morning",
-      "schedule": "0 2 * * *"
-    },
-    {
-      "path": "/api/cron/reminders/evening",
-      "schedule": "0 12 * * *"
-    }
-  ],
   "headers": [
     {
       "source": "/.well-known/assetlinks.json",
       "headers": [
-        { "key": "Content-Type", "value": "application/json" },
-        { "key": "Cache-Control", "value": "public, max-age=86400" }
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400"
+        }
       ]
     }
   ]

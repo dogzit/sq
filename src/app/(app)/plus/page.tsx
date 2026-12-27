@@ -91,7 +91,7 @@ export default function PlusPage() {
             {!info.paymentsOn && (
               <p className="rounded-2xl bg-volt px-5 py-4 text-ink">
                 <strong className="font-display text-lg font-black">{info.freeUntil ? `${till(info.freeUntil)} хүртэл бүгдэд үнэгүй.` : "Одоогоор бүгдэд нээлттэй."}</strong>
-                <span className="mt-1 block font-medium">{info.freeUntil ? "Түүнээс хойш хүсвэл л авна, өөрөө мөнгө татахгүй. Quest, босс, баг үнэгүй хэвээр." : "Төлбөр эхлэх хүртэл доорх бүхнийг үнэгүй хэрэглэ. Эхлэхээр нь урьдчилж хэлнэ, өөрөө мөнгө татахгүй."}</span>
+                <span className="mt-1 block font-medium">{info.freeUntil ? "Түүнээс хойш хүсвэл л авна, өөрөө мөнгө татахгүй. Quest, босс, баг үнэгүй хэвээр." : "SideQuest хөгжүүлэлтийн шатандаа, одоогоор юу ч зарахгүй байгаа. Доорх бүхнийг үнэгүй хэрэглэ. Төлбөр эхлэхээс өмнө хэлнэ, өөрөө мөнгө татахгүй."}</span>
               </p>
             )}
 

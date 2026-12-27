@@ -35,6 +35,7 @@ const nextConfig: NextConfig = {
   turbopack: {
     resolveAlias: {
       "@mediapipe/pose": "./src/lib/mediapipe-pose-stub.ts",
+      ...(process.env.BUILD_TARGET === "cloudflare" && { "@/generated/prisma/client": "./src/generated/prisma-worker/client.ts" }),
     },
   },
   headers: async () => [

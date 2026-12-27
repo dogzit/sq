@@ -10,5 +10,5 @@ export const metadata: Metadata = { title: "Бүртгүүлэх", robots: { ind
 export default async function GoogleRegisterPage() {
   const person = await openPerson((await cookies()).get(SIGNUP.name)?.value);
   if (!person) redirect("/register");
-  return <RegisterForm google={false} person={{ email: person.email, name: person.name }} />;
+  return <RegisterForm google={false} person={{ email: person.email, name: person.name, from: "google" }} />;
 }

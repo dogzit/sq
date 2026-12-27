@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sidequest",
+  "main": "cloudflare/worker.mjs",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "routes": [{ "pattern": "quest.salyut.space", "custom_domain": true }],
+  // Runs next to the database (Neon, us-east-1) instead of next to the visitor: one page asks it several times
+  "placement": { "region": "aws:us-east-1" },
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "sidequest-cache" }],
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "sidequest" }],
+  "send_email": [{ "name": "EMAIL" }],
+  "vars": { "NEXT_PUBLIC_APP_URL": "https://quest.salyut.space" },
+  // The jobs behind these times are in cloudflare/worker.mjs
+  "triggers": { "crons": ["0 0 * * *", "0 23 * * *", "0 2 * * *", "0 12 * * *"] },
+  "observability": { "enabled": true },
+}

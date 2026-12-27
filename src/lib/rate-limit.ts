@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { getJwtSecret } from "@/lib/jwt-secret";
+import { onWorkers } from "@/lib/workers";
 
 interface Limit {
   maxRequests?: number;
@@ -33,7 +34,9 @@ export async function rateLimit(
  * Guessing is stopped by the limits per account and per code.
  */
 export function rateLimitByIp(request: { headers: Headers }, endpoint: string, limit?: Limit) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+  // Cloudflare writes this one itself. The first address of x-forwarded-for is there whatever the visitor sent.
+  const ip = (onWorkers && request.headers.get("cf-connecting-ip"))
+    || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
     || request.headers.get("x-real-ip")
     || "unknown";
   return rateLimit(`${endpoint}:${ip}`, limit);

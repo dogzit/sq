@@ -12,8 +12,10 @@ import { pageAfterLogin } from "@/lib/after-login";
 import { joinQuery } from "@/lib/invite-rules";
 import { useInviteMark, useJoinCode } from "@/lib/join-code";
 
-/** `person` came back from Google: the email is known and proven, so nobody types it and nobody needs a password. */
-export default function RegisterForm({ google, person }: { google: boolean; person?: { email: string; name: string } }) {
+const CAME_FROM = { google: "Google-ээс", salyut: "Salyut-аас" };
+
+/** `person` came from Google or Salyut: the email is known and proven, so nobody types it and nobody needs a password. */
+export default function RegisterForm({ google, person }: { google: boolean; person?: { email: string; name: string; from: keyof typeof CAME_FROM } }) {
   const router = useRouter();
   const [form, setForm] = useState({ email: "", username: "", displayName: person?.name ?? "", password: "" });
   const [consent, setConsent] = useState<ConsentForm>(EMPTY_CONSENT);
@@ -30,7 +32,7 @@ export default function RegisterForm({ google, person }: { google: boolean; pers
     setLoading(true);
 
     try {
-      const res = await fetch(person ? "/api/auth/google/register" : "/api/auth/register", {
+      const res = await fetch(person ? `/api/auth/${person.from}/register` : "/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form, ...consent, guardianEmail: consent.guardianEmail || undefined, joinCode: join || undefined, by: by || undefined }),
@@ -69,7 +71,8 @@ export default function RegisterForm({ google, person }: { google: boolean; pers
         </>
       }
     >
-      <OpenInBrowser />
+      {/* From Salyut this came one page earlier: another browser would not have the cookie with the email */}
+      {person?.from !== "salyut" && <OpenInBrowser />}
       <GoogleButton on={google} join={join} by={by} />
       <form onSubmit={handleSubmit} className="space-y-4">
         <Field label="Чамайг юу гэж дууддаг вэ?" value={form.displayName} onChange={(e) => update("displayName", e.target.value)} required autoComplete="nickname" placeholder="Тэмүүлэн" />
@@ -78,7 +81,7 @@ export default function RegisterForm({ google, person }: { google: boolean; pers
           <div>
             <p className="text-sm font-semibold">Имэйл</p>
             <p className="mt-1 break-words text-base">{person.email}</p>
-            <p className="mt-1 text-[13px] text-[#A09AB8]">Google-ээс ирсэн. Бусад тоглогч харахгүй.</p>
+            <p className="mt-1 text-[13px] text-[#A09AB8]">{CAME_FROM[person.from]} ирсэн. Бусад тоглогч харахгүй.</p>
           </div>
         ) : (
           <>

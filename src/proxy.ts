@@ -12,6 +12,8 @@ const publicPaths = [
   "/join/",
   // The QR code of a certificate. The page that makes one is /certificate and needs a sign-in.
   "/certificate/",
+  // Where the button on salyut.space leads
+  "/salyut",
   "/help",
   // For teachers who want to bring their class
   "/class",
@@ -23,6 +25,7 @@ const publicPaths = [
   "/api/consent",
   "/api/auth/login",
   "/api/auth/google",
+  "/api/auth/salyut",
   "/api/auth/register",
   "/api/auth/otp",
   "/api/auth/forgot-password",

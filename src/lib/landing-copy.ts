@@ -8,6 +8,7 @@ export const COPY = {
   mn: {
     login: "Нэвтрэх",
     start: "Багаа цуглуулах",
+    stage: "Хөгжүүлэлтийн шатанд яваа. Алдаа гарвал бидэнд хэлээрэй.",
     title: "Утсаа тавь. Найзуудтайгаа боссыг ял.",
     lead: "SideQuest өдөр бүр багт чинь бодит амьдралын quest өгнө. Хийсэн quest бүр чинь чамайг дэлгэцэнд барьдаг мангасыг цохино.",
     tapHint: "Боссыг дарж үз",
@@ -44,6 +45,7 @@ export const COPY = {
   en: {
     login: "Log in",
     start: "Gather your crew",
+    stage: "Still in development. If something breaks, please tell us.",
     title: "Put the phone down. Beat the boss with your friends.",
     lead: "Every day SideQuest gives your group real things to do. Each one you finish hurts the monster that wants you to keep scrolling.",
     tapHint: "Try tapping the boss",

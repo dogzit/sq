@@ -571,6 +571,94 @@ describe.skipIf(!url)("routes against Postgres", () => {
     });
   });
 
+  describe("arriving from Salyut", () => {
+    const SECRET = "a-secret-that-only-the-two-apps-know";
+    const visit = (path: string, body: unknown) => new Request(`http://localhost${path}`, { method: "POST", body: JSON.stringify(body) });
+    beforeEach(() => vi.stubEnv("SALYUT_SECRET", SECRET));
+    afterEach(() => vi.stubEnv("SALYUT_SECRET", ""));
+
+    interface Said { sub?: string; email?: string; name?: string; jti?: string; iss?: string; aud?: string; age?: number; secret?: string }
+    async function introduction({ sub, email, name = "Сараа", jti = crypto.randomUUID(), iss = "salyut", aud = "sidequest", age = 0, secret = SECRET }: Said) {
+      const { SignJWT } = await import("jose");
+      const at = Math.floor(Date.now() / 1000) - age;
+      return new SignJWT({ email, name, jti, sub }).setProtectedHeader({ alg: "HS256" }).setIssuer(iss).setAudience(aud).setIssuedAt(at).setExpirationTime(at + 600).sign(new TextEncoder().encode(secret));
+    }
+    async function press(token: unknown) {
+      const { POST } = await import("@/app/api/auth/salyut/route");
+      return (await (await POST(visit("/api/auth/salyut", { token }))).json()).next as string;
+    }
+    async function register(body: Record<string, unknown>) {
+      const { POST } = await import("@/app/api/auth/salyut/register/route");
+      const res = await POST(visit("/api/auth/salyut/register", body));
+      return { status: res.status, body: await res.json() };
+    }
+    const someone = () => {
+      const id = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+      return { sub: `salyut-${id}`, email: `${id}@example.com`, username: `s_${id}` };
+    };
+
+    it("signs somebody new up with the proven email, and signs them in the next time", async () => {
+      jar.clear();
+      const { sub, email, username } = someone();
+      expect(await press(await introduction({ sub, email: email.toUpperCase() }))).toBe("/register/salyut");
+      expect(jar.has("token")).toBe(false);
+      expect(await db.user.count({ where: { email } })).toBe(0);
+
+      const made = await register({ username, displayName: "Сараа", birthDate: "2000-05-05", agree: true, email: "other@example.com" });
+      expect(made.status).toBe(201);
+      const user = await db.user.findUniqueOrThrow({ where: { email } });
+      expect(user).toMatchObject({ salyutId: sub, googleId: null, emailVerified: true, termsVersion: LEGAL_VERSION });
+      expect(jar.has("salyut-signup")).toBe(false);
+
+      jar.clear();
+      // The account over there counts, not the address it has today
+      expect(await press(await introduction({ sub, email: `new-${email}` }))).toBe("/dashboard");
+      expect(jar.has("token")).toBe(true);
+    });
+
+    it("does not open the account of somebody who only has the same address", async () => {
+      const { sub, email, username } = someone();
+      const old = await db.user.create({ data: { email, username, displayName: "Old", passwordHash: "x", emailVerified: true } });
+      jar.clear();
+      expect(await press(await introduction({ sub, email }))).toBe("/login");
+      expect(jar.size).toBe(0);
+      expect((await db.user.findUniqueOrThrow({ where: { id: old.id } })).salyutId).toBeNull();
+    });
+
+    it("asks a minor for a parent, and refuses children", async () => {
+      jar.clear();
+      const { sub, email, username } = someone();
+      await press(await introduction({ sub, email }));
+      const year = new Date().getUTCFullYear();
+      expect((await register({ username, displayName: "Бага", birthDate: `${year - 15}-01-01`, agree: true })).status).toBe(400);
+      expect((await register({ username, displayName: "Бага", birthDate: `${year - 9}-01-01`, agree: true, guardianEmail: "eej@example.com" })).status).toBe(400);
+      expect(await db.user.count({ where: { email } })).toBe(0);
+    });
+
+    it("takes an introduction once, and none that is old, foreign or made up", async () => {
+      jar.clear();
+      const { sub, email } = someone();
+      const token = await introduction({ sub, email });
+      expect(await press(token)).toBe("/register/salyut");
+      jar.clear();
+      expect(await press(token)).toBe("/register");
+      for (const said of [{ age: 601 }, { iss: "someone" }, { aud: "signup" }, { secret: "another-secret-that-is-long-enough-too" }, { sub: undefined }, { email: "" }]) {
+        expect(await press(await introduction({ sub, email, ...said }))).toBe("/register");
+      }
+      expect(await press("a.b.c")).toBe("/register");
+      expect(await press(undefined)).toBe("/register");
+      expect(jar.size).toBe(0);
+      expect((await register({ username: "nobody_x", displayName: "X", birthDate: "2000-05-05", agree: true })).status).toBe(401);
+    });
+
+    it("stays shut without a secret of a decent length", async () => {
+      jar.clear();
+      const token = await introduction({ ...someone(), secret: "short" });
+      vi.stubEnv("SALYUT_SECRET", "short");
+      expect(await press(token)).toBe("/register");
+    });
+  });
+
   describe("sign-in with Google", () => {
     // What Google says about the person, and what it was asked
     const google = { says: {} as Record<string, unknown>, asked: new URLSearchParams(), got: new URLSearchParams() };

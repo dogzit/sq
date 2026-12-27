@@ -16,10 +16,11 @@ export interface NewPlayer {
   joinCode: string | null;
   invitedById: string | null;
   googleId?: string;
+  salyutId?: string;
 }
 
 /**
- * The first moment of a player whose email is proven, by our code or by Google: the row, the letter to the
+ * The first moment of a player whose email is proven, by our code, by Google or by Salyut: the row, the letter to the
  * parent, the session, and the team whose link brought them here.
  */
 export async function createPlayer(player: NewPlayer, guardianEmail: string | null) {

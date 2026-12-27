@@ -57,3 +57,9 @@ twa/build
 *.apk
 *.aab
 *.keystore
+
+# Cloudflare
+/.open-next/
+/.wrangler/
+.dev.vars*
+/src/generated/prisma-worker

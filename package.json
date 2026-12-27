@@ -14,13 +14,17 @@
     "db:push": "prisma db push && prisma generate && rm -rf .next node_modules/.cache",
     "db:studio": "npx prisma studio",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "cf:build": "prisma generate && node cloudflare/prisma-engine.mjs && BUILD_TARGET=cloudflare NEXT_PUBLIC_APP_URL=https://quest.salyut.space opennextjs-cloudflare build",
+    "cf:preview": "npm run cf:build && opennextjs-cloudflare preview",
+    "cf:deploy": "npm run cf:build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "@base-ui/react": "^1.5.0",
     "@google/generative-ai": "^0.24.1",
     "@neondatabase/serverless": "^1.1.0",
+    "@opennextjs/cloudflare": "^1.21.2",
     "@prisma/adapter-neon": "^7.10.1",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
@@ -76,7 +80,8 @@
     "tailwindcss": "^4",
     "tsx": "^4.22.3",
     "typescript": "^5",
-    "vitest": "^4.1.7"
+    "vitest": "^4.1.7",
+    "wrangler": "^4.177.0"
   },
   "overrides": {
     "effect": "^3.22.1",

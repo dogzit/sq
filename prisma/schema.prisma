@@ -3,6 +3,13 @@ generator client {
   output   = "../src/generated/prisma"
 }
 
+// The same client for Cloudflare, where WebAssembly may not be compiled while the app runs. See next.config.ts.
+generator worker {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma-worker"
+  runtime  = "workerd"
+}
+
 datasource db {
   provider = "postgresql"
 }
@@ -23,6 +30,8 @@ model User {
   emailVerified          Boolean             @default(false)
   /// The `sub` of a Google account that signs in here. An email can move to another person, this cannot.
   googleId               String?             @unique
+  /// The id of the Salyut account (salyut.space) that brought this player here and signs in here.
+  salyutId               String?             @unique
   updatedAt              DateTime            @updatedAt
   isAdmin                Boolean             @default(false)
   lastStreakDate         DateTime?

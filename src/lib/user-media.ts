@@ -89,7 +89,8 @@ const SWEEP_LIMIT = 100;
  */
 export async function sweepMedia(now = new Date()): Promise<number> {
   // Every copy of this app shares one Cloudinary cloud. Seen from an empty test database, all live photos look unused.
-  if (process.env.VERCEL_ENV !== "production") return 0;
+  // LIVE_SITE is a secret of the live Worker, so that a Worker on a computer does not have it.
+  if (process.env.VERCEL_ENV !== "production" && process.env.LIVE_SITE !== "1") return 0;
 
   const [submissions, past, users, reports] = await Promise.all([
     prisma.questSubmission.findMany({ select: FILES }),

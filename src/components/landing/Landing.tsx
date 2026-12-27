@@ -197,6 +197,7 @@ export default function Landing({ lang, stats }: { lang: Lang; stats: { quests: 
               <Link href="/register" className="btn-game mt-6 inline-flex items-center gap-2 !px-6 !py-4 text-base">
                 {t.start} <ArrowRight size={20} strokeWidth={2.6} aria-hidden="true" />
               </Link>
+              <p className="mt-4 text-[15px] font-medium text-white/85 [text-shadow:0_1px_10px_rgba(0,0,0,.6)]">{t.stage}</p>
             </div>
             <BossToy lang={lang} />
           </div>
