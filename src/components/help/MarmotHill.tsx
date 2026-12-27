@@ -81,7 +81,7 @@ export default function MarmotHill({ bar, title, small }: { bar: React.ReactNode
 
   return (
     <div className="relative lg:mx-auto lg:max-w-6xl lg:px-8 lg:pt-5">
-      <CityScene land="steppe" sky="season" tree={false} moon={!small} className={`transition-[height] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] lg:rounded-[2rem] ${small ? "h-14 lg:h-16" : "h-[20rem] lg:h-[25rem]"}`}>
+      <CityScene land="steppe" sky="season" tree={false} moon={!small} wordsLeft className={`transition-[height] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] lg:rounded-[2rem] ${small ? "h-14 lg:h-16" : "h-[20rem] lg:h-[25rem]"}`}>
         {bar}
         <div className={`transition-opacity duration-200 ${small ? "pointer-events-none opacity-0" : ""}`} inert={small}>
           <h1 className="max-w-[17rem] px-4 pt-1 font-display text-[2.15rem] font-black leading-[1.05] [text-shadow:0_3px_18px_rgba(0,0,0,.45)] lg:max-w-xl lg:px-10 lg:pt-4 lg:text-6xl">{title}</h1>

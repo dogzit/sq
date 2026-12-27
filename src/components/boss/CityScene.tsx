@@ -147,7 +147,8 @@ export default function CityScene({
   /** The weather, or "season" where it is only decoration: snow in winter, and on a holiday whatever falls then */
   sky?: Sky | "season" | null;
   className?: string;
-  moon?: boolean;
+  /** The moon, or the sun by day. "low" where up to four lines of words stand at the top left of a phone: it hangs under them then. */
+  moon?: boolean | "low";
   /** Leave the New Year tree out where something else stands at the bottom, or only on a wide screen. On other holidays the friend of the day stands there, but only with `true`: it is too small to look over things like the "tall" tree does. */
   tree?: boolean | "phone" | "tall";
   /** On a wide screen the words stand at the left, over the windows of the city: it gets darker there */
@@ -168,6 +169,7 @@ export default function CityScene({
   const visible = useInView(ref);
   const c = PALETTE[phase];
   const dark = phase === "night" || phase === "dusk";
+  const low = moon === "low" ? "max-lg:translate-y-14" : "";
   // Where the weather is not known, it snows over New Year
   const snow = sky === "snow" || (sky === "season" && winter && !holiday) || (holiday === "newyear" && (!sky || sky === "season"));
   const falling = snow || sky === "rain";
@@ -188,9 +190,9 @@ export default function CityScene({
             </g>
           ))}
         {!moon ? null : phase === "night" ? (
-          <path d="M66 150 A22 22 0 1 0 85 183 A18 18 0 1 1 66 150 Z" fill="#F4EFD8" className={wordsLeft ? "lg:hidden" : ""} />
+          <path d="M66 150 A22 22 0 1 0 85 183 A18 18 0 1 1 66 150 Z" fill="#F4EFD8" className={`${low} ${wordsLeft ? "lg:hidden" : ""}`} />
         ) : (
-          <circle cx="66" cy={phase === "day" ? 168 : 214} r="26" fill={phase === "day" ? "#FFF3B8" : "#FFD08A"} className={wordsLeft ? "lg:hidden" : ""} />
+          <circle cx="66" cy={phase === "day" ? 168 : 214} r="26" fill={phase === "day" ? "#FFF3B8" : "#FFD08A"} className={`${phase === "day" ? low : ""} ${wordsLeft ? "lg:hidden" : ""}`} />
         )}
         {sky === "cloud" && (
           <g fill="#fff" opacity={dark ? 0.1 : 0.3} className="cloud">
