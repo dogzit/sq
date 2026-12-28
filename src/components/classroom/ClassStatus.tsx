@@ -8,6 +8,7 @@ import ClassFields, { type ClassForm } from "@/components/classroom/ClassFields"
 import ContestRow from "@/components/contest/ContestRow";
 import Sheet from "@/components/Sheet";
 import { TEAM_SIZE } from "@/lib/classroom-rules";
+import { PARENT_CONSENT } from "@/lib/legal";
 import { ApiError, fetchJson } from "@/lib/swr";
 
 const row = "press flex min-h-[3.25rem] items-center gap-3 rounded-2xl bg-secondary px-4 py-2 text-[15px] font-semibold leading-snug";
@@ -63,7 +64,7 @@ export default function ClassStatus({ lobby, leads, onChange }: {
       {!!onTheirWay && (
         <p className="flex items-center gap-3 rounded-2xl border border-border px-4 py-3 text-[15px] leading-snug">
           <UserPlus size={21} className="flex-shrink-0 text-neon-blue" aria-hidden="true" />
-          <span><b>{onTheirWay} хүн замдаа.</b> Бүртгэлээ дуусгаагүй эсвэл эцэг эхийн хариу хүлээж байна.</span>
+          <span><b>{onTheirWay} хүн замдаа.</b> {PARENT_CONSENT.on ? "Бүртгэлээ дуусгаагүй эсвэл эцэг эхийн хариу хүлээж байна." : "Бүртгэлээ дуусгаагүй байна."}</span>
         </p>
       )}
 

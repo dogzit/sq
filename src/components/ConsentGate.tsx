@@ -26,7 +26,7 @@ export default function ConsentGate({ children }: { children: React.ReactNode })
     if (signedOut) leave();
   }, [signedOut]);
   if (!need) return children;
-  if (need === "terms") return <Terms hasBirthDate={!!user.birthDate} birthDate={user.birthDate} />;
+  if (need === "terms") return <Terms birthDate={user.birthDate} askParent={!user.isAdmin && !user.guardian} />;
   if (need === "guardian") return <Waiting status={user.guardian?.status ?? null} email={user.guardian?.email ?? ""} />;
   return (
     <AuthScreen welcome={false} title="Бүртгэл чинь түр хаагдсан" lead="Бусад тоглогчийн гомдлыг админ шалгаад ийм шийдвэр гаргасан." footer={<SignOut />}>
@@ -38,7 +38,8 @@ export default function ConsentGate({ children }: { children: React.ReactNode })
   );
 }
 
-function Terms({ hasBirthDate, birthDate }: { hasBirthDate: boolean; birthDate: string | null }) {
+function Terms({ birthDate, askParent }: { birthDate: string | null; askParent: boolean }) {
+  const hasBirthDate = !!birthDate;
   const [form, setForm] = useState<ConsentForm>({ ...EMPTY_CONSENT, birthDate: birthDate?.slice(0, 10) ?? "" });
   const [busy, setBusy] = useState(false);
 
@@ -58,7 +59,7 @@ function Terms({ hasBirthDate, birthDate }: { hasBirthDate: boolean; birthDate: 
   return (
     <AuthScreen title="Үргэлжлүүлэхийн өмнө" lead="Бид дүрмээ шинэчиллээ. Уншаад зөвшөөрвөл үргэлжлүүлж болно." footer={<SignOut />}>
       <form onSubmit={submit} className="space-y-4">
-        <ConsentFields value={form} onChange={setForm} askBirthDate={!hasBirthDate} />
+        <ConsentFields value={form} onChange={setForm} askBirthDate={!hasBirthDate} askParent={askParent} />
         <button type="submit" disabled={busy} className="btn-game w-full !py-4 text-base">{busy ? "Түр хүлээ..." : "Үргэлжлүүлэх"}</button>
       </form>
       <DeleteAccount />

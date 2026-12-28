@@ -2,7 +2,7 @@ import { startSession } from "@/lib/auth";
 import { askGuardian } from "@/lib/consent";
 import { prisma } from "@/lib/db";
 import { keepAlive } from "@/lib/keep-alive";
-import { isMinor } from "@/lib/legal";
+import { needsParent } from "@/lib/legal";
 import { joinWaiting } from "@/lib/lobbies";
 
 export interface NewPlayer {
@@ -32,10 +32,11 @@ export async function createPlayer(player: NewPlayer, guardianEmail: string | nu
     return created;
   });
 
-  if (guardianEmail) keepAlive(askGuardian(user, guardianEmail));
+  const waits = needsParent(user.birthDate);
+  if (waits && guardianEmail) keepAlive(askGuardian(user, guardianEmail));
   await startSession(user);
   // Under 18 the team waits for the parent's answer (see /api/consent)
-  const team = isMinor(user.birthDate) ? null : await joinWaiting(user.id);
+  const team = waits ? null : await joinWaiting(user.id);
   return {
     lobbyId: team?.id ?? null,
     user: { id: user.id, email: user.email, username: user.username, displayName: user.displayName },

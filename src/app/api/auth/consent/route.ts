@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { ASK_ERRORS, askGuardian } from "@/lib/consent";
 import { prisma } from "@/lib/db";
-import { LEGAL_VERSION, isMinor } from "@/lib/legal";
+import { LEGAL_VERSION, isMinor, needsParent } from "@/lib/legal";
 import { joinWaiting } from "@/lib/lobbies";
 import { consentSchema, guardianProblem } from "@/lib/validations";
 
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   if (minor && user.need === "guardian" && user.guardian?.status === "REFUSED") {
     return NextResponse.json({ error: ASK_ERRORS.answered.error }, { status: ASK_ERRORS.answered.status });
   }
-  const asks = minor && (user.guardian?.status ?? "PENDING") === "PENDING";
+  const asks = minor && needsParent(birthDate) && (user.guardian?.status ?? "PENDING") === "PENDING";
   const guardianEmail = parsed.data.guardianEmail ?? user.guardian?.email;
   const problem = asks ? guardianProblem(birthDate, user.email, guardianEmail) : null;
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });

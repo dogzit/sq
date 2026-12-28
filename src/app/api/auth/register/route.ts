@@ -5,7 +5,7 @@ import { hashPassword } from "@/lib/auth";
 import { sendOtpEmail } from "@/lib/email";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { inviterOf } from "@/lib/invites";
-import { LEGAL_VERSION, isMinor } from "@/lib/legal";
+import { LEGAL_VERSION, needsParent } from "@/lib/legal";
 import { mailProblem } from "@/lib/mail-problem";
 import { OTP_TTL_MS, generateOtp, normalizeEmail } from "@/lib/otp";
 import { rateLimit, rateLimitByIp } from "@/lib/rate-limit";
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     if (problem) return NextResponse.json({ error: problem }, { status: 400 });
     const consent = {
       birthDate,
-      guardianEmail: isMinor(birthDate) ? parsed.data.guardianEmail : null,
+      guardianEmail: needsParent(birthDate) ? parsed.data.guardianEmail : null,
       termsVersion: LEGAL_VERSION,
       joinCode: parsed.data.joinCode ?? null,
       invitedById: await inviterOf(parsed.data.joinCode, parsed.data.by),

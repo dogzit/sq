@@ -4,7 +4,7 @@ import { hashPassword } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { inviterOf } from "@/lib/invites";
-import { LEGAL_VERSION, isMinor } from "@/lib/legal";
+import { LEGAL_VERSION, needsParent } from "@/lib/legal";
 import { createPlayer } from "@/lib/signup";
 import { googleRegisterSchema, guardianProblem } from "@/lib/validations";
 
@@ -44,7 +44,7 @@ export async function registerProven(request: Request, email: string, from: { go
         joinCode: joinCode ?? null,
         invitedById: await inviterOf(joinCode, by),
       },
-      isMinor(birthDate) ? (guardianEmail ?? null) : null,
+      needsParent(birthDate) ? (guardianEmail ?? null) : null,
     );
     return NextResponse.json(created, { status: 201 });
   } catch (e) {

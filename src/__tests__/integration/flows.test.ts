@@ -8,7 +8,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PrismaClient, type User } from "@/generated/prisma/client";
 import { FEATURES, SOON_ANSWER } from "@/lib/features";
-import { LEGAL_VERSION } from "@/lib/legal";
+import { LEGAL_VERSION, PARENT_CONSENT } from "@/lib/legal";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -68,6 +68,15 @@ vi.mock("web-push", () => ({
   },
 }));
 
+// Work that goes on after an answer. Each test waits for its own, so that the next one never meets it.
+const behind = vi.hoisted(() => new Set<Promise<unknown>>());
+vi.mock("@/lib/keep-alive", () => ({
+  keepAlive: (work: Promise<unknown>) => {
+    const safe: Promise<unknown> = work.catch((err) => console.error("[background]", err)).finally(() => behind.delete(safe));
+    behind.add(safe);
+  },
+}));
+
 // No forecast and no AI: quests come from the hand-written pool
 vi.mock("@/lib/weather", () => ({ getWeather: async () => null }));
 
@@ -108,6 +117,12 @@ describe.skipIf(!url)("routes against Postgres", () => {
   });
 
   beforeEach(() => jar.clear());
+  // Parents are not asked at the moment. The tests that need it switch it on for themselves.
+  const parentsAsked = PARENT_CONSENT.on;
+  afterEach(async () => {
+    while (behind.size) await Promise.all(behind);
+    PARENT_CONSENT.on = parentsAsked;
+  });
 
   const makeUser = (data: Partial<User> = {}) => {
     const name = `u${Date.now().toString(36)}${n++}`;
@@ -224,6 +239,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
 
   describe("accounts", () => {
     it("signs up with a code, and stops guessing after 5 tries", async () => {
+      PARENT_CONSENT.on = true;
       const { POST: register } = await import("@/app/api/auth/register/route");
       const { POST: verify } = await import("@/app/api/auth/otp/verify/route");
       const { getCurrentUser } = await import("@/lib/auth");
@@ -267,6 +283,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
     });
 
     it("keeps a new player under 18 out until a parent agrees, and out again when they take it back", async () => {
+      PARENT_CONSENT.on = true;
       const { POST: register } = await import("@/app/api/auth/register/route");
       const { POST: verify } = await import("@/app/api/auth/otp/verify/route");
       const { POST: answer } = await import("@/app/api/consent/route");
@@ -395,7 +412,55 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect((await look(parent)).recentSubmissions.map((s: { id: string }) => s.id)).toEqual([outside.id]);
     });
 
+    it("lets a player under 18 in at once while parents are not asked, and still listens to a parent who says no", async () => {
+      PARENT_CONSENT.on = false;
+      const { POST: register } = await import("@/app/api/auth/register/route");
+      const { POST: verify } = await import("@/app/api/auth/otp/verify/route");
+      const { POST: consent } = await import("@/app/api/auth/consent/route");
+      const { POST: answer } = await import("@/app/api/consent/route");
+      const { GET: me } = await import("@/app/api/auth/me/route");
+      const { GET: quests } = await import("@/app/api/quests/route");
+      const { askGuardian } = await import("@/lib/consent");
+      const need = async (who: User) => (await call(who, me)).data.user.need;
+      const team = await makeLobby([await makeUser()]);
+      const { code } = await db.lobby.update({ where: { id: team.id }, data: { code: (await import("@/lib/utils")).generateLobbyCode() } });
+      const stamp = Date.now().toString(36);
+
+      // The second one has the old form still open and names a parent
+      const letters = mail.guardian.size;
+      for (const [name, more] of [[`ka${stamp}`, {}], [`kb${stamp}`, { guardianEmail: `kp${stamp}@test.local` }]] as const) {
+        const email = `${name}@test.local`;
+        expect((await call(null, register, { body: { email, username: name, displayName: name, password: "secret123", birthDate: birthday(15), agree: true, joinCode: code, ...more } })).status).toBe(200);
+        expect((await db.pendingSignup.findUniqueOrThrow({ where: { email } })).guardianEmail).toBeNull();
+        expect((await call(null, verify, { body: { email, code: mail.otp.get(email) } })).data.lobbyId).toBe(team.id);
+        const kid = await db.user.findUniqueOrThrow({ where: { email } });
+        expect(await need(kid)).toBeNull();
+        expect((await call(kid, quests)).status).toBe(200);
+        expect(await db.guardianConsent.count({ where: { userId: kid.id } })).toBe(0);
+      }
+
+      // An account that has to agree to the terms names nobody either
+      const older = await makeUser({ termsVersion: null, birthDate: null });
+      expect((await call(older, consent, { body: { agree: true, birthDate: birthday(16) } })).status).toBe(200);
+      expect(await need(older)).toBeNull();
+      expect(mail.guardian.size).toBe(letters);
+
+      // A letter from the time before: no answer stops nobody, a no does
+      const kid = await makeUser({ birthDate: new Date(birthday(14)) });
+      const parent = `kq${stamp}@test.local`;
+      expect(await askGuardian(kid, parent)).toBe("sent");
+      expect(await need(kid)).toBeNull();
+      const say = (action: string) => call(null, answer, { body: { token: mail.guardian.get(parent), action, name: "Дорж", relation: "Аав", adult: true } });
+      await say("refuse");
+      expect(await need(kid)).toBe("guardian");
+      expect((await call(kid, quests)).status).toBe(401);
+      expect((await call(kid, consent, { body: { agree: true, guardianEmail: `other-${parent}` } })).status).toBe(409);
+      await say("grant");
+      expect(await need(kid)).toBeNull();
+    });
+
     it("keeps the team of a link until the player may enter it", async () => {
+      PARENT_CONSENT.on = true;
       const { POST: register } = await import("@/app/api/auth/register/route");
       const { POST: verify } = await import("@/app/api/auth/otp/verify/route");
       const { POST: answer } = await import("@/app/api/consent/route");
@@ -504,6 +569,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
     });
 
     it("asks older accounts for the terms, and gives children 14 days for the parent", async () => {
+      PARENT_CONSENT.on = true;
       const { POST: consent } = await import("@/app/api/auth/consent/route");
       const { GET: quests } = await import("@/app/api/quests/route");
       const before = { termsVersion: null, birthDate: null, createdAt: new Date("2026-01-01T00:00:00Z") };
@@ -629,6 +695,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
     });
 
     it("asks a minor for a parent, and refuses children", async () => {
+      PARENT_CONSENT.on = true;
       jar.clear();
       const { sub, email, username } = someone();
       await press(await introduction({ sub, email }));
@@ -751,6 +818,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
     });
 
     it("asks a parent under 18 as everywhere else", async () => {
+      PARENT_CONSENT.on = true;
       const { getSessionUser } = await import("@/lib/auth");
       const { sub, email, form } = stranger();
       const kid = { ...form, birthDate: birthday(15) };
@@ -2609,6 +2677,7 @@ describe.skipIf(!url)("routes against Postgres", () => {
     });
 
     it("reminds at most twice a day, and only people who want it and still come by", async () => {
+      PARENT_CONSENT.on = true;
       const { remindMorning, remindEvening } = await import("@/lib/reminders");
       const { PUT: choose } = await import("@/app/api/push/reminders/route");
       vi.stubEnv("VAPID_PUBLIC_KEY", "k");

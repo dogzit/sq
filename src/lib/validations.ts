@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { INVITE_MARK } from "@/lib/invite-rules";
-import { ADULT_AGE, MIN_AGE } from "@/lib/legal";
+import { MIN_AGE, needsParent } from "@/lib/legal";
 import { ageFromBirthDate } from "@/lib/mongolia-time";
 import { isTown } from "@/lib/towns";
 
@@ -16,9 +16,9 @@ const birthDate = z.coerce
 const agree = z.literal(true, { error: "Үйлчилгээний нөхцөл, нууцлалын бодлогыг зөвшөөрнө үү" });
 const guardianEmail = z.string().trim().toLowerCase().email("Эцэг эхийнхээ имэйлийг зөв бичнэ үү").optional();
 
-/** Under 18 a parent's address is needed, and it cannot be the child's own. */
+/** Under 18 a parent's address is needed, and it cannot be the child's own. Nothing is needed while PARENT_CONSENT is off. */
 export function guardianProblem(birth: Date, own: string, guardian: string | undefined): string | null {
-  if ((ageFromBirthDate(birth) ?? 0) >= ADULT_AGE) return null;
+  if (!needsParent(birth)) return null;
   if (!guardian) return "Эцэг эх эсвэл асран хамгаалагчийнхаа имэйлийг бичнэ үү";
   return guardian === own.trim().toLowerCase() ? "Эцэг эхийн имэйл чинийхээс өөр байх ёстой" : null;
 }

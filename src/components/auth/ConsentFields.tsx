@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Field } from "@/components/auth/AuthScreen";
-import { ADULT_AGE, MIN_AGE } from "@/lib/legal";
+import { ADULT_AGE, MIN_AGE, PARENT_CONSENT } from "@/lib/legal";
 import { ageFromBirthDate } from "@/lib/mongolia-time";
 
 export interface ConsentForm {
@@ -13,13 +13,15 @@ export interface ConsentForm {
 export const EMPTY_CONSENT: ConsentForm = { birthDate: "", guardianEmail: "", agree: false };
 
 /** Age, a parent's address under 18, and the agreement. The same at sign-up and for older accounts. */
-export default function ConsentFields({ value, onChange, askBirthDate = true }: {
+export default function ConsentFields({ value, onChange, askBirthDate = true, askParent = true }: {
   value: ConsentForm;
   onChange: (next: ConsentForm) => void;
   askBirthDate?: boolean;
+  /** False for somebody who has named a parent already, or never has to */
+  askParent?: boolean;
 }) {
   const age = value.birthDate ? ageFromBirthDate(new Date(value.birthDate)) : null;
-  const minor = age !== null && age < ADULT_AGE;
+  const needsParent = PARENT_CONSENT.on && askParent && age !== null && age >= MIN_AGE && age < ADULT_AGE;
   return (
     <>
       {askBirthDate && (
@@ -38,7 +40,7 @@ export default function ConsentFields({ value, onChange, askBirthDate = true }: 
       {age !== null && age < MIN_AGE && (
         <p role="alert" className="rounded-xl bg-[#FF7AB2] px-4 py-3 font-semibold text-[#2B0716]">SIDEQUEST {MIN_AGE} наснаас дээш хүнд зориулагдсан.</p>
       )}
-      {minor && age >= MIN_AGE && (
+      {needsParent && (
         <Field
           label="Ээж, аав эсвэл асран хамгаалагчийн имэйл"
           type="email"

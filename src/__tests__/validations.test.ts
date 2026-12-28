@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { LEGAL_VERSION, PARENT_CONSENT, needOf } from "@/lib/legal";
 import { loginSchema, guardianProblem, registerSchema, otpVerifySchema, locationSchema, lobbyJoinSchema } from "@/lib/validations";
 
 describe("loginSchema", () => {
@@ -33,12 +34,23 @@ describe("registerSchema", () => {
   });
 
   it("asks for a parent's address under 18, and not the same one", () => {
+    PARENT_CONSENT.on = true;
     const child = new Date();
     child.setUTCFullYear(child.getUTCFullYear() - 15);
     expect(guardianProblem(child, "me@test.com", undefined)).toBeTruthy();
     expect(guardianProblem(child, "Me@test.com", "me@test.com")).toBeTruthy();
     expect(guardianProblem(child, "me@test.com", "mom@test.com")).toBeNull();
     expect(guardianProblem(new Date("2000-01-01"), "me@test.com", undefined)).toBeNull();
+
+    PARENT_CONSENT.on = false;
+    expect(guardianProblem(child, "me@test.com", undefined)).toBeNull();
+  });
+
+  it("asks again only when the terms are newer than the ones somebody agreed to", () => {
+    const player = { createdAt: new Date(), isAdmin: false, birthDate: new Date("2000-01-01"), suspendedAt: null, guardianConsent: null };
+    for (const [termsVersion, need] of [[null, "terms"], [LEGAL_VERSION - 1, "terms"], [LEGAL_VERSION, null], [LEGAL_VERSION + 1, null]] as const) {
+      expect(needOf({ ...player, termsVersion })).toBe(need);
+    }
   });
 
   it("rejects short username", () => {

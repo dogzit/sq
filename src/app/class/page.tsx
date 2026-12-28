@@ -13,7 +13,7 @@ import { getSessionUser } from "@/lib/auth";
 import { CLASS_QUESTS } from "@/lib/class-quests";
 import { CLASS_SIZE, TEAM_SIZE } from "@/lib/classroom-rules";
 import { isClosed } from "@/lib/features";
-import { CONTACT_EMAIL } from "@/lib/legal";
+import { CONTACT_EMAIL, PARENT_CONSENT } from "@/lib/legal";
 import { PILLAR_INFO } from "@/lib/pillars";
 import { StartClass, TellTeacher } from "./ClassButtons";
 
@@ -35,7 +35,7 @@ const SAFE = [
   "Ангид чат, байршил байхгүй.",
   "Зураг ангиасаа гардаггүй. Ангийнхан, багш, манай админ л харна.",
   "Зохисгүй зураг, сэтгэгдлийг та өөрөө шууд устгана.",
-  "18 хүрээгүй сурагч эцэг эх нь имэйлээр зөвшөөрсний дараа л ордог.",
+  ...(PARENT_CONSENT.on ? ["18 хүрээгүй сурагч эцэг эх нь имэйлээр зөвшөөрсний дараа л ордог."] : []),
   "Чансаа, тэмцээнд анги, сургуулийн нэр л гарна. Хүүхдийн нэр гарахгүй.",
   "Зар сурталчилгаа, төлбөр байхгүй.",
 ];

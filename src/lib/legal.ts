@@ -10,6 +10,14 @@ export const MIN_AGE = 13;
 /** Below this age a parent or guardian has to agree (Law on Personal Data Protection, 8.5). */
 export const ADULT_AGE = 18;
 
+/**
+ * Does somebody under ADULT_AGE have to name a parent, who then agrees by email? The owner switched this off on 2026-12-28.
+ * While it is off, nobody is asked and no letter goes out. Letters that went out before still work, and a parent's no still
+ * counts. The law above has not changed. Before switching it on again, move RULE_SINCE to that day, so that those who came
+ * in between may play while their parent answers.
+ */
+export const PARENT_CONSENT = { on: false };
+
 /** Accounts made before this rule may keep playing while the parent answers. New ones wait. */
 const RULE_SINCE = new Date("2026-12-24T00:00:00Z");
 export const GRACE_DAYS = 14;
@@ -35,6 +43,9 @@ export interface ConsentState {
 
 export const isMinor = (birthDate: Date | null, now = new Date()) => (ageFromBirthDate(birthDate, now) ?? 0) < ADULT_AGE;
 
+/** Does this person have to name a parent? */
+export const needsParent = (birthDate: Date | null, now = new Date()) => PARENT_CONSENT.on && isMinor(birthDate, now);
+
 /** Last moment an older account may be used without the parent's answer. */
 export function graceUntil(u: ConsentState): Date | null {
   if (u.createdAt >= RULE_SINCE || u.guardianConsent?.status !== "PENDING") return null;
@@ -46,10 +57,12 @@ export const VISIBLE = { suspendedAt: null, NOT: { guardianConsent: { is: { stat
 
 export function needOf(u: ConsentState, now = new Date()): Need {
   if (u.suspendedAt) return "suspended";
-  if (u.termsVersion !== LEGAL_VERSION || !u.birthDate) return "terms";
+  // A newer version is fine too: the Worker with the daily jobs is published by hand and may be older than the site
+  if ((u.termsVersion ?? 0) < LEGAL_VERSION || !u.birthDate) return "terms";
   // An admin runs the service, so nobody has to let them in
   if (u.isAdmin || !isMinor(u.birthDate, now)) return null;
-  if (u.guardianConsent?.status === "GRANTED") return null;
+  if (u.guardianConsent?.status === "REFUSED") return "guardian";
+  if (!PARENT_CONSENT.on || u.guardianConsent?.status === "GRANTED") return null;
   const grace = graceUntil(u);
   return grace && now < grace ? null : "guardian";
 }

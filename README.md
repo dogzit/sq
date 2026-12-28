@@ -17,13 +17,13 @@ The public pages `/` and `/impact` explain the project in Mongolian and English.
 - **Events.** Now and then a week has its own boss, five quests, a frame and a title that never come back.
 - **A city with 1,000 dark windows.** Every approved quest of the pillar *kind* lights one, and all players share the city.
 - **Classes.** A teacher opens a class, an admin checks it, and classes can beat one boss together in a contest. A class has no chat and no map, and a contest shows only names of classes and schools.
-- **Family.** A parent who said yes can open a team with their child. It shows nothing of the child's other teams.
+- **Family.** A parent and a child can share a team. It shows nothing of the child's other teams.
 - **Couples.** Two friends close in age share date ideas, a pet and one question a day. An adult and a minor cannot become a couple.
 - **Holidays.** On twelve holidays and on a birthday the whole app dresses up: snow and a snowman to build at New Year, a string of flags at Naadam, greetings to send. It works from the calendar, without a network.
 - **Secret friend.** A team draws names, and everybody does small kind things for one other person until the evening on which it all comes out. Nobody types anything, nothing costs money, and an adult and a minor never get each other unless they are close in age or one family.
 - **Something to keep.** From five approved quests of a season on, a player can make a certificate that anybody can check with its QR code.
 - **Fair play.** XP and coins are never sold.
-- **Safe for teenagers.** Players are 13 or older. Under 18 a parent agrees by email first and can take it back. Everybody can report and block.
+- **Safe for teenagers.** Players are 13 or older. An adult and a minor who do not know each other cannot find each other. Everybody can report and block. The consent of a parent by email is built but switched off (`PARENT_CONSENT` in `src/lib/legal.ts`).
 
 ## Stack
 
