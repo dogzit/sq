@@ -1,42 +1,60 @@
 "use client";
 
-import { Gift } from "lucide-react";
-import { toast } from "sonner";
-import { useAdmin } from "@/lib/admin/AdminProvider";
-import { adminMutate } from "@/lib/admin/api";
-import { mongoliaDateKey } from "@/lib/mongolia-time";
+import { useState } from "react";
 import ClassRequests from "@/components/admin/ClassRequests";
-import { DeleteButton, Empty, Row } from "@/components/admin/ui";
-import { LEADER_NAMES } from "@/lib/classroom-rules";
+import { HealthBar, TeamRows } from "@/components/admin/teams";
+import { Empty, Stats } from "@/components/admin/ui";
+import { SkeletonList } from "@/components/Skeleton";
+import { fieldInput } from "@/lib/admin/styles";
+import { useAdminTeams } from "@/lib/swr";
+import { HEALTH_WORDS, type Health } from "@/lib/team-health";
+
+/** Rows at a time, so a long list stays quick */
+const STEP = 40;
+/** Fewer teams than this are found with the eyes */
+const SEARCH_FROM = 8;
 
 export default function AdminLobbiesPage() {
-  const { data, reload, requestDelete } = useAdmin();
-  if (!data) return null;
-  if (data.lobbies.length === 0) return <Empty>Баг алга.</Empty>;
+  const { data, error, mutate } = useAdminTeams();
+  const [health, setHealth] = useState<Health | null>(null);
+  const [query, setQuery] = useState("");
+  const [shown, setShown] = useState(STEP);
 
-  async function grantPass(id: string) {
-    const res = await adminMutate("PUT", { type: "PARTY_PASS_30", id }).catch(() => null);
-    if (!res?.ok) return void toast.error("Болсонгүй. Дахин оролдоно уу");
-    toast.success("Багийн пасс 30 хоног нэмлээ");
-    reload();
-  }
+  if (error && !data) return <Empty>{error.message} <button onClick={() => mutate()} className="underline underline-offset-4">Дахин оролдох</button></Empty>;
+  if (!data) return <SkeletonList count={5} />;
+
+  const open = data.teams.filter((t) => t.health !== "CLOSED");
+  const total = (key: "done" | "before") => open.reduce((sum, t) => sum + t[key], 0);
+  const words = query.trim().toLowerCase();
+  const found = data.teams.filter((t) => (health ? t.health === health : true) && (!words || `${t.name} ${t.school ?? ""} ${t.leader}`.toLowerCase().includes(words)));
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <>
       <ClassRequests />
-      <ul>
-        {data.lobbies.map((lobby) => (
-          <Row
-            key={lobby.id}
-            title={lobby.kind === "CLASSROOM" ? `${lobby.name}, ${lobby.school}` : lobby.name}
-            detail={`${LEADER_NAMES[lobby.kind].OWNER} ${lobby.owner.displayName}, код ${lobby.code}`}
-            meta={<>{lobby.kind === "FAMILY" && <span>гэр бүл</span>}{lobby.kind === "CLASSROOM" && <span className={lobby.approvedAt ? "text-volt" : ""}>{lobby.approvedAt ? "баталсан анги" : "батлаагүй анги"}</span>}<span>{lobby._count.members} хүн</span><span>{lobby._count.quests} quest</span>{lobby.passUntil && <span>пасс {mongoliaDateKey(new Date(lobby.passUntil))}</span>}{!lobby.isActive && <span className="text-neon-red">хаагдсан</span>}</>}
-          >
-            {lobby.kind === "TEAM" && <button onClick={() => grantPass(lobby.id)} aria-label={`${lobby.name} багт пасс 30 хоног бэлэглэх`} title="Пасс 30 хоног бэлэглэх" className="press flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:text-volt"><Gift size={18} aria-hidden="true" /></button>}
-            <DeleteButton onClick={() => requestDelete({ type: "lobby", id: lobby.id, name: lobby.name })} name={lobby.name} />
-          </Row>
-        ))}
-      </ul>
-    </div>
+      <Stats
+        items={[
+          { label: "баг", value: open.length, extra: data.fresh ? `+${data.fresh} энэ 7 хоногт` : null },
+          { label: "хүн багтай", value: data.inTeams, extra: `${data.without.toLocaleString()} хүн баггүй` },
+          { label: "баг 7 хоногт quest хийсэн", value: open.filter((t) => t.doers > 0).length, extra: null },
+          { label: "quest 7 хоногт, багуудад", value: total("done"), extra: `өмнөх 7 хоногт ${total("before").toLocaleString()}` },
+        ]}
+      />
+      {data.teams.length === 0 ? (
+        <Empty>Одоогоор баг алга. Хэн нэгэн баг үүсгэмэгц хүний тоо, идэвх нь энд гарна.</Empty>
+      ) : (
+        <section className="mt-8">
+          <h2 className="font-display text-xl font-bold leading-tight">Багууд хэр байна?</h2>
+          <div className="mt-4"><HealthBar teams={data.teams} picked={health} onPick={setHealth} /></div>
+          <p className="mt-3 max-w-[70ch] text-sm text-muted-foreground">
+            {health ? HEALTH_WORDS[health].rule : "Сүүлийн 7 хоногт гишүүдийн хэд нь quest хийснээр ялгасан. Аль нэгийг нь дарвал зөвхөн тэр багууд гарна."}
+          </p>
+          {data.teams.length >= SEARCH_FROM && (
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Багийн нэр, сургууль, ахлагчаар хайх" aria-label="Баг хайх" className={`${fieldInput} mt-4 lg:max-w-md`} />
+          )}
+          {found.length === 0 ? <Empty>Ийм баг алга.</Empty> : <TeamRows teams={found.slice(0, shown)} />}
+          {found.length > shown && <button onClick={() => setShown(shown + STEP)} className="btn-game-outline mt-4 w-full lg:w-auto">Цааш үзэх ({(found.length - shown).toLocaleString()})</button>}
+        </section>
+      )}
+    </>
   );
 }

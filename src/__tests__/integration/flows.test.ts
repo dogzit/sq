@@ -1762,6 +1762,70 @@ describe.skipIf(!url)("routes against Postgres", () => {
       expect(await db.lobby.findUnique({ where: { id: lobby.id } })).toMatchObject({ ownerId: b.id });
       expect((await call(admin, DELETE, { body: { type: "lobby", id: lobby.id } })).status).toBe(200);
     });
+
+    it("tells an admin how each team is doing, in numbers only, and nobody else", async () => {
+      const { GET: list } = await import("@/app/api/admin/lobbies/route");
+      const { GET: read } = await import("@/app/api/admin/lobbies/[lobbyId]/route");
+      const { mongoliaWeekKey, weekBounds } = await import("@/lib/mongolia-time");
+      const DAY = 24 * HOUR;
+      const admin = await makeUser({ isAdmin: true });
+      const [a, b, c, gone] = [await makeUser(), await makeUser(), await makeUser(), await makeUser()];
+      const team = await makeLobby([a, b, c]);
+      const params = { lobbyId: team.id };
+
+      expect((await call(null, list)).status).toBe(401);
+      expect((await call(a, list)).status).toBe(403);
+      expect((await call(null, read, { params })).status).toBe(401);
+      expect((await call(a, read, { params })).status).toBe(403);
+      expect((await call(admin, read, { params: { lobbyId: "nobody" } })).status).toBe(404);
+
+      const send = async (user: { id: string }, vetoStatus: "APPROVED" | "PENDING" | "REJECTED", at: Date, more: object = {}) => {
+        const quest = await makeQuest(team.id, { pillar: "KIND", minutes: 30, createdAt: at });
+        return db.questSubmission.create({ data: { userId: user.id, questId: quest.id, mediaUrl: shot(), vetoStatus, createdAt: at, ...more } });
+      };
+      const ago = (days: number) => fromNow(-days * DAY);
+      const looked = await send(a, "APPROVED", ago(0.001), { approveCount: 1 });
+      await db.vetoVote.create({ data: { voterId: c.id, submissionId: looked.id, verdict: "APPROVE" } });
+      await send(a, "APPROVED", ago(6.9));
+      await send(a, "APPROVED", ago(7.1));
+      await send(b, "PENDING", ago(1));
+      await send(c, "REJECTED", ago(1));
+      // Somebody who left. What they did stays with the team, but they do not count as a member who does something
+      await send(gone, "APPROVED", ago(2));
+      await db.lobbyMessage.create({ data: { lobbyId: team.id, userId: a.id, body: "a word of the chat" } });
+
+      const all = (await call(admin, list)).data;
+      const line = all.teams.find((t: { id: string }) => t.id === team.id);
+      expect(line).toMatchObject({ members: 3, maxMembers: 10, doers: 2, done: 3, before: 1, total: 4, waiting: 1, health: "GOOD", checked: true });
+      expect(all.inTeams).toBeGreaterThanOrEqual(3);
+      expect(all.without).toBeGreaterThanOrEqual(1);
+
+      const { data: full } = await call(admin, read, { params });
+      // Two ways to count, one by the database and one by hand, have to agree
+      for (const key of ["name", "leader", "doers", "done", "before", "total", "waiting", "health"]) expect(full[key]).toEqual(line[key]);
+      expect(full.weeks.map((w: { week: string }) => w.week)).toEqual(all.weeks);
+      expect(full.weeks.map((w: { quests: number }) => w.quests)).toEqual(line.weeks);
+      expect(full.weeks.at(-1).boss).toEqual(line.boss);
+      expect(full).toMatchObject({ minutes: 120, byFriends: 1, refused: 1, byLeavers: 1, chats: 1, pillars: { KIND: 4, MOVE: 0 }, photoAt: looked.createdAt.getTime() });
+      expect(full.members.map((m: { id: string; done: number; total: number; votes: number; role: string }) => [m.id, m.done, m.total, m.votes, m.role])).toEqual([
+        [a.id, 2, 3, 0, "OWNER"],
+        ...[b, c].sort((x, y) => y.lastActiveAt.getTime() - x.lastActiveAt.getTime()).map((u) => [u.id, 0, 0, u.id === c.id ? 1 : 0, "MEMBER"]),
+      ]);
+      expect(full.quests[0]).toMatchObject({ done: 1, waiting: 0, pillar: "KIND" });
+
+      // The words of a chat, photos, addresses and birthdays stay where they are
+      const said = JSON.stringify([all, full]);
+      for (const secret of ["a word of the chat", looked.mediaUrl, a.email, "birthDate", "avatarUrl", "phone"]) expect(said).not.toContain(secret);
+
+      // A week of the game begins on Monday in Mongolia, which is still Sunday in the database
+      const { start } = weekBounds(mongoliaWeekKey(ago(21)));
+      await send(b, "APPROVED", new Date(start.getTime() - 60_000));
+      await send(b, "APPROVED", new Date(start.getTime() + 60_000));
+      const weeksOf = async () => (await call(admin, list)).data.teams.find((t: { id: string }) => t.id === team.id).weeks;
+      const byHand = (await call(admin, read, { params })).data.weeks;
+      expect(byHand.filter((w: { quests: number; week: string }) => w.quests && w.week <= mongoliaWeekKey(ago(21))).map((w: { quests: number }) => w.quests)).toEqual([1, 1]);
+      expect(await weeksOf()).toEqual(byHand.map((w: { quests: number }) => w.quests));
+    });
   });
 
   describe("the weekly boss", () => {

@@ -1,4 +1,5 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
+import CountUp from "@/components/CountUp";
 import { fieldLabel } from "@/lib/admin/styles";
 
 export function Empty({ children }: { children: React.ReactNode }) {
@@ -47,6 +48,23 @@ export function Row({ lead, title, detail, meta, children }: {
       </div>
       {children && <div className="flex flex-shrink-0 items-center">{children}</div>}
     </li>
+  );
+}
+
+export type Stat = { label: string; value: number | string; extra?: string | null };
+
+/** Big numbers side by side, each with what it counts and one more fact about it. */
+export function Stats({ items }: { items: Stat[] }) {
+  return (
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
+      {items.map((x) => (
+        <div key={x.label} className="flex flex-col">
+          <dt className="order-2 text-sm text-muted-foreground">{x.label}</dt>
+          <dd className="order-1 font-display text-3xl font-black leading-none tnum">{typeof x.value === "number" ? <CountUp value={x.value} /> : x.value}</dd>
+          {x.extra && <dd className="order-3 text-sm text-volt tnum">{x.extra}</dd>}
+        </div>
+      ))}
+    </dl>
   );
 }
 

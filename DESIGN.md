@@ -87,6 +87,10 @@ Players never type anything here. What they can do and send stands in `lib/secre
 - **Шагай** (`components/help/Shagai.tsx`): four ankle bones pick a question for somebody who does not know what to ask.
 - **Search** understands Latin letters and whole sentences (`lib/guide-search.ts`). Where nothing is found the marmot digs up something else, and there is a button to write to a person.
 
+## Teams for the admin
+
+`/admin/lobbies` says in one word how each team is doing (`lib/team-health.ts`), and the numbers that decide the word stand next to it: how many members, how many of them did something in seven days, quests now and before. Every word has an icon and a colour of its own (`components/admin/teams.tsx`). The fills were checked for colour blindness in the order of `HEALTHS`, so a new word needs a new check. Of a chat an admin sees the number of messages and never a word, because the privacy page promises that.
+
 ## Nothing here yet
 
 An empty page is never one grey sentence. `EmptyState` says what will stand here and gives the first step, and under it comes something to do now: open quests (`QuestsNext`), people (`PeopleToMeet`) or how it works (`EarnList`). An example is marked as one («Жишээ»). Numbers are never invented.

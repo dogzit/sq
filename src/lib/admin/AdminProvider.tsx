@@ -9,7 +9,8 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { useUser } from "@/lib/swr";
+import { mutate } from "swr";
+import { ADMIN_TEAMS, useUser } from "@/lib/swr";
 import { adminMutate } from "./api";
 import type { AdminData, DeleteTarget } from "./types";
 import DeleteConfirmModal from "@/components/admin/DeleteConfirmModal";
@@ -55,6 +56,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       const json: AdminData = await r.json();
       setData(json);
       setError("");
+      mutate(ADMIN_TEAMS);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Сүлжээний алдаа");
     }
@@ -92,11 +94,12 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       }
       toast.success("Амжилттай устгалаа");
       setConfirmDelete(null);
+      if (confirmDelete.then) router.replace(confirmDelete.then);
       reload();
     } catch {
       toast.error("Сүлжээний алдаа гарлаа");
     }
-  }, [confirmDelete, reload]);
+  }, [confirmDelete, reload, router]);
 
   return (
     <AdminContext.Provider value={{ data, error, reload, requestDelete }}>

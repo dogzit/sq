@@ -10,6 +10,7 @@ import type { PairState, SingleState } from "@/lib/pair";
 import type { MonthPhotos, Recap } from "@/lib/recap";
 import { isLive, onLiveChange } from "@/lib/pusher-client";
 import type { SecretState } from "@/lib/secret";
+import type { TeamList, TeamReport } from "@/lib/team-stats";
 import { townOf } from "@/lib/towns";
 import type { DayWeather } from "@/lib/weather";
 
@@ -330,3 +331,9 @@ export function usePlus() {
   const { data, error, isLoading, mutate } = useSWR<PlusInfo>("/api/plus", fetcher, defaultConfig);
   return { info: data, isLoading, isError: error, mutate };
 }
+
+export const ADMIN_TEAMS = "/api/admin/lobbies";
+/** Every team as an admin sees it, with how it is doing. */
+export const useAdminTeams = () => useSWR<TeamList>(ADMIN_TEAMS, fetcher, defaultConfig);
+/** One of them in full. */
+export const useAdminTeam = (id: string) => useSWR<TeamReport>(`${ADMIN_TEAMS}/${id}`, fetcher, defaultConfig);

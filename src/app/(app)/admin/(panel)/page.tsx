@@ -4,14 +4,19 @@ import Link from "next/link";
 import { ChevronRight, CircleCheck, Download } from "lucide-react";
 import { useAdmin } from "@/lib/admin/AdminProvider";
 import { ADMIN_NAV } from "@/lib/admin/nav";
-import { Row } from "@/components/admin/ui";
+import { HealthBar, TeamRows } from "@/components/admin/teams";
+import { Row, Stats } from "@/components/admin/ui";
 import UserAvatar from "@/components/UserAvatar";
+import { useAdminTeams } from "@/lib/swr";
 import { formatTimeAgo } from "@/lib/utils";
 
 const H2 = "font-display text-xl font-bold leading-tight";
+/** Teams on this page. All of them are on their own page. */
+const BUSIEST = 5;
 
 export default function AdminDashboardPage() {
   const { data } = useAdmin();
+  const { data: teams } = useAdminTeams();
   if (!data) return null;
   const s = data.stats;
 
@@ -24,22 +29,14 @@ export default function AdminDashboardPage() {
 
   const stats = [
     { label: "хүн", value: s.userCount, extra: s.last24hUserCount ? `+${s.last24hUserCount} өнөөдөр` : null },
-    { label: "баг", value: s.lobbyCount, extra: null },
+    { label: "баг", value: s.lobbyCount, extra: teams?.inTeams ? `${teams.inTeams.toLocaleString()} хүн багтай` : null },
     { label: "илгээсэн зураг", value: s.submissionCount, extra: s.last24hSubmissionCount ? `+${s.last24hSubmissionCount} өнөөдөр` : null },
     { label: "нээлттэй quest", value: s.activeQuestCount, extra: `нийт ${s.questCount.toLocaleString()}` },
   ];
 
   return (
     <div className="space-y-10">
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
-        {stats.map((x) => (
-          <div key={x.label} className="flex flex-col">
-            <dt className="order-2 text-sm text-muted-foreground">{x.label}</dt>
-            <dd className="order-1 font-display text-3xl font-black leading-none tnum">{x.value.toLocaleString()}</dd>
-            {x.extra && <dd className="order-3 text-sm text-volt tnum">{x.extra}</dd>}
-          </div>
-        ))}
-      </dl>
+      <Stats items={stats} />
 
       <section>
         <h2 className={H2}>Чамайг хүлээж байна</h2>
@@ -62,6 +59,21 @@ export default function AdminDashboardPage() {
           </ul>
         )}
       </section>
+
+      {teams && (
+        <section>
+          <h2 className={H2}>Багууд хэр байна?</h2>
+          {teams.teams.length === 0 ? (
+            <p className="mt-3 text-muted-foreground">Одоогоор баг алга, {teams.without.toLocaleString()} хүн баггүй байна.</p>
+          ) : (
+            <>
+              <div className="mt-4"><HealthBar teams={teams.teams} /></div>
+              <TeamRows teams={teams.teams.slice(0, BUSIEST)} />
+              <Link href="/admin/lobbies" className="btn-game-outline mt-4 inline-block">Бүх багийг харах</Link>
+            </>
+          )}
+        </section>
+      )}
 
       <section className="lg:hidden">
         <h2 className={H2}>Удирдах</h2>

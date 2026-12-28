@@ -9,7 +9,6 @@ import type {
   MediaType,
   EffectType,
 } from "@/generated/prisma/client";
-import type { TeamKind } from "@/lib/classroom-rules";
 import type { Pillar } from "@/lib/pillars";
 
 export type AdminStats = {
@@ -123,18 +122,8 @@ export type AdminShopItem = {
   _count: { purchases: number };
 };
 
-export type AdminLobby = {
-  id: string;
-  name: string;
-  code: string;
-  isActive: boolean;
-  kind: TeamKind;
-  school: string | null;
-  approvedAt: string | null;
-  passUntil: string | null;
-  owner: { displayName: string; username: string };
-  _count: { members: number; quests: number };
-};
+/** A team to choose from. What an admin sees of it is in `team-stats.ts`. */
+export type AdminLobby = { id: string; name: string };
 
 /** A class that an admin has approved, to choose from for a contest */
 export type AdminClass = { id: string; name: string; school: string; members: number };
@@ -167,6 +156,8 @@ export type DeleteTarget = {
   type: DeleteTargetType;
   id: string;
   name: string;
+  /** Where to go when it is gone, for a page that showed only this */
+  then?: string;
 };
 
 export type UserUpdatePayload = {

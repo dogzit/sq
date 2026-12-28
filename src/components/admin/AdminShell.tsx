@@ -39,13 +39,14 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     );
   }
 
+  const section = ADMIN_NAV.find((n) => isActive(n.href, pathname));
   const badge = (count: number) => count > 0 && (
     <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-neon-pink px-1.5 text-[12px] font-bold text-[#22000E] tnum">{count > 99 ? "99+" : count}</span>
   );
 
   return (
     <>
-      <Bar title={ADMIN_NAV.find((n) => isActive(n.href, pathname))?.label ?? "Админ"} back={pathname === "/admin" ? "/dashboard" : "/admin"} />
+      <Bar title={section?.label ?? "Админ"} back={pathname === "/admin" ? "/dashboard" : section && pathname !== section.href ? section.href : "/admin"} />
 
       <div className="mx-auto max-w-7xl lg:flex lg:gap-10 lg:px-6 lg:py-6">
         <nav aria-label="Админ цэс" className="hidden w-60 flex-shrink-0 lg:block">

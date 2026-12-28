@@ -50,7 +50,7 @@ export async function GET() {
     last24hSubmissionCount,
   ] = await Promise.all([
     prisma.user.count(),
-    prisma.lobby.count(),
+    prisma.lobby.count({ where: { isActive: true } }),
     prisma.quest.count(),
     prisma.questSubmission.count(),
     prisma.shopItem.count(),
@@ -82,10 +82,8 @@ export async function GET() {
   });
 
   const lobbies = await prisma.lobby.findMany({
-    include: {
-      owner: { select: { displayName: true, username: true } },
-      _count: { select: { members: true, quests: true } },
-    },
+    where: { isActive: true },
+    select: { id: true, name: true },
     orderBy: { createdAt: "desc" },
     take: 50,
   });
